@@ -1,0 +1,299 @@
+// Package simulation implements the shared, event-driven simulation engine that makes stored
+// objects behave like a running cluster: node status, scheduling, pod lifecycle, ReplicaSet
+// and Deployment controllers, namespace finalization and garbage collection. One work queue
+// and a fixed worker pool serve all clusters (docs/adr/0004-simulation-engine.md).
+package simulation
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/watch"
+	"k8s.io/client-go/util/workqueue"
+
+	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/metrics"
+	"kwoi.dev/kwoi/internal/registry"
+	"kwoi.dev/kwoi/internal/resources"
+	"kwoi.dev/kwoi/internal/storage"
+	"kwoi.dev/kwoi/internal/storage/memory"
+)
+
+// Config holds simulation behavior settings.
+type Config struct {
+	Seed               int64
+	Workers            int
+	SchedulingDelay    time.Duration
+	PodStartupDelay    time.Duration
+	ReadinessDelay     time.Duration
+	TerminationDelay   time.Duration
+	PodFailureRate     float64 // probability in [0,1] that a container start fails
+	NodeCPU            string
+	NodeMemory         string
+	NodePods           string
+	NodeNamePrefix     string
+	ContainerRuntime   string
+	DefaultNodeVersion string
+}
+
+// DefaultConfig returns defaults suitable for interactive use.
+func DefaultConfig() Config {
+	return Config{Seed: 1, Workers: 8, SchedulingDelay: 100 * time.Millisecond, PodStartupDelay: 500 * time.Millisecond,
+		ReadinessDelay: 200 * time.Millisecond, NodeCPU: "8", NodeMemory: "32Gi", NodePods: "110",
+		NodeNamePrefix: "kwoi-node", ContainerRuntime: "kwoi://simulated"}
+}
+
+type ctrl uint8
+
+const (
+	ctrlPod ctrl = iota
+	ctrlReplicaSet
+	ctrlDeployment
+	ctrlNode
+	ctrlNodePool
+	ctrlNamespace
+	ctrlGC          // object deleted: handle dependents of UID
+	ctrlOwnerFinal  // terminating owner with orphan/foreground finalizers
+	numCtrls
+)
+
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer"}
+
+// key identifies a unit of work. Keys are de-duplicated by the queue.
+type key struct {
+	c    *cluster.Cluster
+	kind ctrl
+	res  resources.ID // for ctrlGC / ctrlOwnerFinal
+	ns   string
+	name string
+	uid  types.UID
+}
+
+// Engine is the shared simulation engine.
+type Engine struct {
+	cfg   Config
+	reg   *registry.Registry
+	cat   *resources.Catalog
+	queue workqueue.TypedRateLimitingInterface[key]
+	log   *slog.Logger
+
+	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps *resources.Resource
+
+	steps stepTracker
+	wg    sync.WaitGroup
+
+	procOK, procRetry, procErr [numCtrls]interface{ Inc() }
+	durations                  [numCtrls]interface{ Observe(float64) }
+}
+
+// New creates an engine.
+func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
+	if cfg.Workers <= 0 {
+		cfg.Workers = 1
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	c := reg.Catalog
+	e := &Engine{cfg: cfg, reg: reg, cat: c, log: log,
+		queue: workqueue.NewTypedRateLimitingQueueWithConfig(
+			workqueue.NewTypedItemExponentialFailureRateLimiter[key](50*time.Millisecond, 30*time.Second),
+			workqueue.TypedRateLimitingQueueConfig[key]{Name: "kwoi-simulation"}),
+		pods: c.MustGVR("", "v1", "pods"), nodes: c.MustGVR("", "v1", "nodes"), namespaces: c.MustGVR("", "v1", "namespaces"),
+		replicasets: c.MustGVR("apps", "v1", "replicasets"), deployments: c.MustGVR("apps", "v1", "deployments"),
+		services: c.MustGVR("", "v1", "services"), serviceaccounts: c.MustGVR("", "v1", "serviceaccounts"),
+		configmaps: c.MustGVR("", "v1", "configmaps"),
+		steps:      stepTracker{m: map[key]stepEntry{}},
+	}
+	for i := ctrl(0); i < numCtrls; i++ {
+		e.procOK[i] = metrics.SimEvents.WithLabelValues(ctrlNames[i], "ok")
+		e.procRetry[i] = metrics.SimEvents.WithLabelValues(ctrlNames[i], "retry")
+		e.procErr[i] = metrics.SimEvents.WithLabelValues(ctrlNames[i], "error")
+		e.durations[i] = metrics.SimDuration.WithLabelValues(ctrlNames[i])
+	}
+	metrics.QueueDepthFunc = e.queue.Len
+	return e
+}
+
+// ClusterHooks returns hooks to install into the cluster registry.
+func (e *Engine) ClusterHooks() cluster.Hooks {
+	return cluster.Hooks{
+		Created:   e.bootstrap,
+		Updated:   func(c *cluster.Cluster, old cluster.Config) { e.add(key{c: c, kind: ctrlNodePool}) },
+		Deleted:   func(c *cluster.Cluster) { e.steps.dropCluster(c) },
+		StoreHook: e.onEvent,
+	}
+}
+
+// Start launches the worker pool.
+func (e *Engine) Start(ctx context.Context) {
+	for i := 0; i < e.cfg.Workers; i++ {
+		e.wg.Add(1)
+		go func() {
+			defer e.wg.Done()
+			for e.processNext() {
+			}
+		}()
+	}
+	go func() {
+		<-ctx.Done()
+		e.queue.ShutDown()
+	}()
+}
+
+// Wait blocks until workers exit after shutdown.
+func (e *Engine) Wait() { e.wg.Wait() }
+
+// QueueLen returns the number of ready work items.
+func (e *Engine) QueueLen() int { return e.queue.Len() }
+
+func (e *Engine) add(k key)                        { e.queue.Add(k) }
+func (e *Engine) addAfter(k key, d time.Duration) { e.queue.AddAfter(k, d) }
+
+var deletionTimestampField = []byte(`"deletionTimestamp"`)
+
+// onEvent runs under the cluster store lock: it only enqueues keys.
+func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
+	c, ok := cs.Owner.(*cluster.Cluster)
+	if !ok {
+		return
+	}
+	o := ev.Object
+	switch ev.Resource {
+	case e.pods.ID:
+		if ev.Type != watch.Deleted {
+			e.add(key{c: c, kind: ctrlPod, ns: o.Namespace, name: o.Name})
+		}
+		if ref := o.ControllerRef(); ref != nil && ref.Kind == "ReplicaSet" {
+			e.add(key{c: c, kind: ctrlReplicaSet, ns: o.Namespace, name: ref.Name})
+		}
+	case e.replicasets.ID:
+		if ev.Type != watch.Deleted {
+			e.add(key{c: c, kind: ctrlReplicaSet, ns: o.Namespace, name: o.Name})
+		}
+		if ref := o.ControllerRef(); ref != nil && ref.Kind == "Deployment" {
+			e.add(key{c: c, kind: ctrlDeployment, ns: o.Namespace, name: ref.Name})
+		}
+	case e.deployments.ID:
+		if ev.Type != watch.Deleted {
+			e.add(key{c: c, kind: ctrlDeployment, ns: o.Namespace, name: o.Name})
+		}
+	case e.nodes.ID:
+		if ev.Type == watch.Added {
+			e.add(key{c: c, kind: ctrlNode, name: o.Name})
+		}
+	case e.namespaces.ID:
+		if ev.Type != watch.Deleted {
+			e.add(key{c: c, kind: ctrlNamespace, name: o.Name})
+		}
+	}
+	switch ev.Type {
+	case watch.Deleted:
+		e.add(key{c: c, kind: ctrlGC, res: ev.Resource, ns: o.Namespace, name: o.Name, uid: o.UID})
+	case watch.Modified:
+		if bytes.Contains(o.Data, deletionTimestampField) {
+			e.add(key{c: c, kind: ctrlOwnerFinal, res: ev.Resource, ns: o.Namespace, name: o.Name})
+		}
+	}
+}
+
+func (e *Engine) processNext() bool {
+	k, quit := e.queue.Get()
+	if quit {
+		return false
+	}
+	defer e.queue.Done(k)
+	start := time.Now()
+	err := e.process(k)
+	e.durations[k.kind].Observe(time.Since(start).Seconds())
+	switch {
+	case err == nil, errors.Is(err, storage.ErrClusterDeleted), apierrors.IsServiceUnavailable(err), apierrors.IsNotFound(err):
+		e.procOK[k.kind].Inc()
+		e.queue.Forget(k)
+	case apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err):
+		e.procRetry[k.kind].Inc()
+		e.queue.AddRateLimited(k)
+	default:
+		e.procErr[k.kind].Inc()
+		e.log.Debug("simulation error", "controller", ctrlNames[k.kind], "cluster", k.c.Name, "ns", k.ns, "name", k.name, "err", err)
+		e.queue.AddRateLimited(k)
+	}
+	return true
+}
+
+func (e *Engine) process(k key) error {
+	switch k.kind {
+	case ctrlPod:
+		return e.syncPod(k)
+	case ctrlReplicaSet:
+		return e.syncReplicaSet(k)
+	case ctrlDeployment:
+		return e.syncDeployment(k)
+	case ctrlNode:
+		return e.syncNode(k)
+	case ctrlNodePool:
+		return e.syncNodePool(k)
+	case ctrlNamespace:
+		return e.syncNamespace(k)
+	case ctrlGC:
+		return e.syncDependents(k)
+	case ctrlOwnerFinal:
+		return e.syncOwnerFinalizers(k)
+	}
+	return nil
+}
+
+// stepTracker records when an object entered its current lifecycle step, so configured delays
+// are measured with sub-second precision. Entries exist only while a delayed item is queued,
+// so memory scales with in-flight transitions, not with stored objects.
+type stepTracker struct {
+	mu sync.Mutex
+	m  map[key]stepEntry
+}
+
+type stepEntry struct {
+	uid   types.UID
+	step  int
+	since time.Time
+}
+
+// due returns the remaining delay for (k, uid, step), registering the step on first sight.
+func (t *stepTracker) due(k key, uid types.UID, step int, delay time.Duration, now time.Time) time.Duration {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	e, ok := t.m[k]
+	if !ok || e.uid != uid || e.step != step {
+		e = stepEntry{uid: uid, step: step, since: now}
+		t.m[k] = e
+	}
+	return e.since.Add(delay).Sub(now)
+}
+
+func (t *stepTracker) forget(k key) {
+	t.mu.Lock()
+	delete(t.m, k)
+	t.mu.Unlock()
+}
+
+func (t *stepTracker) dropCluster(c *cluster.Cluster) {
+	t.mu.Lock()
+	for k := range t.m {
+		if k.c == c {
+			delete(t.m, k)
+		}
+	}
+	t.mu.Unlock()
+}
+
+// Len returns the number of tracked in-flight transitions.
+func (t *stepTracker) Len() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return len(t.m)
+}

@@ -1,0 +1,151 @@
+// Package config defines the declarative Simulation configuration file (SPECIFICATION §16).
+package config
+
+import (
+	"fmt"
+	"os"
+	"time"
+
+	"k8s.io/apimachinery/pkg/util/validation"
+	"sigs.k8s.io/yaml"
+)
+
+const (
+	APIVersion = "simulation.kwoi.dev/v1alpha1"
+	Kind       = "Simulation"
+)
+
+// Duration accepts Go duration strings ("500ms").
+type Duration struct{ time.Duration }
+
+func (d *Duration) UnmarshalJSON(b []byte) error {
+	s := string(b)
+	if len(s) >= 2 && s[0] == '"' {
+		s = s[1 : len(s)-1]
+	}
+	if s == "" || s == "null" {
+		d.Duration = 0
+		return nil
+	}
+	v, err := time.ParseDuration(s)
+	if err != nil {
+		return err
+	}
+	d.Duration = v
+	return nil
+}
+
+func (d Duration) MarshalJSON() ([]byte, error) { return []byte(`"` + d.String() + `"`), nil }
+
+// Simulation is the top-level configuration document.
+type Simulation struct {
+	APIVersion string   `json:"apiVersion"`
+	Kind       string   `json:"kind"`
+	Metadata   Metadata `json:"metadata"`
+	Spec       Spec     `json:"spec"`
+}
+
+type Metadata struct {
+	Name string `json:"name"`
+}
+
+type Spec struct {
+	Seed       int64          `json:"seed"`
+	Clusters   ClustersSpec   `json:"clusters"`
+	Topology   TopologySpec   `json:"topology"`
+	Storage    StorageSpec    `json:"storage"`
+	Simulation SimulationSpec `json:"simulation"`
+	Metrics    MetricsSpec    `json:"metrics"`
+}
+
+type ClustersSpec struct {
+	Replicas          int               `json:"replicas"`
+	NamePrefix        string            `json:"namePrefix"`
+	KubernetesVersion string            `json:"kubernetesVersion,omitempty"`
+	Labels            map[string]string `json:"labels,omitempty"`
+}
+
+type TopologySpec struct {
+	NodesPerCluster *int `json:"nodesPerCluster,omitempty"`
+}
+
+type StorageSpec struct {
+	Backend string `json:"backend"`
+}
+
+type SimulationSpec struct {
+	Workers          int       `json:"workers,omitempty"`
+	SchedulingDelay  *Duration `json:"schedulingDelay,omitempty"`
+	PodStartupDelay  *Duration `json:"podStartupDelay,omitempty"`
+	ReadinessDelay   *Duration `json:"readinessDelay,omitempty"`
+	TerminationDelay *Duration `json:"terminationDelay,omitempty"`
+	PodFailureRate   float64   `json:"podFailureRate,omitempty"`
+}
+
+type MetricsSpec struct {
+	Enabled bool `json:"enabled"`
+}
+
+// Load reads and validates a configuration file.
+func Load(path string) (*Simulation, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return Parse(b)
+}
+
+// Parse decodes and validates a configuration document (unknown fields are rejected).
+func Parse(b []byte) (*Simulation, error) {
+	s := &Simulation{}
+	if err := yaml.UnmarshalStrict(b, s); err != nil {
+		return nil, fmt.Errorf("invalid simulation config: %w", err)
+	}
+	if s.Spec.Clusters.NamePrefix == "" {
+		s.Spec.Clusters.NamePrefix = "cluster"
+	}
+	if s.Spec.Storage.Backend == "" {
+		s.Spec.Storage.Backend = "memory"
+	}
+	return s, s.Validate()
+}
+
+// Validate checks the configuration before a simulation starts.
+func (s *Simulation) Validate() error {
+	var errs []string
+	if s.APIVersion != APIVersion {
+		errs = append(errs, fmt.Sprintf("apiVersion must be %s", APIVersion))
+	}
+	if s.Kind != Kind {
+		errs = append(errs, fmt.Sprintf("kind must be %s", Kind))
+	}
+	c := s.Spec.Clusters
+	if c.Replicas < 0 {
+		errs = append(errs, "spec.clusters.replicas must be >= 0")
+	}
+	for _, m := range validation.IsDNS1123Label(c.NamePrefix + "-00000") {
+		errs = append(errs, "spec.clusters.namePrefix: "+m)
+	}
+	if n := s.Spec.Topology.NodesPerCluster; n != nil && *n < 0 {
+		errs = append(errs, "spec.topology.nodesPerCluster must be >= 0")
+	}
+	if s.Spec.Storage.Backend != "memory" {
+		errs = append(errs, fmt.Sprintf("spec.storage.backend %q is not supported (only \"memory\")", s.Spec.Storage.Backend))
+	}
+	sim := s.Spec.Simulation
+	for name, d := range map[string]*Duration{"schedulingDelay": sim.SchedulingDelay, "podStartupDelay": sim.PodStartupDelay, "readinessDelay": sim.ReadinessDelay, "terminationDelay": sim.TerminationDelay} {
+		if d != nil && d.Duration < 0 {
+			errs = append(errs, "spec.simulation."+name+" must be >= 0")
+		}
+	}
+	if sim.PodFailureRate < 0 || sim.PodFailureRate > 1 {
+		errs = append(errs, "spec.simulation.podFailureRate must be within [0,1]")
+	}
+	if sim.Workers < 0 {
+		errs = append(errs, "spec.simulation.workers must be >= 0")
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("invalid simulation config: %v", errs)
+	}
+	return nil
+}

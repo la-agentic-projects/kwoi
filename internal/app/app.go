@@ -1,0 +1,152 @@
+// Package app wires the API server, cluster registry, storage and simulation engine into a
+// running simulator. It is used by `kwoi serve` and by integration tests.
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	"kwoi.dev/kwoi/internal/apiserver"
+	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/config"
+	"kwoi.dev/kwoi/internal/registry"
+	"kwoi.dev/kwoi/internal/resources"
+	"kwoi.dev/kwoi/internal/simulation"
+	"kwoi.dev/kwoi/internal/storage/memory"
+)
+
+// Config configures the simulator.
+type Config struct {
+	API             apiserver.Options
+	Simulation      simulation.Config
+	Store           memory.Options
+	ClusterDefaults cluster.Config
+	// CompactInterval is the period of the shared watch-history sweeper.
+	CompactInterval time.Duration
+}
+
+// DefaultConfig returns defaults.
+func DefaultConfig() Config {
+	return Config{
+		API:             apiserver.Options{Listen: ":6443"},
+		Simulation:      simulation.DefaultConfig(),
+		Store:           memory.DefaultOptions(),
+		ClusterDefaults: cluster.Config{Nodes: 3, Available: true},
+		CompactInterval: 30 * time.Second,
+	}
+}
+
+// ApplySimulation overlays a Simulation document onto the configuration.
+func (c *Config) ApplySimulation(s *config.Simulation) {
+	c.Simulation.Seed = s.Spec.Seed
+	if s.Spec.Topology.NodesPerCluster != nil {
+		c.ClusterDefaults.Nodes = *s.Spec.Topology.NodesPerCluster
+	}
+	if s.Spec.Clusters.KubernetesVersion != "" {
+		c.ClusterDefaults.KubernetesVersion = s.Spec.Clusters.KubernetesVersion
+	}
+	if s.Spec.Clusters.Labels != nil {
+		c.ClusterDefaults.Labels = s.Spec.Clusters.Labels
+	}
+	sim := s.Spec.Simulation
+	if sim.Workers > 0 {
+		c.Simulation.Workers = sim.Workers
+	}
+	if sim.SchedulingDelay != nil {
+		c.Simulation.SchedulingDelay = sim.SchedulingDelay.Duration
+	}
+	if sim.PodStartupDelay != nil {
+		c.Simulation.PodStartupDelay = sim.PodStartupDelay.Duration
+	}
+	if sim.ReadinessDelay != nil {
+		c.Simulation.ReadinessDelay = sim.ReadinessDelay.Duration
+	}
+	if sim.TerminationDelay != nil {
+		c.Simulation.TerminationDelay = sim.TerminationDelay.Duration
+	}
+	c.Simulation.PodFailureRate = sim.PodFailureRate
+}
+
+// App is a running simulator.
+type App struct {
+	Server   *apiserver.Server
+	Engine   *simulation.Engine
+	Clusters *cluster.Registry
+	Catalog  *resources.Catalog
+	cancel   context.CancelFunc
+	log      *slog.Logger
+}
+
+// Start builds and starts the simulator.
+func Start(cfg Config, log *slog.Logger) (*App, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+	cat := resources.DefaultCatalog()
+	reg := registry.New(cat)
+	reg.Seed = cfg.Simulation.Seed
+	eng := simulation.New(cfg.Simulation, reg, log)
+	clusters := cluster.NewRegistry(cat.Len(), cfg.Store, cfg.ClusterDefaults, eng.ClusterHooks())
+	cfg.API.Logger = log
+	srv, err := apiserver.New(cfg.API, cat, reg, clusters)
+	if err != nil {
+		return nil, err
+	}
+	simulation.RootCA = string(srv.CA.CertPEM)
+	ctx, cancel := context.WithCancel(context.Background())
+	eng.Start(ctx)
+	if err := srv.Start(); err != nil {
+		cancel()
+		return nil, err
+	}
+	a := &App{Server: srv, Engine: eng, Clusters: clusters, Catalog: cat, cancel: cancel, log: log}
+	if cfg.CompactInterval > 0 {
+		go a.sweep(ctx, cfg.CompactInterval)
+	}
+	return a, nil
+}
+
+func (a *App) sweep(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			a.Clusters.CompactAll(now)
+		}
+	}
+}
+
+// Stop shuts the simulator down.
+func (a *App) Stop(ctx context.Context) error {
+	err := a.Server.Shutdown(ctx)
+	a.cancel()
+	a.Engine.Wait()
+	return err
+}
+
+// AdminFile is the content of <data-dir>/admin.json used by the CLI.
+type AdminFile struct {
+	Server string `json:"server"`
+	CAData []byte `json:"caData"`
+	Token  string `json:"token"`
+}
+
+// WriteAdminFile stores admin credentials for the CLI.
+func (a *App) WriteAdminFile(dir string) (string, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	b, err := json.MarshalIndent(AdminFile{Server: a.Server.URL(), CAData: a.Server.CA.CertPEM, Token: a.Server.AdminToken()}, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	p := filepath.Join(dir, "admin.json")
+	return p, os.WriteFile(p, b, 0o600)
+}

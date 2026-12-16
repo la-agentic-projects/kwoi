@@ -1,0 +1,68 @@
+// Package metrics defines aggregate Prometheus metrics. Labels are deliberately low
+// cardinality: no per-cluster, per-object or per-Application labels (SPECIFICATION §20).
+package metrics
+
+import (
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+)
+
+// Registry holds all KWOI metrics plus Go runtime and process collectors.
+var Registry = prometheus.NewRegistry()
+
+var (
+	Clusters = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "kwoi_clusters_total", Help: "Number of simulated clusters."})
+	Resources = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "kwoi_resources_total", Help: "Number of stored objects across all clusters."})
+	StorageOps = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "kwoi_storage_operations_total", Help: "Storage operations by type and result."},
+		[]string{"operation", "result"})
+	APIRequests = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "kwoi_api_requests_total", Help: "API requests by verb and HTTP status code."},
+		[]string{"verb", "code"})
+	APIRequestDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name: "kwoi_api_request_duration_seconds", Help: "API request latency (excluding WATCH).",
+		Buckets: []float64{0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5}},
+		[]string{"verb"})
+	WatchConnections = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "kwoi_watch_connections", Help: "Active watch streams."})
+	WatchEvents = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "kwoi_watch_events_total", Help: "Watch events delivered to clients."})
+	WatchTerminated = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "kwoi_watch_terminated_total", Help: "Watches terminated by the server."},
+		[]string{"reason"})
+	WatchQueued = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "kwoi_watch_queued_events", Help: "Events queued in watcher buffers (sampled at dispatch)."})
+	WatchDeliveryLatency = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name: "kwoi_watch_delivery_latency_seconds", Help: "Time from storage commit to write on the watch stream.",
+		Buckets: []float64{0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5}})
+	SimQueueDepth = prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name: "kwoi_simulation_queue_depth", Help: "Simulation work items ready for processing."},
+		func() float64 {
+			if QueueDepthFunc == nil {
+				return 0
+			}
+			return float64(QueueDepthFunc())
+		})
+	SimEvents = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "kwoi_simulation_events_total", Help: "Simulation work items processed by controller and result."},
+		[]string{"controller", "result"})
+	SimDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name: "kwoi_simulation_event_duration_seconds", Help: "Simulation work item processing time.",
+		Buckets: []float64{0.00005, 0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.05}},
+		[]string{"controller"})
+)
+
+// QueueDepthFunc is set by the simulation engine.
+var QueueDepthFunc func() int
+
+func init() {
+	Registry.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+		Clusters, Resources, StorageOps, APIRequests, APIRequestDuration,
+		WatchConnections, WatchEvents, WatchTerminated, WatchQueued, WatchDeliveryLatency,
+		SimQueueDepth, SimEvents, SimDuration,
+	)
+}

@@ -1,0 +1,304 @@
+package apiserver
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/tools/clientcmd"
+	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
+
+	"kwoi.dev/kwoi/internal/cluster"
+)
+
+// ClusterInfo is the admin API representation of a cluster.
+type ClusterInfo struct {
+	Name      string         `json:"name"`
+	UID       string         `json:"uid"`
+	CreatedAt time.Time      `json:"createdAt"`
+	Server    string         `json:"server"`
+	Config    cluster.Config `json:"config"`
+	Objects   int            `json:"objects"`
+	// ResourceVersion is the latest resourceVersion of the cluster.
+	ResourceVersion uint64 `json:"resourceVersion"`
+}
+
+// Credentials allow a client to connect to a cluster.
+type Credentials struct {
+	Name   string `json:"name"`
+	Server string `json:"server"`
+	CAData []byte `json:"caData"`
+	Token  string `json:"token"`
+}
+
+// ClusterSpec is the create/update request body. Nil fields keep defaults/current values.
+type ClusterSpec struct {
+	Name              string            `json:"name,omitempty"`
+	KubernetesVersion *string           `json:"kubernetesVersion,omitempty"`
+	Labels            map[string]string `json:"labels,omitempty"`
+	Annotations       map[string]string `json:"annotations,omitempty"`
+	Nodes             *int              `json:"nodes,omitempty"`
+	Available         *bool             `json:"available,omitempty"`
+}
+
+// BulkCreate creates Count clusters named fmt.Sprintf("%s-%05d", Prefix, Start+i).
+type BulkCreate struct {
+	Prefix string      `json:"prefix"`
+	Count  int         `json:"count"`
+	Start  int         `json:"start"`
+	Spec   ClusterSpec `json:"spec"`
+}
+
+// BulkResult summarizes a bulk operation.
+type BulkResult struct {
+	Created  int     `json:"created,omitempty"`
+	Deleted  int     `json:"deleted,omitempty"`
+	Existing int     `json:"existing,omitempty"`
+	Seconds  float64 `json:"seconds"`
+}
+
+// Stats are aggregate process statistics.
+type Stats struct {
+	Clusters     int    `json:"clusters"`
+	Objects      int    `json:"objects"`
+	Goroutines   int    `json:"goroutines"`
+	HeapAlloc    uint64 `json:"heapAllocBytes"`
+	HeapInuse    uint64 `json:"heapInuseBytes"`
+	Sys          uint64 `json:"sysBytes"`
+	TotalAlloc   uint64 `json:"totalAllocBytes"`
+	NumGC        uint32 `json:"numGC"`
+	PauseTotalNs uint64 `json:"gcPauseTotalNs"`
+}
+
+// BulkName returns the name of the i-th bulk cluster.
+func BulkName(prefix string, i int) string { return fmt.Sprintf("%s-%05d", prefix, i) }
+
+func (spec *ClusterSpec) apply(cfg *cluster.Config) {
+	if spec.KubernetesVersion != nil {
+		cfg.KubernetesVersion = *spec.KubernetesVersion
+	}
+	if spec.Labels != nil {
+		cfg.Labels = spec.Labels
+	}
+	if spec.Annotations != nil {
+		cfg.Annotations = spec.Annotations
+	}
+	if spec.Nodes != nil {
+		cfg.Nodes = *spec.Nodes
+	}
+	if spec.Available != nil {
+		cfg.Available = *spec.Available
+	}
+}
+
+func (s *Server) info(c *cluster.Cluster) ClusterInfo {
+	return ClusterInfo{Name: c.Name, UID: c.UID, CreatedAt: c.CreatedAt, Server: s.ClusterURL(c.Name), Config: c.Config(),
+		Objects: c.Store.ObjectCount(), ResourceVersion: c.Store.ResourceVersion()}
+}
+
+// Credentials returns the credentials of a cluster.
+func (s *Server) Credentials(c *cluster.Cluster) Credentials {
+	return Credentials{Name: c.Name, Server: s.ClusterURL(c.Name), CAData: s.CA.CertPEM, Token: c.Token()}
+}
+
+// Kubeconfig renders a kubeconfig for the cluster.
+func (s *Server) Kubeconfig(c *cluster.Cluster) ([]byte, error) {
+	cfg := clientcmdapi.NewConfig()
+	cfg.Clusters[c.Name] = &clientcmdapi.Cluster{Server: s.ClusterURL(c.Name), CertificateAuthorityData: s.CA.CertPEM}
+	cfg.AuthInfos[c.Name] = &clientcmdapi.AuthInfo{Token: c.Token()}
+	cfg.Contexts[c.Name] = &clientcmdapi.Context{Cluster: c.Name, AuthInfo: c.Name, Namespace: "default"}
+	cfg.CurrentContext = c.Name
+	return clientcmd.Write(*cfg)
+}
+
+func adminErr(err error, name string) error {
+	switch {
+	case errors.Is(err, cluster.ErrNotFound):
+		return apierrors.NewNotFound(schema.GroupResource{Resource: "clusters"}, name)
+	case errors.Is(err, cluster.ErrExists):
+		return apierrors.NewAlreadyExists(schema.GroupResource{Resource: "clusters"}, name)
+	}
+	return apierrors.NewBadRequest(err.Error())
+}
+
+func readJSON(r *http.Request, v any) error {
+	b, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes))
+	if err != nil {
+		return apierrors.NewBadRequest(err.Error())
+	}
+	if len(b) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(b, v); err != nil {
+		return apierrors.NewBadRequest(err.Error())
+	}
+	return nil
+}
+
+// serveAdmin implements the management API:
+//
+//	GET    /clusters                    list
+//	POST   /clusters                    create (ClusterSpec)
+//	POST   /clusters:bulk               bulk create (BulkCreate)
+//	DELETE /clusters?all=true|prefix=p  bulk delete
+//	GET    /clusters/{name}             describe
+//	PATCH  /clusters/{name}             update (ClusterSpec)
+//	DELETE /clusters/{name}             delete
+//	POST   /clusters/{name}/reset       remove all objects, re-bootstrap
+//	POST   /clusters/{name}/rotate-token
+//	GET    /clusters/{name}/kubeconfig
+//	GET    /clusters/{name}/credentials
+//	GET    /credentials?prefix=p        credentials of many clusters
+//	GET    /stats
+func (s *Server) serveAdmin(w http.ResponseWriter, r *http.Request, path string) {
+	if err := s.admin(w, r, strings.Trim(path, "/")); err != nil {
+		writeError(w, err)
+	}
+}
+
+func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) error {
+	parts := strings.Split(path, "/")
+	q := r.URL.Query()
+	switch {
+	case path == "stats" && r.Method == http.MethodGet:
+		var ms runtime.MemStats
+		runtime.ReadMemStats(&ms)
+		st := Stats{Clusters: s.Clusters.Len(), Goroutines: runtime.NumGoroutine(), HeapAlloc: ms.HeapAlloc, HeapInuse: ms.HeapInuse,
+			Sys: ms.Sys, TotalAlloc: ms.TotalAlloc, NumGC: ms.NumGC, PauseTotalNs: ms.PauseTotalNs}
+		for _, c := range s.Clusters.List() {
+			st.Objects += c.Store.ObjectCount()
+		}
+		writeJSON(w, http.StatusOK, st)
+	case path == "credentials" && r.Method == http.MethodGet:
+		prefix := q.Get("prefix")
+		var out []Credentials
+		for _, c := range s.Clusters.List() {
+			if strings.HasPrefix(c.Name, prefix) {
+				out = append(out, s.Credentials(c))
+			}
+		}
+		writeJSON(w, http.StatusOK, out)
+	case path == "clusters" && r.Method == http.MethodGet:
+		cs := s.Clusters.List()
+		out := make([]ClusterInfo, 0, len(cs))
+		for _, c := range cs {
+			out = append(out, s.info(c))
+		}
+		writeJSON(w, http.StatusOK, out)
+	case path == "clusters" && r.Method == http.MethodPost:
+		var spec ClusterSpec
+		if err := readJSON(r, &spec); err != nil {
+			return err
+		}
+		cfg := s.Clusters.Defaults()
+		spec.apply(&cfg)
+		c, err := s.Clusters.Create(spec.Name, cfg)
+		if err != nil {
+			return adminErr(err, spec.Name)
+		}
+		writeJSON(w, http.StatusCreated, s.info(c))
+	case path == "clusters:bulk" && r.Method == http.MethodPost:
+		var b BulkCreate
+		if err := readJSON(r, &b); err != nil {
+			return err
+		}
+		if b.Prefix == "" {
+			b.Prefix = "cluster"
+		}
+		if b.Count <= 0 {
+			return apierrors.NewBadRequest("count must be > 0")
+		}
+		start := time.Now()
+		res := BulkResult{}
+		cfg := s.Clusters.Defaults()
+		b.Spec.apply(&cfg)
+		for i := 0; i < b.Count; i++ {
+			_, err := s.Clusters.Create(BulkName(b.Prefix, b.Start+i), cfg)
+			switch {
+			case err == nil:
+				res.Created++
+			case errors.Is(err, cluster.ErrExists):
+				res.Existing++
+			default:
+				return adminErr(err, BulkName(b.Prefix, b.Start+i))
+			}
+		}
+		res.Seconds = time.Since(start).Seconds()
+		writeJSON(w, http.StatusOK, res)
+	case path == "clusters" && r.Method == http.MethodDelete:
+		all, prefix := q.Get("all") == "true", q.Get("prefix")
+		if !all && prefix == "" {
+			return apierrors.NewBadRequest("specify all=true or prefix")
+		}
+		start := time.Now()
+		res := BulkResult{}
+		for _, c := range s.Clusters.List() {
+			if all || strings.HasPrefix(c.Name, prefix) {
+				if s.Clusters.Delete(c.Name) == nil {
+					res.Deleted++
+				}
+			}
+		}
+		res.Seconds = time.Since(start).Seconds()
+		writeJSON(w, http.StatusOK, res)
+	case len(parts) >= 2 && parts[0] == "clusters":
+		name := parts[1]
+		c, ok := s.Clusters.Get(name)
+		if !ok {
+			return adminErr(cluster.ErrNotFound, name)
+		}
+		sub := strings.Join(parts[2:], "/")
+		switch {
+		case sub == "" && r.Method == http.MethodGet:
+			writeJSON(w, http.StatusOK, s.info(c))
+		case sub == "" && r.Method == http.MethodPatch:
+			var spec ClusterSpec
+			if err := readJSON(r, &spec); err != nil {
+				return err
+			}
+			c, err := s.Clusters.Update(name, func(cfg *cluster.Config) error { spec.apply(cfg); return nil })
+			if err != nil {
+				return adminErr(err, name)
+			}
+			writeJSON(w, http.StatusOK, s.info(c))
+		case sub == "" && r.Method == http.MethodDelete:
+			if err := s.Clusters.Delete(name); err != nil {
+				return adminErr(err, name)
+			}
+			writeJSON(w, http.StatusOK, map[string]string{"deleted": name})
+		case sub == "reset" && r.Method == http.MethodPost:
+			if err := s.Clusters.Reset(name); err != nil {
+				return adminErr(err, name)
+			}
+			writeJSON(w, http.StatusOK, s.info(c))
+		case sub == "rotate-token" && r.Method == http.MethodPost:
+			if _, err := s.Clusters.RotateToken(name); err != nil {
+				return adminErr(err, name)
+			}
+			writeJSON(w, http.StatusOK, s.Credentials(c))
+		case sub == "kubeconfig" && r.Method == http.MethodGet:
+			b, err := s.Kubeconfig(c)
+			if err != nil {
+				return apierrors.NewInternalError(err)
+			}
+			writeRaw(w, http.StatusOK, "application/yaml", b)
+		case sub == "credentials" && r.Method == http.MethodGet:
+			writeJSON(w, http.StatusOK, s.Credentials(c))
+		default:
+			return notFoundPath()
+		}
+	default:
+		return notFoundPath()
+	}
+	return nil
+}
+
+var _ = strconv.Itoa

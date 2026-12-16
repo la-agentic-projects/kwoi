@@ -1,0 +1,231 @@
+// Package apiserver implements the shared HTTPS server exposing every simulated cluster's
+// Kubernetes-compatible API under /clusters/{name}, plus the KWOI admin API.
+package apiserver
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/hex"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/pprof"
+	"strings"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"golang.org/x/net/http2"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/metrics"
+	"kwoi.dev/kwoi/internal/pki"
+	"kwoi.dev/kwoi/internal/registry"
+	"kwoi.dev/kwoi/internal/resources"
+)
+
+// ClusterPathPrefix prefixes every cluster's API (ADR 0002).
+const ClusterPathPrefix = "/clusters/"
+
+// Options configure the server.
+type Options struct {
+	// Listen is the TCP listen address, e.g. ":6443".
+	Listen string
+	// ExternalURL is the base URL written into kubeconfigs (default https://127.0.0.1:<port>).
+	ExternalURL string
+	// Hosts are additional certificate SANs.
+	Hosts []string
+	// DataDir persists the CA and admin credentials (empty: memory only).
+	DataDir string
+	// AdminToken protects the admin API (generated when empty).
+	AdminToken string
+	// MaxConcurrentStreams per HTTP/2 connection.
+	MaxConcurrentStreams uint32
+	// EnablePprof exposes /debug/pprof (admin token required).
+	EnablePprof bool
+	// WatchTimeout is the default watch duration when the client does not set timeoutSeconds.
+	WatchTimeout time.Duration
+	// BookmarkInterval is the period of BOOKMARK events when requested.
+	BookmarkInterval time.Duration
+	Logger           *slog.Logger
+}
+
+// Server is the shared API server.
+type Server struct {
+	opts     Options
+	Catalog  *resources.Catalog
+	Registry *registry.Registry
+	Clusters *cluster.Registry
+	CA       *pki.CA
+	openapi  *openAPI
+	disc     *discoveryDocs
+	log      *slog.Logger
+	http     *http.Server
+	ln       net.Listener
+	url      string
+}
+
+// New creates a server. Call Start to listen.
+func New(opts Options, catalog *resources.Catalog, reg *registry.Registry, clusters *cluster.Registry) (*Server, error) {
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	if opts.MaxConcurrentStreams == 0 {
+		opts.MaxConcurrentStreams = 1000
+	}
+	if opts.WatchTimeout == 0 {
+		opts.WatchTimeout = 30 * time.Minute
+	}
+	if opts.BookmarkInterval == 0 {
+		opts.BookmarkInterval = time.Minute
+	}
+	if opts.AdminToken == "" {
+		b := make([]byte, 24)
+		_, _ = rand.Read(b)
+		opts.AdminToken = "kwoi-admin-" + hex.EncodeToString(b)
+	}
+	ca, err := pki.LoadOrCreateCA(opts.DataDir)
+	if err != nil {
+		return nil, fmt.Errorf("CA: %w", err)
+	}
+	oa, err := loadOpenAPI(catalog)
+	if err != nil {
+		return nil, fmt.Errorf("openapi: %w", err)
+	}
+	s := &Server{opts: opts, Catalog: catalog, Registry: reg, Clusters: clusters, CA: ca, openapi: oa, log: opts.Logger}
+	s.disc = buildDiscovery(catalog)
+	return s, nil
+}
+
+// AdminToken returns the admin API token.
+func (s *Server) AdminToken() string { return s.opts.AdminToken }
+
+// URL returns the external base URL.
+func (s *Server) URL() string { return s.url }
+
+// ClusterURL returns the API endpoint of a cluster.
+func (s *Server) ClusterURL(name string) string { return s.url + ClusterPathPrefix + name }
+
+// Start listens and serves in the background.
+func (s *Server) Start() error {
+	ln, err := net.Listen("tcp", s.opts.Listen)
+	if err != nil {
+		return err
+	}
+	s.ln = ln
+	port := ln.Addr().(*net.TCPAddr).Port
+	s.url = s.opts.ExternalURL
+	if s.url == "" {
+		s.url = fmt.Sprintf("https://127.0.0.1:%d", port)
+	}
+	s.url = strings.TrimSuffix(s.url, "/")
+	hosts := append([]string{"localhost", "127.0.0.1", "::1"}, s.opts.Hosts...)
+	if h := hostOf(s.url); h != "" {
+		hosts = append(hosts, h)
+	}
+	cert, err := s.CA.ServingCert(hosts)
+	if err != nil {
+		return err
+	}
+	s.http = &http.Server{
+		Handler:           s,
+		ReadHeaderTimeout: 30 * time.Second,
+		IdleTimeout:       5 * time.Minute,
+		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}},
+		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelDebug),
+	}
+	if err := http2.ConfigureServer(s.http, &http2.Server{MaxConcurrentStreams: s.opts.MaxConcurrentStreams, IdleTimeout: 5 * time.Minute}); err != nil {
+		return err
+	}
+	go func() {
+		if err := s.http.ServeTLS(ln, "", ""); err != nil && err != http.ErrServerClosed {
+			s.log.Error("server stopped", "err", err)
+		}
+	}()
+	s.log.Info("kwoi API server listening", "addr", ln.Addr().String(), "url", s.url)
+	return nil
+}
+
+func hostOf(u string) string {
+	u = strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	if i := strings.IndexAny(u, "/"); i >= 0 {
+		u = u[:i]
+	}
+	if h, _, err := net.SplitHostPort(u); err == nil {
+		return strings.Trim(h, "[]")
+	}
+	return u
+}
+
+// Addr returns the listener address.
+func (s *Server) Addr() net.Addr { return s.ln.Addr() }
+
+// Shutdown stops the server gracefully.
+func (s *Server) Shutdown(ctx context.Context) error {
+	if s.http == nil {
+		return nil
+	}
+	return s.http.Shutdown(ctx)
+}
+
+// ServeHTTP routes requests.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	p := r.URL.Path
+	switch {
+	case strings.HasPrefix(p, ClusterPathPrefix):
+		rest := p[len(ClusterPathPrefix):]
+		name, sub, _ := strings.Cut(rest, "/")
+		s.serveCluster(w, r, name, "/"+sub)
+	case strings.HasPrefix(p, "/kwoi/v1/"):
+		if !s.adminAuth(r) {
+			writeError(w, apierrors.NewUnauthorized("Unauthorized"))
+			return
+		}
+		s.serveAdmin(w, r, strings.TrimPrefix(p, "/kwoi/v1"))
+	case p == "/metrics":
+		promhttp.HandlerFor(metrics.Registry, promhttp.HandlerOpts{}).ServeHTTP(w, r)
+	case p == "/healthz" || p == "/livez" || p == "/readyz":
+		writeRaw(w, http.StatusOK, "text/plain; charset=utf-8", []byte("ok"))
+	case strings.HasPrefix(p, "/debug/pprof/") && s.opts.EnablePprof:
+		if !s.adminAuth(r) {
+			writeError(w, apierrors.NewUnauthorized("Unauthorized"))
+			return
+		}
+		servePprof(w, r)
+	default:
+		writeError(w, apierrors.NewNotFound(schema.GroupResource{}, p))
+	}
+}
+
+func servePprof(w http.ResponseWriter, r *http.Request) {
+	switch strings.TrimPrefix(r.URL.Path, "/debug/pprof/") {
+	case "profile":
+		pprof.Profile(w, r)
+	case "trace":
+		pprof.Trace(w, r)
+	case "symbol":
+		pprof.Symbol(w, r)
+	case "cmdline":
+		pprof.Cmdline(w, r)
+	default:
+		pprof.Index(w, r)
+	}
+}
+
+func bearer(r *http.Request) string {
+	h := r.Header.Get("Authorization")
+	if len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {
+		return strings.TrimSpace(h[7:])
+	}
+	return ""
+}
+
+func (s *Server) adminAuth(r *http.Request) bool {
+	t := bearer(r)
+	return t != "" && t == s.opts.AdminToken
+}
+
+func schemaGR() schema.GroupResource { return schema.GroupResource{} }

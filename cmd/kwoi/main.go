@@ -1,0 +1,448 @@
+// Command kwoi is the KWOI simulator and CLI.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"sort"
+	"strings"
+	"syscall"
+	"text/tabwriter"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"kwoi.dev/kwoi/internal/adminclient"
+	"kwoi.dev/kwoi/internal/apiserver"
+	"kwoi.dev/kwoi/internal/app"
+	"kwoi.dev/kwoi/internal/config"
+)
+
+var version = "dev"
+
+func main() {
+	if err := rootCmd().Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+var dataDir string
+
+func client() (*adminclient.Client, error) { return adminclient.FromDataDir(dataDir) }
+
+func rootCmd() *cobra.Command {
+	root := &cobra.Command{
+		Use:           "kwoi",
+		Short:         "KWOI - Kubernetes Without Infrastructure: simulate thousands of Kubernetes clusters in one process",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Version:       version,
+	}
+	root.PersistentFlags().StringVar(&dataDir, "data-dir", adminclient.DefaultDataDir(), "directory with CA and admin credentials ($KWOI_DATA_DIR)")
+	create := &cobra.Command{Use: "create", Short: "Create simulated clusters"}
+	create.AddCommand(createClusterCmd(), createClustersCmd())
+	get := &cobra.Command{Use: "get", Short: "List resources"}
+	get.AddCommand(getClustersCmd(), statsCmd())
+	describe := &cobra.Command{Use: "describe", Short: "Show details"}
+	describe.AddCommand(describeClusterCmd())
+	del := &cobra.Command{Use: "delete", Short: "Delete simulated clusters"}
+	del.AddCommand(deleteClusterCmd(), deleteClustersCmd())
+	update := &cobra.Command{Use: "update", Short: "Update cluster configuration"}
+	update.AddCommand(updateClusterCmd())
+	reset := &cobra.Command{Use: "reset", Short: "Reset cluster state"}
+	reset.AddCommand(resetClusterCmd())
+	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd())
+	return root
+}
+
+func serveCmd() *cobra.Command {
+	cfg := app.DefaultConfig()
+	var cfgFile, logLevel string
+	var hosts []string
+	var initial int
+	c := &cobra.Command{
+		Use:   "serve",
+		Short: "Run the simulator (shared HTTPS API server and simulation engine)",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			lvl := slog.LevelInfo
+			_ = lvl.UnmarshalText([]byte(logLevel))
+			log := slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: lvl}))
+			var sim *config.Simulation
+			if cfgFile != "" {
+				s, err := config.Load(cfgFile)
+				if err != nil {
+					return err
+				}
+				sim = s
+				// Explicit flags win over the file.
+				saved := cfg
+				cfg.ApplySimulation(s)
+				if cmd.Flags().Changed("workers") {
+					cfg.Simulation.Workers = saved.Simulation.Workers
+				}
+				if cmd.Flags().Changed("seed") {
+					cfg.Simulation.Seed = saved.Simulation.Seed
+				}
+			}
+			cfg.API.Hosts = hosts
+			cfg.API.DataDir = dataDir
+			a, err := app.Start(cfg, log)
+			if err != nil {
+				return err
+			}
+			p, err := a.WriteAdminFile(dataDir)
+			if err != nil {
+				return err
+			}
+			log.Info("admin credentials written", "path", p)
+			if sim != nil && sim.Spec.Clusters.Replicas > 0 {
+				start := time.Now()
+				for i := 0; i < sim.Spec.Clusters.Replicas; i++ {
+					if _, err := a.Clusters.Create(apiserver.BulkName(sim.Spec.Clusters.NamePrefix, i), a.Clusters.Defaults()); err != nil {
+						return err
+					}
+				}
+				log.Info("clusters created from config", "count", sim.Spec.Clusters.Replicas, "seconds", time.Since(start).Seconds())
+			}
+			for i := 0; i < initial; i++ {
+				if _, err := a.Clusters.Create(apiserver.BulkName("cluster", i), a.Clusters.Defaults()); err != nil {
+					return err
+				}
+			}
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			<-ctx.Done()
+			log.Info("shutting down")
+			sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			return a.Stop(sctx)
+		},
+	}
+	f := c.Flags()
+	f.StringVar(&cfg.API.Listen, "listen", cfg.API.Listen, "listen address")
+	f.StringVar(&cfg.API.ExternalURL, "external-url", "", "base URL written into kubeconfigs (default https://127.0.0.1:<port>)")
+	f.StringSliceVar(&hosts, "host", nil, "additional DNS names/IPs for the serving certificate")
+	f.StringVar(&cfg.API.AdminToken, "admin-token", os.Getenv("KWOI_ADMIN_TOKEN"), "admin API token (generated if empty; $KWOI_ADMIN_TOKEN)")
+	f.BoolVar(&cfg.API.EnablePprof, "pprof", false, "expose /debug/pprof (admin token required)")
+	f.Uint32Var(&cfg.API.MaxConcurrentStreams, "http2-max-streams", 1000, "HTTP/2 max concurrent streams per connection")
+	f.StringVar(&cfgFile, "config", "", "Simulation configuration file")
+	f.StringVar(&logLevel, "log-level", "info", "log level (debug, info, warn, error)")
+	f.IntVar(&initial, "clusters", 0, "number of clusters (cluster-00000...) to create at startup")
+	f.IntVar(&cfg.ClusterDefaults.Nodes, "default-nodes", cfg.ClusterDefaults.Nodes, "default nodes per cluster")
+	f.StringVar(&cfg.ClusterDefaults.KubernetesVersion, "default-kubernetes-version", "", "default reported Kubernetes version")
+	f.IntVar(&cfg.Simulation.Workers, "workers", cfg.Simulation.Workers, "simulation worker goroutines (shared by all clusters)")
+	f.Int64Var(&cfg.Simulation.Seed, "seed", cfg.Simulation.Seed, "random seed")
+	f.DurationVar(&cfg.Simulation.SchedulingDelay, "scheduling-delay", cfg.Simulation.SchedulingDelay, "pod scheduling delay")
+	f.DurationVar(&cfg.Simulation.PodStartupDelay, "pod-startup-delay", cfg.Simulation.PodStartupDelay, "delay from scheduled to running")
+	f.DurationVar(&cfg.Simulation.ReadinessDelay, "readiness-delay", cfg.Simulation.ReadinessDelay, "delay from running to ready")
+	f.DurationVar(&cfg.Simulation.TerminationDelay, "termination-delay", cfg.Simulation.TerminationDelay, "delay before a terminating pod is removed")
+	f.Float64Var(&cfg.Simulation.PodFailureRate, "pod-failure-rate", 0, "probability [0,1] that a container start fails")
+	f.IntVar(&cfg.Store.HistorySize, "watch-history-size", cfg.Store.HistorySize, "retained watch events per cluster")
+	f.DurationVar(&cfg.Store.HistoryTTL, "watch-history-ttl", cfg.Store.HistoryTTL, "max age of retained watch events")
+	f.IntVar(&cfg.Store.WatchBuffer, "watch-buffer", cfg.Store.WatchBuffer, "max undelivered events per watch before it is terminated")
+	return c
+}
+
+func parseLabels(ls []string) (map[string]string, error) {
+	if len(ls) == 0 {
+		return nil, nil
+	}
+	m := map[string]string{}
+	for _, l := range ls {
+		k, v, ok := strings.Cut(l, "=")
+		if !ok {
+			return nil, fmt.Errorf("invalid label %q (want key=value)", l)
+		}
+		m[k] = v
+	}
+	return m, nil
+}
+
+func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, nodesFlag string) func() {
+	var nodes int
+	var ver string
+	var avail bool
+	c.Flags().IntVar(&nodes, nodesFlag, 3, "number of simulated nodes")
+	c.Flags().StringVar(&ver, "kubernetes-version", "", "reported Kubernetes version (e.g. v1.34.0)")
+	c.Flags().StringSliceVar(labels, "label", nil, "cluster label key=value (repeatable)")
+	c.Flags().BoolVar(&avail, "available", true, "whether the cluster API is reachable")
+	// Only explicitly set flags are sent; the server applies its defaults otherwise.
+	return func() {
+		if c.Flags().Changed(nodesFlag) {
+			spec.Nodes = &nodes
+		}
+		if ver != "" {
+			spec.KubernetesVersion = &ver
+		}
+		if c.Flags().Changed("available") {
+			spec.Available = &avail
+		}
+	}
+}
+
+func createClusterCmd() *cobra.Command {
+	spec := apiserver.ClusterSpec{}
+	var labels []string
+	c := &cobra.Command{Use: "cluster NAME", Short: "Create a simulated cluster", Args: cobra.ExactArgs(1)}
+	finish := specFlags(c, &spec, &labels, "nodes")
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		finish()
+		l, err := parseLabels(labels)
+		if err != nil {
+			return err
+		}
+		spec.Name, spec.Labels = args[0], l
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		info, err := cl.CreateCluster(spec)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("cluster/%s created (%s)\n", info.Name, info.Server)
+		return nil
+	}
+	return c
+}
+
+func createClustersCmd() *cobra.Command {
+	b := apiserver.BulkCreate{}
+	var labels []string
+	c := &cobra.Command{Use: "clusters", Short: "Create clusters in bulk (<prefix>-00000 ...)", Args: cobra.NoArgs}
+	finish := specFlags(c, &b.Spec, &labels, "nodes-per-cluster")
+	c.Flags().IntVar(&b.Count, "replicas", 1, "number of clusters")
+	c.Flags().IntVar(&b.Start, "start", 0, "first index")
+	c.Flags().StringVar(&b.Prefix, "prefix", "cluster", "name prefix")
+	c.RunE = func(cmd *cobra.Command, _ []string) error {
+		finish()
+		l, err := parseLabels(labels)
+		if err != nil {
+			return err
+		}
+		b.Spec.Labels = l
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		res, err := cl.BulkCreate(b)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%d clusters created (%d already existed) in %.3fs\n", res.Created, res.Existing, res.Seconds)
+		return nil
+	}
+	return c
+}
+
+func getClustersCmd() *cobra.Command {
+	var output string
+	c := &cobra.Command{Use: "clusters", Aliases: []string{"cluster"}, Short: "List clusters", RunE: func(cmd *cobra.Command, _ []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		infos, err := cl.ListClusters()
+		if err != nil {
+			return err
+		}
+		if output == "json" {
+			return printJSON(infos)
+		}
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+		fmt.Fprintln(w, "NAME\tVERSION\tNODES\tAVAILABLE\tOBJECTS\tAGE\tSERVER")
+		for _, i := range infos {
+			fmt.Fprintf(w, "%s\t%s\t%d\t%v\t%d\t%s\t%s\n", i.Name, orDefault(i.Config.KubernetesVersion, "default"), i.Config.Nodes, i.Config.Available, i.Objects, time.Since(i.CreatedAt).Round(time.Second), i.Server)
+		}
+		return w.Flush()
+	}}
+	c.Flags().StringVarP(&output, "output", "o", "", "output format (json)")
+	return c
+}
+
+func statsCmd() *cobra.Command {
+	return &cobra.Command{Use: "stats", Short: "Show simulator process statistics", RunE: func(cmd *cobra.Command, _ []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		st, err := cl.Stats()
+		if err != nil {
+			return err
+		}
+		return printJSON(st)
+	}}
+}
+
+func orDefault(s, d string) string {
+	if s == "" {
+		return d
+	}
+	return s
+}
+
+func printJSON(v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(b))
+	return nil
+}
+
+func describeClusterCmd() *cobra.Command {
+	return &cobra.Command{Use: "cluster NAME", Short: "Show cluster details", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		info, err := cl.GetCluster(args[0])
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Name:               %s\nUID:                %s\nServer:             %s\nCreated:            %s\nKubernetes version: %s\nNodes:              %d\nAvailable:          %v\nObjects:            %d\nResourceVersion:    %d\n",
+			info.Name, info.UID, info.Server, info.CreatedAt.Format(time.RFC3339), orDefault(info.Config.KubernetesVersion, "default"),
+			info.Config.Nodes, info.Config.Available, info.Objects, info.ResourceVersion)
+		keys := make([]string, 0, len(info.Config.Labels))
+		for k := range info.Config.Labels {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		fmt.Println("Labels:")
+		for _, k := range keys {
+			fmt.Printf("  %s=%s\n", k, info.Config.Labels[k])
+		}
+		return nil
+	}}
+}
+
+func deleteClusterCmd() *cobra.Command {
+	return &cobra.Command{Use: "cluster NAME...", Short: "Delete clusters", Args: cobra.MinimumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		for _, n := range args {
+			if err := cl.DeleteCluster(n); err != nil {
+				return err
+			}
+			fmt.Printf("cluster/%s deleted\n", n)
+		}
+		return nil
+	}}
+}
+
+func deleteClustersCmd() *cobra.Command {
+	var all bool
+	var prefix string
+	c := &cobra.Command{Use: "clusters", Short: "Delete clusters in bulk", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if !all && prefix == "" {
+			return fmt.Errorf("specify --all or --prefix")
+		}
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		res, err := cl.DeleteClusters(all, prefix)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%d clusters deleted in %.3fs\n", res.Deleted, res.Seconds)
+		return nil
+	}}
+	c.Flags().BoolVar(&all, "all", false, "delete all clusters")
+	c.Flags().StringVar(&prefix, "prefix", "", "delete clusters with this name prefix")
+	return c
+}
+
+func updateClusterCmd() *cobra.Command {
+	spec := apiserver.ClusterSpec{}
+	var labels []string
+	c := &cobra.Command{Use: "cluster NAME", Short: "Update a cluster (nodes, version, labels, availability)", Args: cobra.ExactArgs(1)}
+	finish := specFlags(c, &spec, &labels, "nodes")
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		finish()
+		if c.Flags().Changed("label") {
+			l, err := parseLabels(labels)
+			if err != nil {
+				return err
+			}
+			spec.Labels = l
+		}
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		info, err := cl.UpdateCluster(args[0], spec)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("cluster/%s updated (nodes=%d available=%v)\n", info.Name, info.Config.Nodes, info.Config.Available)
+		return nil
+	}
+	return c
+}
+
+func resetClusterCmd() *cobra.Command {
+	return &cobra.Command{Use: "cluster NAME", Short: "Remove all objects and re-bootstrap the cluster", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		if err := cl.ResetCluster(args[0]); err != nil {
+			return err
+		}
+		fmt.Printf("cluster/%s reset\n", args[0])
+		return nil
+	}}
+}
+
+func kubeconfigCmd() *cobra.Command {
+	return &cobra.Command{Use: "kubeconfig NAME", Short: "Print a kubeconfig for a cluster", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		b, err := cl.Kubeconfig(args[0])
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(b)
+		return err
+	}}
+}
+
+func applyCmd() *cobra.Command {
+	var file string
+	c := &cobra.Command{Use: "apply", Short: "Create the clusters declared in a Simulation file on a running server", RunE: func(cmd *cobra.Command, _ []string) error {
+		s, err := config.Load(file)
+		if err != nil {
+			return err
+		}
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		spec := apiserver.ClusterSpec{Labels: s.Spec.Clusters.Labels, Nodes: s.Spec.Topology.NodesPerCluster}
+		if v := s.Spec.Clusters.KubernetesVersion; v != "" {
+			spec.KubernetesVersion = &v
+		}
+		t := true
+		spec.Available = &t
+		res, err := cl.BulkCreate(apiserver.BulkCreate{Prefix: s.Spec.Clusters.NamePrefix, Count: s.Spec.Clusters.Replicas, Spec: spec})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("simulation %q: %d clusters created (%d already existed) in %.3fs\n", s.Metadata.Name, res.Created, res.Existing, res.Seconds)
+		fmt.Println("note: spec.simulation settings (delays, seed, workers) apply at server start: kwoi serve --config", file)
+		return nil
+	}}
+	c.Flags().StringVarP(&file, "filename", "f", "", "Simulation file")
+	_ = c.MarkFlagRequired("filename")
+	return c
+}

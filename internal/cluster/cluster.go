@@ -1,0 +1,283 @@
+// Package cluster manages simulated cluster identities: names, UIDs, credentials,
+// configuration and the per-cluster store. Creating a cluster allocates only data structures;
+// no goroutines, listeners or processes are started.
+package cluster
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+	"time"
+
+	"k8s.io/apimachinery/pkg/util/uuid"
+	"k8s.io/apimachinery/pkg/util/validation"
+
+	"kwoi.dev/kwoi/internal/metrics"
+	"kwoi.dev/kwoi/internal/storage/memory"
+)
+
+// Config is the user-configurable part of a cluster.
+type Config struct {
+	KubernetesVersion string            `json:"kubernetesVersion,omitempty"`
+	Labels            map[string]string `json:"labels,omitempty"`
+	Annotations       map[string]string `json:"annotations,omitempty"`
+	Nodes             int               `json:"nodes"`
+	// Available=false makes the cluster API answer 503 (simulated outage).
+	Available bool `json:"available"`
+}
+
+// Cluster is one simulated cluster.
+type Cluster struct {
+	Name      string
+	UID       string
+	CreatedAt time.Time
+	Store     *memory.ClusterStore
+
+	mu     sync.RWMutex
+	token  string
+	config Config
+}
+
+// Config returns a copy of the configuration.
+func (c *Cluster) Config() Config {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	cfg := c.config
+	cfg.Labels = copyMap(cfg.Labels)
+	cfg.Annotations = copyMap(cfg.Annotations)
+	return cfg
+}
+
+// Token returns the bearer token.
+func (c *Cluster) Token() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.token
+}
+
+// Authenticate checks a bearer token in constant time.
+func (c *Cluster) Authenticate(token string) bool {
+	c.mu.RLock()
+	t := c.token
+	c.mu.RUnlock()
+	return t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(token)) == 1
+}
+
+// Available reports whether the simulated API is reachable.
+func (c *Cluster) Available() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.config.Available
+}
+
+func copyMap(m map[string]string) map[string]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+// Hooks connect the registry to the simulation engine.
+type Hooks struct {
+	// Created is called after a cluster is registered (bootstrap objects, nodes).
+	Created func(c *Cluster)
+	// Updated is called after a configuration change.
+	Updated func(c *Cluster, old Config)
+	// Deleted is called after a cluster is removed (drop queued work).
+	Deleted func(c *Cluster)
+	// StoreHook receives storage events of all clusters.
+	StoreHook memory.Hook
+}
+
+// Registry holds all clusters.
+type Registry struct {
+	mu         sync.RWMutex
+	clusters   map[string]*Cluster
+	numRes     int
+	storeOpts  memory.Options
+	hooks      Hooks
+	defaultCfg Config
+}
+
+// Errors.
+var (
+	ErrExists   = errors.New("cluster already exists")
+	ErrNotFound = errors.New("cluster not found")
+)
+
+// NewRegistry creates a registry. numResources is the resource catalog size.
+func NewRegistry(numResources int, storeOpts memory.Options, defaults Config, hooks Hooks) *Registry {
+	return &Registry{clusters: map[string]*Cluster{}, numRes: numResources, storeOpts: storeOpts, hooks: hooks, defaultCfg: defaults}
+}
+
+// SetHooks replaces hooks; must be called before clusters are created.
+func (r *Registry) SetHooks(h Hooks) { r.hooks = h }
+
+// Defaults returns a copy of the default cluster configuration.
+func (r *Registry) Defaults() Config {
+	d := r.defaultCfg
+	d.Labels = copyMap(d.Labels)
+	d.Annotations = copyMap(d.Annotations)
+	return d
+}
+
+// ValidateName checks a cluster name (DNS-1123 label, used in URLs and kubeconfigs).
+func ValidateName(name string) error {
+	if msgs := validation.IsDNS1123Label(name); len(msgs) > 0 {
+		return fmt.Errorf("invalid cluster name %q: %v", name, msgs)
+	}
+	return nil
+}
+
+func newToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return "kwoi-" + hex.EncodeToString(b)
+}
+
+// Create registers a new cluster with a fully specified configuration (start from Defaults()).
+func (r *Registry) Create(name string, cfg Config) (*Cluster, error) {
+	if err := ValidateName(name); err != nil {
+		return nil, err
+	}
+	if cfg.Nodes < 0 {
+		return nil, errors.New("nodes must be >= 0")
+	}
+	cfg.Labels = copyMap(cfg.Labels)
+	cfg.Annotations = copyMap(cfg.Annotations)
+	c := &Cluster{Name: name, UID: string(uuid.NewUUID()), CreatedAt: time.Now(), token: newToken(), config: cfg}
+	c.Store = memory.NewClusterStore(r.numRes, r.storeOpts, r.hooks.StoreHook, c)
+	r.mu.Lock()
+	if _, ok := r.clusters[name]; ok {
+		r.mu.Unlock()
+		return nil, ErrExists
+	}
+	r.clusters[name] = c
+	r.mu.Unlock()
+	metrics.Clusters.Inc()
+	if r.hooks.Created != nil {
+		r.hooks.Created(c)
+	}
+	return c, nil
+}
+
+// Get returns a cluster by name.
+func (r *Registry) Get(name string) (*Cluster, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	c, ok := r.clusters[name]
+	return c, ok
+}
+
+// List returns clusters sorted by name.
+func (r *Registry) List() []*Cluster {
+	r.mu.RLock()
+	out := make([]*Cluster, 0, len(r.clusters))
+	for _, c := range r.clusters {
+		out = append(out, c)
+	}
+	r.mu.RUnlock()
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// Len returns the number of clusters.
+func (r *Registry) Len() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return len(r.clusters)
+}
+
+// Update applies fn to a copy of the configuration and stores the result.
+func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error) {
+	c, ok := r.Get(name)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	c.mu.Lock()
+	old := c.config
+	cfg := c.config
+	cfg.Labels = copyMap(cfg.Labels)
+	cfg.Annotations = copyMap(cfg.Annotations)
+	if err := fn(&cfg); err != nil {
+		c.mu.Unlock()
+		return nil, err
+	}
+	if cfg.Nodes < 0 {
+		c.mu.Unlock()
+		return nil, errors.New("nodes must be >= 0")
+	}
+	c.config = cfg
+	c.mu.Unlock()
+	if r.hooks.Updated != nil {
+		r.hooks.Updated(c, old)
+	}
+	return c, nil
+}
+
+// RotateToken replaces the cluster credential.
+func (r *Registry) RotateToken(name string) (*Cluster, error) {
+	c, ok := r.Get(name)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	c.mu.Lock()
+	c.token = newToken()
+	c.mu.Unlock()
+	return c, nil
+}
+
+// Delete removes a cluster and releases its objects, watchers and credentials.
+func (r *Registry) Delete(name string) error {
+	r.mu.Lock()
+	c, ok := r.clusters[name]
+	if ok {
+		delete(r.clusters, name)
+	}
+	r.mu.Unlock()
+	if !ok {
+		return ErrNotFound
+	}
+	c.mu.Lock()
+	c.token = ""
+	c.mu.Unlock()
+	c.Store.Close()
+	metrics.Clusters.Dec()
+	if r.hooks.Deleted != nil {
+		r.hooks.Deleted(c)
+	}
+	return nil
+}
+
+// Reset removes all objects of a cluster and re-runs bootstrap.
+func (r *Registry) Reset(name string) error {
+	c, ok := r.Get(name)
+	if !ok {
+		return ErrNotFound
+	}
+	c.Store.Reset()
+	if r.hooks.Created != nil {
+		r.hooks.Created(c)
+	}
+	return nil
+}
+
+// CompactAll drops expired watch history in all clusters. Called by one shared sweeper.
+func (r *Registry) CompactAll(now time.Time) {
+	for _, c := range r.List() {
+		c.Store.Compact(now)
+	}
+}
+
+// ClusterName returns the cluster name (used by the registry for deterministic naming).
+func (c *Cluster) ClusterName() string { return c.Name }
