@@ -336,6 +336,41 @@ func TestArgoCDScenarios(t *testing.T) {
 		})
 	})
 
+	t.Run("custom-resources", func(t *testing.T) {
+		// An Application shipping a CRD and an instance of it; Argo CD must create the CRD,
+		// discover the new API in the simulated cluster and sync the custom resource.
+		cr, err := admin.Credentials(cl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app := argocd.Applications(*cr, argocd.AppOptions{Namespace: argoNS, Repo: repoURL, Revision: "HEAD", PathTemplate: "apps/crd-app",
+			Project: "default", PerCluster: 1, Automated: true, Prune: true, SelfHeal: true, RetryLimit: 5})[0]
+		app["metadata"].(argocd.Obj)["name"] = cl + "-crd-app"
+		app["spec"].(argocd.Obj)["destination"].(argocd.Obj)["namespace"] = "crd-app"
+		apply(t, []argocd.Obj{app})
+		waitApp(t, cl+"-crd-app", 3*time.Minute, synced, "Synced+Healthy (CRD + custom resource)")
+		dyn := dynamic.NewForConfigOrDie(&rest.Config{Host: admin.Server + "/clusters/" + cl, BearerToken: cr.Token, TLSClientConfig: rest.TLSClientConfig{CAData: cr.CAData}})
+		w, err := dyn.Resource(schema.GroupVersionResource{Group: "example.com", Version: "v1", Resource: "widgets"}).Namespace("crd-app").Get(ctx, "demo", metav1.GetOptions{})
+		if err != nil {
+			t.Fatalf("custom resource not in simulated cluster: %v", err)
+		}
+		// Drift on the custom resource is self-healed.
+		_, err = dyn.Resource(schema.GroupVersionResource{Group: "example.com", Version: "v1", Resource: "widgets"}).Namespace("crd-app").Patch(ctx, "demo",
+			types.MergePatchType, []byte(`{"spec":{"size":1}}`), metav1.PatchOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, 3*time.Minute, "custom resource drift self-healed", func() (bool, string) {
+			u, err := dyn.Resource(schema.GroupVersionResource{Group: "example.com", Version: "v1", Resource: "widgets"}).Namespace("crd-app").Get(ctx, "demo", metav1.GetOptions{})
+			if err != nil {
+				return false, err.Error()
+			}
+			size, _, _ := unstructured.NestedInt64(u.Object, "spec", "size")
+			return size == 3, fmt.Sprint(size)
+		})
+		_ = w
+	})
+
 	t.Run("api-failure-and-recovery", func(t *testing.T) {
 		// Simulated outage: the cluster API answers 503 and open watches are dropped. A change
 		// pushed meanwhile cannot be applied; after recovery Argo CD's retry must apply it.

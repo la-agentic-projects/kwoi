@@ -1,6 +1,9 @@
 package resources
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"sync"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -22,6 +25,10 @@ type View struct {
 
 	memoMu sync.Mutex
 	memo   map[string]any
+
+	// Fingerprint identifies the served custom API surface (equal for clusters with identical
+	// CRD sets), so derived documents can be shared between clusters.
+	Fingerprint string
 }
 
 // CustomGroup is a served custom API group with versions in preference order.
@@ -41,11 +48,24 @@ func NewView(base *Catalog, custom []*Resource, storage map[ID]*Resource, groups
 	for _, r := range storage {
 		v.byGK[r.GVK.GroupKind()] = r
 	}
+	if len(custom) > 0 {
+		h := sha256.New()
+		enc := json.NewEncoder(h)
+		for _, r := range custom {
+			_ = enc.Encode([]any{r.GVR, r.API, r.Subresources, r.PrinterColumns})
+		}
+		_ = enc.Encode(groups)
+		v.Fingerprint = hex.EncodeToString(h.Sum(nil))
+	}
 	return v
 }
 
-// BaseView returns a view without custom resources.
-func (c *Catalog) BaseView() *View { return NewView(c, nil, map[ID]*Resource{}, nil) }
+// BaseView returns the shared, immutable view without custom resources (clusters without
+// CRDs all reference the same instance).
+func (c *Catalog) BaseView() *View {
+	c.baseOnce.Do(func() { c.baseView = NewView(c, nil, map[ID]*Resource{}, nil) })
+	return c.baseView
+}
 
 // Get returns the resource for a storage ID (base or custom storage version).
 func (v *View) Get(id ID) *Resource {

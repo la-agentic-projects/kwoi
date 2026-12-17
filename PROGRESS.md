@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). Next: M6 extensibility.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support done.
 
 ## Tasks
 
@@ -20,6 +20,7 @@ M0–M5 complete (quality gates 1–9 have evidence). Next: M6 extensibility.
 | 07 Argo CD integration | done: stages 1–4 pass; stage 5 not feasible on this hardware | `tests/e2e` 9/9 scenarios; stage results in docs/benchmarks/results |
 | 08 scale testing | done | full §19 matrix incl. 15,000/75,000 measured; Argo CD stages 1–4 |
 | 09 optimization | done (first round) | docs/benchmarks/profiling.md: HTTP/2 chunking, history, OpenAPI pruning |
+| M6 CRDs | done | ADR 0008; `TestCustomResources`, compat CRD scenarios, e2e `custom-resources` |
 | 10 delivery | done | Makefile, Dockerfile, CI, deploy/, examples/, README quick start executed |
 
 ## Verified functionality (automated tests)
@@ -35,8 +36,8 @@ M0–M5 complete (quality gates 1–9 have evidence). Next: M6 extensibility.
 ## Test status (2026-12-17, local macOS arm64)
 
 - `go test ./...` pass; `go test -race ./...` pass (integration + unit).
-- `make test-compatibility`: 25/25 match against kind v1.37.0.
-- `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 9/9 pass.
+- `make test-compatibility`: 32/32 match against kind v1.37.0 (incl. CRDs).
+- `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 10/10 pass (incl. CRD + custom resource app).
 - Argo CD scale: stages 1 (1/1), 2 (10/50), 3 (100/500), 4 (1,000/5,000, with scale-tuning.yaml) all Synced+Healthy.
 
 ## Benchmark results (measured; details docs/benchmarks/summary.md)
@@ -69,11 +70,10 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 
 ## Next eligible tasks (M6, see ROADMAP.md)
 
-1. CRDs and generic custom resources (needed for many real GitOps payloads and Sveltos).
-2. Sveltos compatibility evaluation.
-3. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
-4. Optional stored-JSON compression if memory at 15k clusters must drop further.
-5. Declarative LifecycleRule format (KWOK-Stage-like).
+1. Sveltos compatibility evaluation.
+2. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
+3. Optional stored-JSON compression if memory at 15k clusters must drop further.
+4. Declarative LifecycleRule format (KWOK-Stage-like).
 
 ## Reproduction
 

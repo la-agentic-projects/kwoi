@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -141,6 +142,9 @@ type Catalog struct {
 	groups    []string // ordered API groups (excluding core)
 	version   map[string]any
 	discovery map[schema.GroupVersion]*metav1.APIResourceList
+
+	baseOnce sync.Once
+	baseView *View
 }
 
 // DefaultCatalog returns the default catalog, built from embedded reference discovery data.

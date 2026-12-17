@@ -7,11 +7,11 @@ Supported Kubernetes API operations and known deviations. Reference version: v1.
 
 `KWOI_REFERENCE_KUBECONFIG=<kind kubeconfig> go test ./tests/compatibility/` runs identical
 raw HTTP operations against kind v1.37.0 and KWOI, comparing status code, Status reason and
-selected fields. Last run (2026-12-17): **25/25 scenarios match** (get/create/duplicate,
+selected fields. Last run (2026-12-17): **32/32 scenarios match** (get/create/duplicate,
 stale update, name/namespace mismatch, missing namespace, invalid name, strict unknown field,
 dry-run, merge/JSON patch, failing JSON patch test, patch missing object, unsupported patch type,
 list shape, Deployment defaulting/generation, scale subresource, delete/delete missing,
-invalid propagationPolicy, unknown resource, server-side apply create/conflict/force/missing fieldManager).
+invalid propagationPolicy, unknown resource, server-side apply create/conflict/force/missing fieldManager, CRD create/finalizer/status, custom resource create, other version, SMP 415, merge patch generation, status patch, CRD deletion).
 
 ## Endpoints
 
@@ -66,9 +66,30 @@ coordination.k8s.io/v1 leases; policy/v1 poddisruptionbudgets; autoscaling/v2
 horizontalpodautoscalers; storage.k8s.io/v1 storageclasses; scheduling.k8s.io/v1
 priorityclasses.
 
-Not served: CustomResourceDefinitions and custom resources, replicationcontrollers,
+Also served: `apiextensions.k8s.io/v1` CustomResourceDefinitions and the custom resources they
+define (per cluster; see below).
+
+Not served: replicationcontrollers,
 podtemplates, other API groups, additional versions of served groups (e.g. autoscaling/v1
 HPA).
+
+### CustomResourceDefinitions (ADR 0008)
+
+| Feature | Status |
+|---|---|
+| CRD create/update/delete, per-cluster isolation | Supported, tested (integration + 7 reference scenarios vs kind) |
+| Status: `acceptedNames`, `NamesAccepted`, `Established`, `storedVersions` | Set asynchronously (ms) like kube-apiserver; `kubectl wait --for condition=established` works |
+| Namespaced and cluster-scoped custom resources, all verbs incl. watch, selectors, pagination | Supported, tested |
+| Multiple served versions | Supported with conversion strategy None (same stored object, `apiVersion` rewritten). Conversion webhooks not supported. |
+| `status` subresource, generation semantics | Supported, tested |
+| `scale` subresource for custom resources | **Not supported** (not advertised) |
+| additionalPrinterColumns (Table) | Supported (JSONPath; `date` shown as age) |
+| Patch: JSON / merge / apply | Supported; strategic merge → 415 (as kube-apiserver) |
+| Server-side apply | Supported with a deduced type converter (lists atomic, no schema) |
+| OpenAPI schemas, validation, pruning, defaulting from `openAPIV3Schema` | **Not supported**: custom resources are stored as sent; not published in /openapi (kubectl explain unavailable) |
+| CRD deletion | Adds `customresourcecleanup` finalizer, deletes all instances, then the CRD; tested |
+| Garbage collection and namespace deletion with custom resources | Supported, tested |
+| Real Argo CD syncing an app with a CRD + custom resource, incl. self-heal | Tested (tests/e2e `custom-resources`) |
 
 ### Behavior (simulated controllers)
 

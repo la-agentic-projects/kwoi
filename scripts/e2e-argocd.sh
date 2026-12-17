@@ -41,7 +41,9 @@ EOF
   $K create namespace argocd --dry-run=client -o yaml | $K apply -f -
   $K apply -n argocd --server-side --force-conflicts -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml" >/dev/null
   # Faster Git polling for tests (default 120s+jitter).
-  $K -n argocd patch configmap argocd-cm --type merge -p '{"data":{"timeout.reconciliation":"30s","timeout.reconciliation.jitter":"5s"}}'
+  # (also removes resource.inclusions left by `tune`, so CRDs and custom resources are watched)
+  $K -n argocd patch configmap argocd-cm --type merge -p '{"data":{"timeout.reconciliation":"30s","timeout.reconciliation.jitter":"5s","resource.inclusions":null}}'
+  $K -n argocd rollout restart statefulset/argocd-application-controller
   for d in argocd-repo-server argocd-server argocd-redis argocd-applicationset-controller; do
     $K -n argocd rollout status "deployment/$d" --timeout=300s
   done

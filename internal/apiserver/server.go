@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -65,10 +66,13 @@ type Server struct {
 	Engine  EngineStats
 	openapi *openAPI
 	disc    *discoveryDocs
-	log     *slog.Logger
-	http    *http.Server
-	ln      net.Listener
-	url     string
+	// discShared caches discovery documents of clusters with identical CRD sets.
+	discMu     sync.Mutex
+	discShared map[string]*discoveryDocs
+	log        *slog.Logger
+	http       *http.Server
+	ln         net.Listener
+	url        string
 }
 
 // New creates a server. Call Start to listen.
@@ -101,6 +105,7 @@ func New(opts Options, catalog *resources.Catalog, reg *registry.Registry, clust
 	s := &Server{opts: opts, Catalog: catalog, Registry: reg, Clusters: clusters, CA: ca, openapi: oa, log: opts.Logger}
 	reg.EnableServerSideApply(func() ([]byte, error) { return oa.v2JSON, nil })
 	s.disc = buildDiscovery(sourceFor(catalog.BaseView()))
+	s.discShared = map[string]*discoveryDocs{}
 	return s, nil
 }
 

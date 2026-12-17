@@ -65,7 +65,22 @@ func (s *Server) discoveryFor(v *resources.View) *discoveryDocs {
 	if !v.HasCustom() {
 		return s.disc
 	}
-	return v.Memo("discovery", func() any { return buildDiscovery(sourceFor(v)) }).(*discoveryDocs)
+	return v.Memo("discovery", func() any {
+		s.discMu.Lock()
+		defer s.discMu.Unlock()
+		if d, ok := s.discShared[v.Fingerprint]; ok {
+			return d
+		}
+		d := buildDiscovery(sourceFor(v))
+		if len(s.discShared) >= 1024 { // bound: drop an arbitrary entry
+			for k := range s.discShared {
+				delete(s.discShared, k)
+				break
+			}
+		}
+		s.discShared[v.Fingerprint] = d
+		return d
+	}).(*discoveryDocs)
 }
 
 func buildDiscovery(c discoverySource) *discoveryDocs {

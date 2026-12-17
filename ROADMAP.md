@@ -40,6 +40,6 @@ marked "sufficient for downstream" in PROGRESS.md).
 
 ## Future (M6, not to be started before M4 is complete)
 
-Configurable lifecycle rules (KWOK-Stage-like), CRDs and generic custom resources,
+Configurable lifecycle rules (KWOK-Stage-like), CRDs and generic custom resources (done, ADR 0008),
 failure/latency scenarios (§25), Sveltos evaluation, real etcd backend, hybrid profiles (§24),
 hostname-based routing.
