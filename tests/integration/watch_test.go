@@ -69,7 +69,7 @@ func TestWatchEventsOrderAndResume(t *testing.T) {
 func TestWatchTooOldResourceVersion(t *testing.T) {
 	c, rc := newCluster(t, 0)
 	cs, _ := clients(t, rc)
-	for i := 0; i < 300; i++ { // history holds 256 events per cluster by default
+	for i := 0; i < 300; i++ { // history holds 128 events per cluster by default
 		if _, err := cs.CoreV1().ConfigMaps("default").Create(ctx, &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: cmName(i)}}, metav1.CreateOptions{}); err != nil {
 			t.Fatal(err)
 		}

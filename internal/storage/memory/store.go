@@ -31,7 +31,7 @@ type Options struct {
 // DefaultOptions are tuned for many clusters with modest per-cluster activity.
 func DefaultOptions() Options {
 	// HistoryTTL matches kube-apiserver's watch cache event freshness (75s).
-	return Options{HistorySize: 256, HistoryTTL: 75 * time.Second, WatchBuffer: 1000}
+	return Options{HistorySize: 128, HistoryTTL: 75 * time.Second, WatchBuffer: 1000}
 }
 
 // Hook is invoked synchronously, under the cluster lock, for every committed change. It must
