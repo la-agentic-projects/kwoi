@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-kubectl@v4
+      - name: fmt
+        run: make fmt
+      - name: vet
+        run: make vet
+      - name: build
+        run: make build
+      - name: test
+        run: go test -count=1 ./...
+      - name: race
+        run: go test -count=1 -race ./...
+      - name: benchmark smoke
+        run: scripts/benchmark.sh smoke
+  compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: kwoi-ref
+      - name: compatibility vs kind
+        run: |
+          kind get kubeconfig --name kwoi-ref > ref.kubeconfig
+          KWOI_REFERENCE_KUBECONFIG=$PWD/ref.kubeconfig go test -count=1 -v ./tests/compatibility/
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t kwoi:ci .

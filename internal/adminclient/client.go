@@ -163,7 +163,13 @@ func (c *Client) AllCredentials(prefix string) ([]apiserver.Credentials, error) 
 	return out, c.do(http.MethodGet, "/credentials?prefix="+url.QueryEscape(prefix), nil, &out)
 }
 
-func (c *Client) Stats() (*apiserver.Stats, error) {
+// Stats returns aggregate server statistics; gc forces a garbage collection first so heap
+// numbers reflect live data.
+func (c *Client) Stats(gc bool) (*apiserver.Stats, error) {
 	out := &apiserver.Stats{}
-	return out, c.do(http.MethodGet, "/stats", nil, out)
+	path := "/stats"
+	if gc {
+		path += "?gc=true"
+	}
+	return out, c.do(http.MethodGet, path, nil, out)
 }

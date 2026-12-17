@@ -5,6 +5,7 @@ package metrics
 import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
+	dto "github.com/prometheus/client_model/go"
 )
 
 // Registry holds all KWOI metrics plus Go runtime and process collectors.
@@ -65,4 +66,13 @@ func init() {
 		WatchConnections, WatchEvents, WatchTerminated, WatchQueued, WatchDeliveryLatency,
 		SimQueueDepth, SimEvents, SimDuration,
 	)
+}
+
+// Gauge returns the current value of a gauge.
+func Gauge(g prometheus.Gauge) float64 {
+	m := &dto.Metric{}
+	if err := g.Write(m); err != nil || m.Gauge == nil {
+		return 0
+	}
+	return m.Gauge.GetValue()
 }

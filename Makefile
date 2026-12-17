@@ -1,0 +1,60 @@
+# KWOI - Kubernetes Without Infrastructure
+GO        ?= go
+BIN       ?= bin/kwoi
+IMAGE     ?= kwoi:dev
+VERSION   ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
+LDFLAGS   := -s -w -X main.version=$(VERSION)
+
+.PHONY: all build test test-race test-unit test-integration test-compatibility test-e2e \
+        fmt vet lint benchmark benchmark-go benchmark-scale docker-build clean
+
+all: fmt vet build test
+
+build:
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/kwoi
+
+fmt:
+	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+
+vet:
+	$(GO) vet ./...
+
+lint: fmt vet
+
+test:
+	$(GO) test ./...
+
+test-unit:
+	$(GO) test ./internal/...
+
+test-race:
+	$(GO) test -race ./...
+
+test-integration:
+	$(GO) test -count=1 -v ./tests/integration/
+
+# Compares KWOI with a real cluster. Creates kind cluster "kwoi-ref" if needed.
+test-compatibility:
+	@kind get clusters | grep -qx kwoi-ref || kind create cluster --name kwoi-ref --wait 120s
+	kind get kubeconfig --name kwoi-ref > .kwoi-ref.kubeconfig
+	KWOI_REFERENCE_KUBECONFIG=$(CURDIR)/.kwoi-ref.kubeconfig $(GO) test -count=1 -v ./tests/compatibility/
+
+# Real Argo CD on kind against simulated clusters (see examples/argocd).
+test-e2e: build docker-build
+	scripts/e2e-argocd.sh
+
+benchmark-go:
+	$(GO) test -run '^$$' -bench . -benchmem ./internal/...
+
+# Simulator-only benchmark scenarios (results in docs/benchmarks/).
+benchmark: build
+	scripts/benchmark.sh smoke small baseline medium initial
+
+benchmark-scale: build
+	scripts/benchmark.sh large extended primary
+
+docker-build:
+	docker build -t $(IMAGE) --build-arg VERSION=$(VERSION) .
+
+clean:
+	rm -f $(BIN) .kwoi-ref.kubeconfig

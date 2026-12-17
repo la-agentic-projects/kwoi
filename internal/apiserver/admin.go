@@ -17,6 +17,7 @@ import (
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
 	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/metrics"
 )
 
 // ClusterInfo is the admin API representation of a cluster.
@@ -76,6 +77,16 @@ type Stats struct {
 	TotalAlloc   uint64 `json:"totalAllocBytes"`
 	NumGC        uint32 `json:"numGC"`
 	PauseTotalNs uint64 `json:"gcPauseTotalNs"`
+	// Simulation and watch state (aggregate).
+	QueueDepth       int `json:"queueDepth"`
+	InFlight         int `json:"inFlightTransitions"`
+	WatchConnections int `json:"watchConnections"`
+}
+
+// EngineStats is implemented by the simulation engine.
+type EngineStats interface {
+	QueueLen() int
+	InFlight() int
 }
 
 // BulkName returns the name of the i-th bulk cluster.
@@ -169,6 +180,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 	q := r.URL.Query()
 	switch {
 	case path == "stats" && r.Method == http.MethodGet:
+		if q.Get("gc") == "true" {
+			runtime.GC()
+		}
 		var ms runtime.MemStats
 		runtime.ReadMemStats(&ms)
 		st := Stats{Clusters: s.Clusters.Len(), Goroutines: runtime.NumGoroutine(), HeapAlloc: ms.HeapAlloc, HeapInuse: ms.HeapInuse,
@@ -176,6 +190,10 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 		for _, c := range s.Clusters.List() {
 			st.Objects += c.Store.ObjectCount()
 		}
+		if s.Engine != nil {
+			st.QueueDepth, st.InFlight = s.Engine.QueueLen(), s.Engine.InFlight()
+		}
+		st.WatchConnections = int(metrics.Gauge(metrics.WatchConnections))
 		writeJSON(w, http.StatusOK, st)
 	case path == "credentials" && r.Method == http.MethodGet:
 		prefix := q.Get("prefix")

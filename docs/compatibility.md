@@ -1,3 +1,98 @@
 # Kubernetes API Compatibility
 
-Supported Kubernetes API operations and known deviations.
+Supported Kubernetes API operations and known deviations. Reference version: v1.37.0 (kind).
+"Tested" means covered by an automated test in `tests/` or `internal/`.
+
+## Reference comparison (tests/compatibility)
+
+`KWOI_REFERENCE_KUBECONFIG=<kind kubeconfig> go test ./tests/compatibility/` runs identical
+raw HTTP operations against kind v1.37.0 and KWOI, comparing status code, Status reason and
+selected fields. Last run (2026-12-17): **21/21 scenarios match** (get/create/duplicate,
+stale update, name/namespace mismatch, missing namespace, invalid name, strict unknown field,
+dry-run, merge/JSON patch, failing JSON patch test, patch missing object, unsupported patch type,
+list shape, Deployment defaulting/generation, scale subresource, delete/delete missing,
+invalid propagationPolicy, unknown resource).
+
+## Endpoints
+
+| Endpoint | Status |
+|---|---|
+| `/version`, `/healthz`, `/livez`, `/readyz` | Supported, tested. Version is configurable per cluster. |
+| `/api`, `/apis`, `/api/v1`, `/apis/<g>`, `/apis/<g>/<v>` | Supported, tested (client-go discovery). |
+| Aggregated discovery (`apidiscovery.k8s.io/v2`) | Supported (client-go default path). |
+| `/openapi/v2` JSON + protobuf | Supported, tested (`OpenAPISchema()`). Captured v1.37 spec filtered to served resources. |
+| `/openapi/v3`, `/openapi/v3/<gv>` | Supported, tested through the path prefix. |
+| SelfSubjectAccessReview / SelfSubjectRulesReview | Always allowed (no RBAC). Not in discovery. |
+| `/metrics` (server-wide) | Prometheus, aggregate only. |
+
+## Verbs
+
+| Verb | Status |
+|---|---|
+| GET, LIST, WATCH, CREATE, UPDATE (PUT), PATCH, DELETE, DELETECOLLECTION | Supported, tested |
+| Label selectors (`=`, `!=`, `in`, `notin`, exists) | Supported, tested |
+| Field selectors | `metadata.name`, `metadata.namespace` and the kube-apiserver per-type fields (pods: `spec.nodeName`, `status.phase`, …; events; secrets `type`; namespaces `status.phase`; nodes `spec.unschedulable`; replicasets `status.replicas`; jobs; services). Unknown fields → 400. Tested. |
+| Pagination (`limit`, `continue`, `remainingItemCount`) | Supported, tested. **Deviation:** later pages read the current state after the last key, not a snapshot at the first page's RV. Continue tokens never expire. |
+| `resourceVersion` / `resourceVersionMatch` on LIST | Accepted; lists always return the latest state (valid for `NotOlderThan`/unset; `Exact` on an older RV is not honored). |
+| Dry run (`dryRun=All`) | Create, update, patch, delete. Tested for create. |
+| `fieldValidation` Strict/Warn/Ignore | Supported for typed decoding (unknown/duplicate fields). Tested (Strict). |
+| Optimistic concurrency, UID preconditions | Supported, tested |
+| Patch: JSON, merge, strategic merge | Supported, tested (SMP with merge keys via apimachinery). |
+| Server-side apply (`application/apply-patch+yaml`) | **Not supported:** explicit 415. `managedFields` are not maintained. |
+| Protobuf request bodies | Accepted (converted to JSON). Responses are always JSON. CBOR not supported (415). |
+| Table output (`as=Table`) | Pods, Deployments, ReplicaSets, Nodes, Services, Namespaces, ConfigMaps, Secrets with kubectl-like columns; other types Name/Age. Watch with Table supported. |
+| PartialObjectMetadata(List) | Supported for get/list/watch. |
+| Watch: ADDED/MODIFIED/DELETED/BOOKMARK/ERROR, RV resume, 410 on compacted RV, `sendInitialEvents`, `allowWatchBookmarks`, `timeoutSeconds`, selector transitions | Supported, tested. **Deviation:** an object leaving a selector produces DELETED carrying the new object state. |
+
+## Subresources
+
+| Subresource | Status |
+|---|---|
+| `status` (all types that have it) | Supported; main-resource writes preserve status, status writes change only status. Tested. |
+| `scale` (deployments, replicasets, statefulsets) | GET/PUT/PATCH, tested. |
+| `pods/log` | Returns one synthetic line (no containers run). |
+| `pods/binding`, `pods/eviction` | Supported (eviction ignores PodDisruptionBudgets). |
+| `namespaces/finalize` | Supported. |
+| `pods/exec`, `attach`, `portforward`, `proxy`, `services/proxy`, `nodes/proxy`, `serviceaccounts/token`, `ephemeralcontainers`, `resize` | **Not supported** (404/405). |
+
+## Resources
+
+Served (one version each): core/v1 namespaces, nodes, pods, services, endpoints, configmaps,
+secrets, serviceaccounts, events, persistentvolumes, persistentvolumeclaims, limitranges,
+resourcequotas; apps/v1 deployments, replicasets, statefulsets, daemonsets,
+controllerrevisions; batch/v1 jobs, cronjobs; networking.k8s.io/v1 ingresses, ingressclasses,
+networkpolicies; discovery.k8s.io/v1 endpointslices; rbac.authorization.k8s.io/v1 (4 types);
+coordination.k8s.io/v1 leases; policy/v1 poddisruptionbudgets; autoscaling/v2
+horizontalpodautoscalers; storage.k8s.io/v1 storageclasses; scheduling.k8s.io/v1
+priorityclasses.
+
+Not served: CustomResourceDefinitions and custom resources, replicationcontrollers,
+podtemplates, other API groups, additional versions of served groups (e.g. autoscaling/v1
+HPA).
+
+### Behavior (simulated controllers)
+
+| Resource | Behavior |
+|---|---|
+| Node | Created per cluster config; status (capacity, allocatable, conditions Ready, addresses, nodeInfo) set once. **No heartbeats/Leases.** |
+| Pod | Pending → scheduled (PodScheduled) → Running (containers running, IPs, startTime) → Ready, with configurable delays; deterministic failure probability → CrashLoopBackOff with exponential back-off (restartPolicy Always/OnFailure) or Failed (Never). Graceful deletion honoured with configurable termination delay. Init containers, probes, resource accounting not simulated. |
+| Scheduler | Ready + schedulable nodes, nodeSelector, NoSchedule/NoExecute taints vs tolerations; deterministic hash choice. Affinity, topology spread, resource requests/capacity are **not** evaluated. |
+| ReplicaSet | Creates/deletes pods to match replicas; status replicas/ready/available (minReadySeconds)/observedGeneration. |
+| Deployment | New ReplicaSet per template (pod-template-hash differs from kube-controller-manager's value), RollingUpdate (maxSurge/maxUnavailable) and Recreate, rollback detection, revision annotations, revisionHistoryLimit cleanup, conditions Available/Progressing incl. ProgressDeadlineExceeded, paused. Proportional scaling during rollouts is simplified. |
+| Namespace | Default ServiceAccount + `kube-root-ca.crt`; deletion → Terminating, content deleted, finalizer removed. |
+| Garbage collection | ownerReferences with background, foreground and orphan propagation. |
+| Service | ClusterIP/NodePort allocated synthetically (collisions not checked). No Endpoints/EndpointSlices generated. |
+| StatefulSet, DaemonSet, Job, CronJob, HPA, PDB, Ingress, PVC/PV | Stored only (no controller): their status is not populated. |
+| Events (core/v1 Event) | Stored; the simulator does not emit Events. |
+
+## Defaulting and validation
+
+A subset of defaulting is applied (pod spec/container defaults, Deployment/ReplicaSet/
+StatefulSet/DaemonSet/Job/CronJob, Service, Secret type, Namespace label, PVC/PV).
+Validation covers object names, label syntax, pod containers, workload selectors vs template
+labels, immutable Deployment selector, immutable ConfigMaps and Service ClusterIP. Full
+kube-apiserver validation is not reproduced.
+
+## Security
+
+Bearer token per cluster; no RBAC, no admission webhooks, no audit. Test environments only.

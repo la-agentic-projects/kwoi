@@ -97,6 +97,7 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	simulation.RootCA = string(srv.CA.CertPEM)
+	srv.Engine = eng
 	ctx, cancel := context.WithCancel(context.Background())
 	eng.Start(ctx)
 	if err := srv.Start(); err != nil {

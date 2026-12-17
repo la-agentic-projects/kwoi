@@ -3,3 +3,4 @@ bin/
 *.out
 /kubeconfig*
 .kwoi/
+.kwoi-ref.kubeconfig

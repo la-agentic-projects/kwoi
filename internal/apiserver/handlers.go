@@ -27,6 +27,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/serializer/protobuf"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/yaml"
 
@@ -742,7 +743,8 @@ func (x *reqCtx) deleteOptions() (registry.DeleteOptions, error) {
 		switch *pp {
 		case metav1.DeletePropagationOrphan, metav1.DeletePropagationBackground, metav1.DeletePropagationForeground:
 		default:
-			return registry.DeleteOptions{}, apierrors.NewBadRequest(fmt.Sprintf("propagationPolicy: Unsupported value: %q", *pp))
+			return registry.DeleteOptions{}, apierrors.NewInvalid(schema.GroupKind{Group: "meta.k8s.io", Kind: "DeleteOptions"}, "",
+				field.ErrorList{field.NotSupported(field.NewPath("propagationPolicy"), *pp, []string{string(metav1.DeletePropagationForeground), string(metav1.DeletePropagationBackground), string(metav1.DeletePropagationOrphan)})})
 		}
 	}
 	dry := x.dryRun()

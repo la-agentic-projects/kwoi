@@ -5,6 +5,7 @@ package apiserver
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
@@ -60,12 +61,14 @@ type Server struct {
 	Registry *registry.Registry
 	Clusters *cluster.Registry
 	CA       *pki.CA
-	openapi  *openAPI
-	disc     *discoveryDocs
-	log      *slog.Logger
-	http     *http.Server
-	ln       net.Listener
-	url      string
+	// Engine, when set, contributes simulation statistics to /kwoi/v1/stats.
+	Engine  EngineStats
+	openapi *openAPI
+	disc    *discoveryDocs
+	log     *slog.Logger
+	http    *http.Server
+	ln      net.Listener
+	url     string
 }
 
 // New creates a server. Call Start to listen.
@@ -225,7 +228,7 @@ func bearer(r *http.Request) string {
 
 func (s *Server) adminAuth(r *http.Request) bool {
 	t := bearer(r)
-	return t != "" && t == s.opts.AdminToken
+	return t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(s.opts.AdminToken)) == 1
 }
 
 func schemaGR() schema.GroupResource { return schema.GroupResource{} }
