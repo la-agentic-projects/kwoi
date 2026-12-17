@@ -140,6 +140,14 @@ func (s *Server) Start() error {
 		IdleTimeout:       5 * time.Minute,
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}},
 		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelDebug),
+		ConnState: func(_ net.Conn, st http.ConnState) {
+			switch st {
+			case http.StateNew:
+				metrics.TCPConnections.Inc()
+			case http.StateClosed, http.StateHijacked:
+				metrics.TCPConnections.Dec()
+			}
+		},
 	}
 	if err := http2.ConfigureServer(s.http, &http2.Server{MaxConcurrentStreams: s.opts.MaxConcurrentStreams, IdleTimeout: 5 * time.Minute}); err != nil {
 		return err

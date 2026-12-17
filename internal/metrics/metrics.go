@@ -33,8 +33,8 @@ var (
 	WatchTerminated = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "kwoi_watch_terminated_total", Help: "Watches terminated by the server."},
 		[]string{"reason"})
-	WatchQueued = prometheus.NewGauge(prometheus.GaugeOpts{
-		Name: "kwoi_watch_queued_events", Help: "Events queued in watcher buffers (sampled at dispatch)."})
+	TCPConnections = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "kwoi_tcp_connections", Help: "Open client TCP connections to the API server."})
 	WatchDeliveryLatency = prometheus.NewHistogram(prometheus.HistogramOpts{
 		Name: "kwoi_watch_delivery_latency_seconds", Help: "Time from storage commit to write on the watch stream.",
 		Buckets: []float64{0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5}})
@@ -63,7 +63,7 @@ func init() {
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		Clusters, Resources, StorageOps, APIRequests, APIRequestDuration,
-		WatchConnections, WatchEvents, WatchTerminated, WatchQueued, WatchDeliveryLatency,
+		WatchConnections, WatchEvents, WatchTerminated, TCPConnections, WatchDeliveryLatency,
 		SimQueueDepth, SimEvents, SimDuration,
 	)
 }

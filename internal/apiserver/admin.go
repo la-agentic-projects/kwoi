@@ -81,6 +81,7 @@ type Stats struct {
 	QueueDepth       int `json:"queueDepth"`
 	InFlight         int `json:"inFlightTransitions"`
 	WatchConnections int `json:"watchConnections"`
+	TCPConnections   int `json:"tcpConnections"`
 }
 
 // EngineStats is implemented by the simulation engine.
@@ -194,6 +195,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 			st.QueueDepth, st.InFlight = s.Engine.QueueLen(), s.Engine.InFlight()
 		}
 		st.WatchConnections = int(metrics.Gauge(metrics.WatchConnections))
+		st.TCPConnections = int(metrics.Gauge(metrics.TCPConnections))
 		writeJSON(w, http.StatusOK, st)
 	case path == "credentials" && r.Method == http.MethodGet:
 		prefix := q.Get("prefix")

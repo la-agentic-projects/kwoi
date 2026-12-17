@@ -77,10 +77,13 @@ type Sample struct {
 	CPUSeconds       float64 `json:"cpuSeconds"`
 	HeapInuseMiB     float64 `json:"heapInuseMiB"`
 	HeapAllocMiB     float64 `json:"heapAllocMiB"`
+	TotalAllocMiB    float64 `json:"totalAllocMiB"`
 	Goroutines       int     `json:"goroutines"`
 	Objects          int     `json:"objects"`
 	Clusters         int     `json:"clusters"`
 	WatchConnections int     `json:"watchConnections"`
+	TCPConnections   int     `json:"tcpConnections"`
+	OpenFDs          int     `json:"openFDs"`
 	NumGC            uint32  `json:"numGC"`
 	GCPauseTotalMs   float64 `json:"gcPauseTotalMs"`
 }
@@ -198,6 +201,18 @@ func psSample(pid int) (rssMiB, cpuSec float64, err error) {
 	return kb / 1024, parseCPUTime(f[1]), nil
 }
 
+// openFDs counts open file descriptors of a process (/proc on Linux, lsof elsewhere).
+func openFDs(pid int) int {
+	if ents, err := os.ReadDir(fmt.Sprintf("/proc/%d/fd", pid)); err == nil {
+		return len(ents)
+	}
+	out, err := exec.Command("lsof", "-n", "-P", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		return 0
+	}
+	return max(0, strings.Count(string(out), "\n")-1)
+}
+
 // parseCPUTime parses [[DD-]HH:]MM:SS[.ss].
 func parseCPUTime(s string) float64 {
 	days := 0.0
@@ -219,15 +234,18 @@ func (r *Runner) sample(after string) Sample {
 	if st, err := r.admin.Stats(true); err == nil {
 		s.HeapInuseMiB = float64(st.HeapInuse) / (1 << 20)
 		s.HeapAllocMiB = float64(st.HeapAlloc) / (1 << 20)
+		s.TotalAllocMiB = float64(st.TotalAlloc) / (1 << 20)
 		s.Goroutines, s.Objects, s.Clusters, s.WatchConnections = st.Goroutines, st.Objects, st.Clusters, st.WatchConnections
 		s.NumGC, s.GCPauseTotalMs = st.NumGC, float64(st.PauseTotalNs)/1e6
+		s.TCPConnections = st.TCPConnections
 	}
 	if r.opts.ServerPID > 0 {
 		s.RSSMiB, s.CPUSeconds, _ = psSample(r.opts.ServerPID)
+		s.OpenFDs = openFDs(r.opts.ServerPID)
 	}
 	r.res.Samples = append(r.res.Samples, s)
-	r.log("sample %-24s rss=%.1fMiB heap=%.1fMiB goroutines=%d objects=%d clusters=%d watches=%d cpu=%.1fs",
-		after, s.RSSMiB, s.HeapInuseMiB, s.Goroutines, s.Objects, s.Clusters, s.WatchConnections, s.CPUSeconds)
+	r.log("sample %-24s rss=%.1fMiB heap=%.1fMiB goroutines=%d objects=%d clusters=%d watches=%d tcp=%d fds=%d cpu=%.1fs",
+		after, s.RSSMiB, s.HeapInuseMiB, s.Goroutines, s.Objects, s.Clusters, s.WatchConnections, s.TCPConnections, s.OpenFDs, s.CPUSeconds)
 	return s
 }
 
@@ -641,9 +659,9 @@ func (res *Result) Markdown() string {
 		}
 		fmt.Fprintf(&b, "| %s | %.2f | %d | %d | %s | %s | %s | %s | %s |\n", p.Name, p.Seconds, p.Ops, p.Errors, rate, p50, p95, p99, p.Note)
 	}
-	b.WriteString("\n| After | RSS MiB | Heap in use MiB | Goroutines | Objects | Clusters | Watches | CPU s (cumulative) | GCs |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
+	b.WriteString("\n| After | RSS MiB | Heap in use MiB | Goroutines | Objects | Clusters | Watches | TCP conns | FDs | CPU s (cumulative) | GCs | GC pause total ms |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n")
 	for _, s := range res.Samples {
-		fmt.Fprintf(&b, "| %s | %.1f | %.1f | %d | %d | %d | %d | %.1f | %d |\n", s.After, s.RSSMiB, s.HeapInuseMiB, s.Goroutines, s.Objects, s.Clusters, s.WatchConnections, s.CPUSeconds, s.NumGC)
+		fmt.Fprintf(&b, "| %s | %.1f | %.1f | %d | %d | %d | %d | %d | %d | %.1f | %d | %.1f |\n", s.After, s.RSSMiB, s.HeapInuseMiB, s.Goroutines, s.Objects, s.Clusters, s.WatchConnections, s.TCPConnections, s.OpenFDs, s.CPUSeconds, s.NumGC, s.GCPauseTotalMs)
 	}
 	b.WriteString("\n")
 	return b.String()
