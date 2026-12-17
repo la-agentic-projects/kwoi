@@ -34,6 +34,8 @@ jobs:
       - uses: helm/kind-action@v1
         with:
           cluster_name: kwoi-ref
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0
       - name: compatibility vs kind
         run: |
           kind get kubeconfig --name kwoi-ref > ref.kubeconfig
