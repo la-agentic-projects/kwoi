@@ -83,6 +83,7 @@ func benchCmd() *cobra.Command {
 	f.DurationVar(&o.ReadDuration, "read-duration", 10*time.Second, "duration of the GET/LIST phase (0 disables)")
 	f.IntVar(&o.WatchClusters, "watch-clusters", 0, "clusters with an open Deployment watch (default min(clusters,1000))")
 	f.DurationVar(&o.IdleDuration, "idle-duration", 10*time.Second, "steady-state idle CPU measurement (needs --server-pid)")
+	f.DurationVar(&o.SteadyWait, "steady-wait", 0, "wait before the steady-state sample (use > watch history TTL, e.g. 90s)")
 	f.DurationVar(&o.Timeout, "timeout", 30*time.Minute, "readiness timeout")
 	f.BoolVar(&o.Cleanup, "cleanup", true, "delete benchmark clusters at the end")
 	f.StringVar(&o.Prefix, "prefix", "bench", "cluster name prefix")

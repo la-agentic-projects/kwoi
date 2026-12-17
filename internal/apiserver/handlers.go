@@ -20,6 +20,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -445,7 +446,7 @@ func (x *reqCtx) create() error {
 	if err := x.checkNamespace(obj); err != nil {
 		return err
 	}
-	o, err := x.s.Registry.Create(x.store(), x.res, obj, registry.WriteOptions{DryRun: x.dryRun()})
+	o, err := x.s.Registry.Create(x.store(), x.res, obj, registry.WriteOptions{DryRun: x.dryRun(), FieldManager: x.manager()})
 	if err != nil {
 		return err
 	}
@@ -479,7 +480,7 @@ func (x *reqCtx) update() error {
 	if m.GetName() != x.ri.Name {
 		return apierrors.NewBadRequest(fmt.Sprintf("the name of the object (%s) does not match the name on the URL (%s)", m.GetName(), x.ri.Name))
 	}
-	o, err := x.s.Registry.Update(x.store(), x.res, obj, registry.WriteOptions{DryRun: x.dryRun(), Subresource: x.ri.Subresource})
+	o, err := x.s.Registry.Update(x.store(), x.res, obj, registry.WriteOptions{DryRun: x.dryRun(), Subresource: x.ri.Subresource, FieldManager: x.manager()})
 	if err != nil {
 		return err
 	}
@@ -495,9 +496,10 @@ func (x *reqCtx) patch() error {
 	pt := types.PatchType(ct)
 	switch pt {
 	case types.JSONPatchType, types.MergePatchType, types.StrategicMergePatchType:
-	case types.ApplyYAMLPatchType, types.ApplyCBORPatchType:
-		return apierrors.NewGenericServerResponse(http.StatusUnsupportedMediaType, "patch", x.res.GVR.GroupResource(), x.ri.Name,
-			"server-side apply is not supported by kwoi yet; use client-side apply", 0, false)
+	case types.ApplyYAMLPatchType:
+		return x.apply(patch)
+	case types.ApplyCBORPatchType:
+		return unsupportedMediaType(ct)
 	default:
 		return unsupportedMediaType(ct)
 	}
@@ -507,7 +509,7 @@ func (x *reqCtx) patch() error {
 	if x.ri.Subresource != "" && x.ri.Subresource != "status" {
 		return apierrors.NewMethodNotSupported(x.res.GVR.GroupResource(), "PATCH")
 	}
-	opts := registry.WriteOptions{DryRun: x.dryRun(), Subresource: x.ri.Subresource}
+	opts := registry.WriteOptions{DryRun: x.dryRun(), Subresource: x.ri.Subresource, FieldManager: x.manager()}
 	o, err := x.s.Registry.GuaranteedUpdate(x.store(), x.res, x.ri.Namespace, x.ri.Name, opts, func(cur runtime.Object) (runtime.Object, error) {
 		cur.GetObjectKind().SetGroupVersionKind(x.res.GVK)
 		orig, err := json.Marshal(cur)
@@ -536,6 +538,58 @@ func (x *reqCtx) patch() error {
 		return err
 	}
 	return x.writeObject(http.StatusOK, o)
+}
+
+// manager returns the field manager name of a request (fieldManager parameter or the
+// user-agent product, as kube-apiserver does).
+func (x *reqCtx) manager() string {
+	if m := x.param("fieldManager"); m != "" {
+		return m
+	}
+	ua := x.r.UserAgent()
+	if i := strings.IndexByte(ua, '/'); i > 0 {
+		ua = ua[:i]
+	}
+	return ua
+}
+
+// apply implements server-side apply (PATCH application/apply-patch+yaml).
+func (x *reqCtx) apply(body []byte) error {
+	if x.ri.Subresource != "" {
+		return apierrors.NewMethodNotSupported(x.res.GVR.GroupResource(), "server-side apply on subresources")
+	}
+	u := &unstructured.Unstructured{}
+	if err := u.UnmarshalJSON(body); err != nil {
+		return apierrors.NewBadRequest(fmt.Sprintf("error decoding apply configuration: %v", err))
+	}
+	if gvk := u.GroupVersionKind(); gvk != x.res.GVK {
+		return apierrors.NewBadRequest(fmt.Sprintf("apply configuration kind %s does not match %s", gvk, x.res.GVK))
+	}
+	if u.GetName() != x.ri.Name {
+		return apierrors.NewBadRequest("the name of the object does not match the name on the URL")
+	}
+	if x.res.Namespaced {
+		if u.GetNamespace() == "" {
+			u.SetNamespace(x.ri.Namespace)
+		} else if u.GetNamespace() != x.ri.Namespace {
+			return apierrors.NewBadRequest("the namespace of the provided object does not match the namespace sent on the request")
+		}
+	}
+	if x.param("fieldValidation") == "Strict" {
+		if _, errs, err := registry.Decode(x.res, body, true); err == nil && len(errs) > 0 {
+			return apierrors.NewBadRequest(fmt.Sprintf("strict decoding error: %v", errs[0]))
+		}
+	}
+	o, created, err := x.s.Registry.Apply(x.store(), x.res, x.ri.Namespace, x.ri.Name, u,
+		registry.ApplyOptions{Manager: x.param("fieldManager"), Force: x.param("force") == "true", DryRun: x.dryRun()})
+	if err != nil {
+		return err
+	}
+	code := http.StatusOK
+	if created {
+		code = http.StatusCreated
+	}
+	return x.writeObject(code, o)
 }
 
 func applyPatch(pt types.PatchType, orig, patch []byte, schemaObj runtime.Object) ([]byte, error) {

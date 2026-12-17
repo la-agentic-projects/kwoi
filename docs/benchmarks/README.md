@@ -1,0 +1,47 @@
+# Benchmarks
+
+Measured results only. Raw machine-readable results (JSON) and per-run Markdown live in
+[results/](results/); server logs of benchmark runs are not committed.
+
+## Environment
+
+| Item | Value |
+|---|---|
+| Machine | Apple M-series (arm64), 18 CPU cores, 64 GiB RAM, macOS (Darwin 27.0) |
+| Go | go1.27.4 (simulator built with `make build`, CGO disabled) |
+| Simulator | single `kwoi serve` process, 8 simulation workers, default delays (schedule 100 ms, start 500 ms, ready 200 ms) unless noted |
+| Load generator | `kwoi bench`, separate process on the same host, client-go, concurrency 64 |
+| Argo CD runs | kind v0.33 (Kubernetes v1.37.0) in Docker Desktop VM: 18 CPUs, 15.7 GiB; Argo CD v3.6.4 upstream manifests; KWOI in the same kind cluster |
+
+Load generator and server share the host, so CPU-bound phases (GET/LIST throughput) measure
+both; memory and idle-CPU numbers are server-only (sampled with `ps` on the server PID and the
+server's `/kwoi/v1/stats` after a forced GC).
+
+## Simulator-only scenarios (`scripts/benchmark.sh <scenario>`)
+
+Workload = Deployment (3 replicas) + Service + ConfigMap in namespace `default`.
+"Ready" = every Deployment reports all replicas available, verified by LIST from the client.
+See the summary table in [summary.md](summary.md) (generated from the JSON results).
+
+## GitOps (real Argo CD) stages (`tests/e2e`)
+
+Applications are real Argo CD Applications (automated sync, prune, self-heal) whose
+`Synced`/`Healthy` status is computed by Argo CD from observing the simulated clusters.
+Results: `results/*-argocd-stage<N>.json`, summary in [summary.md](summary.md).
+
+## Profiling
+
+Profiles and before/after optimization results: [profiling.md](profiling.md).
+
+## Reproduction
+
+```bash
+make build
+scripts/benchmark.sh smoke small baseline medium initial      # make benchmark
+scripts/benchmark.sh large extended primary                   # make benchmark-scale
+scripts/benchmark.sh empty-1000 dense-1000 wide-5000 empty-15000
+KWOI_BENCH_ARGS="--steady-wait 90s" scripts/benchmark.sh initial   # adds a steady-state sample
+scripts/e2e-argocd.sh setup
+for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run TestArgoCDScale; done
+scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
+```

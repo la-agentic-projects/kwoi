@@ -1,0 +1,75 @@
+{
+  "stage": 3,
+  "clusters": 100,
+  "applications": 500,
+  "argocdVersion": "v3.6.4",
+  "started": "2026-12-17T00:31:09.232186Z",
+  "registerSeconds": 1.011483375,
+  "allSyncedSeconds": 132.086662541,
+  "allHealthySeconds": 132.086662541,
+  "synced": 500,
+  "healthy": 500,
+  "failed": 0,
+  "simulatorStats": {
+    "clusters": 111,
+    "objects": 7286,
+    "goroutines": 5777,
+    "heapAllocBytes": 245879984,
+    "heapInuseBytes": 363094016,
+    "sysBytes": 560277896,
+    "totalAllocBytes": 1194021416,
+    "numGC": 34,
+    "gcPauseTotalNs": 28167682,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 3219
+  },
+  "containerUsage": {
+    "argocd/argocd-application-controller-0/argocd-application-controller": {
+      "cpuCores": 0.7557741,
+      "workingSetMiB": 1452.046875
+    },
+    "argocd/argocd-applicationset-controller-84955b6657-mld6h/argocd-applicationset-controller": {
+      "cpuCores": 0.012003201,
+      "workingSetMiB": 46.36328125
+    },
+    "argocd/argocd-dex-server-867b98c584-jjqff/dex": {
+      "cpuCores": 0.000041565,
+      "workingSetMiB": 26.203125
+    },
+    "argocd/argocd-notifications-controller-67868999-k5g48/argocd-notifications-controller": {
+      "cpuCores": 0.011823331,
+      "workingSetMiB": 66.734375
+    },
+    "argocd/argocd-redis-7b9f7b78dd-nzg45/redis": {
+      "cpuCores": 0.002927887,
+      "workingSetMiB": 12.03125
+    },
+    "argocd/argocd-repo-server-867cf7b956-9lxtw/argocd-repo-server": {
+      "cpuCores": 0.046443757,
+      "workingSetMiB": 43.85546875
+    },
+    "argocd/argocd-server-854cd5596c-snbqt/argocd-server": {
+      "cpuCores": 0.009758717,
+      "workingSetMiB": 50.92578125
+    },
+    "kwoi-system/kwoi-649d8f459-zn9lm/kwoi": {
+      "cpuCores": 0.054372727,
+      "workingSetMiB": 532.0234375
+    }
+  },
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"delete\"}": 8,
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 14726,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 3303,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 13,
+    "kwoi_api_requests_total{code=\"200\",verb=\"watch\"}": 111,
+    "kwoi_api_requests_total{code=\"201\",verb=\"create\"}": 2244,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 4496,
+    "kwoi_api_requests_total{code=\"404\",verb=\"other\"}": 341,
+    "kwoi_api_requests_total{code=\"503\",verb=\"other\"}": 5283,
+    "kwoi_watch_connections": 3219,
+    "kwoi_watch_events_total": 15665
+  },
+  "success": true
+}

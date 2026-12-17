@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -240,10 +241,57 @@ func TestPatchTypesAndSubresources(t *testing.T) {
 	if *got.Spec.Replicas != 4 {
 		t.Fatalf("scale not applied: %d", *got.Spec.Replicas)
 	}
-	// Server-side apply is explicitly unsupported (415), never silently accepted.
-	_, err = cs.CoreV1().ConfigMaps("default").Patch(ctx, "p", types.ApplyPatchType, []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"p"}}`), metav1.PatchOptions{FieldManager: "t"})
-	if err == nil || !apierrors.IsUnsupportedMediaType(err) {
-		t.Fatalf("apply patch: want 415, got %v", err)
+}
+
+func TestServerSideApply(t *testing.T) {
+	_, rc := newCluster(t, 0)
+	cs, _ := clients(t, rc)
+	cmApply := func(manager, value string, force bool) (*corev1.ConfigMap, error) {
+		body := fmt.Sprintf(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"ssa"},"data":{"key":%q}}`, value)
+		return cs.CoreV1().ConfigMaps("default").Patch(ctx, "ssa", types.ApplyPatchType, []byte(body), metav1.PatchOptions{FieldManager: manager, Force: &force})
+	}
+	cm, err := cmApply("alice", "1", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cm.Data["key"] != "1" || len(cm.ManagedFields) != 1 || cm.ManagedFields[0].Manager != "alice" || cm.ManagedFields[0].Operation != metav1.ManagedFieldsOperationApply {
+		t.Fatalf("create by apply: %+v %+v", cm.Data, cm.ManagedFields)
+	}
+	if _, err := cmApply("bob", "2", false); !apierrors.IsConflict(err) {
+		t.Fatalf("conflicting apply: want 409, got %v", err)
+	}
+	cm, err = cmApply("bob", "2", true)
+	if err != nil || cm.Data["key"] != "2" {
+		t.Fatalf("forced apply: %v %+v", err, cm.Data)
+	}
+	// A non-apply update keeps ownership information and records an Update entry.
+	cm.Data["other"] = "x"
+	cm, err = cs.CoreV1().ConfigMaps("default").Update(ctx, cm, metav1.UpdateOptions{FieldManager: "carol"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	managers := map[string]bool{}
+	for _, mf := range cm.ManagedFields {
+		managers[mf.Manager+"/"+string(mf.Operation)] = true
+	}
+	if !managers["bob/Apply"] || !managers["carol/Update"] {
+		t.Fatalf("managedFields after update: %+v", cm.ManagedFields)
+	}
+	// Applying a Deployment (typed schema incl. list merge keys) and removing a field.
+	d := `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"ssa-d","labels":{"a":"b","drop":"me"}},"spec":{"replicas":2,"selector":{"matchLabels":{"app":"x"}},"template":{"metadata":{"labels":{"app":"x"}},"spec":{"containers":[{"name":"c","image":"nginx:1"}]}}}}`
+	if _, err := cs.AppsV1().Deployments("default").Patch(ctx, "ssa-d", types.ApplyPatchType, []byte(d), metav1.PatchOptions{FieldManager: "ci"}); err != nil {
+		t.Fatal(err)
+	}
+	d2 := strings.Replace(strings.Replace(d, `,"drop":"me"`, "", 1), "nginx:1", "nginx:2", 1)
+	dep, err := cs.AppsV1().Deployments("default").Patch(ctx, "ssa-d", types.ApplyPatchType, []byte(d2), metav1.PatchOptions{FieldManager: "ci"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := dep.Labels["drop"]; ok || dep.Spec.Template.Spec.Containers[0].Image != "nginx:2" || dep.Generation != 2 {
+		t.Fatalf("re-apply: labels=%v image=%s gen=%d", dep.Labels, dep.Spec.Template.Spec.Containers[0].Image, dep.Generation)
+	}
+	if _, err := cs.CoreV1().ConfigMaps("default").Patch(ctx, "nofm", types.ApplyPatchType, []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"nofm"}}`), metav1.PatchOptions{}); !apierrors.IsBadRequest(err) {
+		t.Fatalf("apply without fieldManager: want 400, got %v", err)
 	}
 }
 

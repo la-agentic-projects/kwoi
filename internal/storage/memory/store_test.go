@@ -323,3 +323,32 @@ func BenchmarkList100(b *testing.B) {
 		}
 	}
 }
+
+func TestHistoryReplayWithSelectorWithoutPrev(t *testing.T) {
+	s := newStore(DefaultOptions())
+	attrs := func(o *storage.Object) (*storage.Attrs, error) {
+		if string(o.Data[len(o.Data)-4:len(o.Data)-2]) == "on" {
+			return &storage.Attrs{Labels: labels.Set{"sel": "on"}}, nil
+		}
+		return &storage.Attrs{Labels: labels.Set{}}, nil
+	}
+	a, _ := s.Create(res, obj(t, "ns", "a", "of"))
+	b, _ := s.Update(res, obj(t, "ns", "a", "on"), a.RV)
+	_, _ = s.Update(res, obj(t, "ns", "a", "of"), b.RV)
+	if s.history.front().Prev != nil {
+		t.Fatal("history must not retain previous versions")
+	}
+	sel, _ := labels.Parse("sel=on")
+	w, err := s.Watch(res, WatchOptions{Mode: WatchFromRV, FromRV: a.RV, Pred: &storage.Predicate{Label: sel, Attrs: attrs}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evs, _ := w.TryNext(nil)
+	var types []watch.EventType
+	for _, e := range evs {
+		types = append(types, e.Type)
+	}
+	if fmt.Sprint(types) != "[MODIFIED DELETED]" {
+		t.Fatalf("replay: %v", types)
+	}
+}

@@ -3,6 +3,7 @@ package apiserver
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -28,7 +29,23 @@ func writeRaw(w http.ResponseWriter, code int, contentType string, b []byte) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "no-cache, private")
 	w.WriteHeader(code)
-	_, _ = w.Write(b)
+	writeChunked(w, b)
+}
+
+// writeChunkSize bounds single writes. Go's HTTP/2 server emits one DATA frame per write (up to
+// the peer's max frame size, 16 MiB for Go clients) and each connection's framer keeps a buffer
+// as large as the largest frame it ever wrote. Chunking keeps that per-connection memory small
+// (measured: 132 MB of retained framer buffers for ~100 Argo CD connections before chunking).
+const writeChunkSize = 32 << 10
+
+func writeChunked(w io.Writer, b []byte) {
+	for len(b) > 0 {
+		n := min(len(b), writeChunkSize)
+		if _, err := w.Write(b[:n]); err != nil {
+			return
+		}
+		b = b[n:]
+	}
 }
 
 // toStatus converts any error into a Kubernetes Status.

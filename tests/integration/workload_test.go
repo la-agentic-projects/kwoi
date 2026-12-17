@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -274,5 +275,22 @@ func TestKubectlWorkflow(t *testing.T) {
 		t.Fatalf("after scale+image: %q", out)
 	}
 	run("create", "configmap", "cfg", "--from-literal=a=b")
+	run("create", "deployment", "ssa", "--image=nginx", "--dry-run=client", "-o", "yaml")
+	out = run("apply", "--server-side", "-f", writeTemp(t, `apiVersion: v1
+kind: ConfigMap
+metadata: {name: ssa-cm}
+data: {k: v}
+`))
+	if !strings.Contains(out, "serverside-applied") {
+		t.Fatalf("server-side apply: %s", out)
+	}
 	run("delete", "deployment", "nginx")
+}
+
+func writeTemp(t *testing.T, content string) string {
+	p := t.TempDir() + "/obj.yaml"
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

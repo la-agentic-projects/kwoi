@@ -1,0 +1,71 @@
+{
+  "stage": 3,
+  "clusters": 100,
+  "applications": 500,
+  "argocdVersion": "v3.6.4",
+  "started": "2026-12-17T00:34:36.702948Z",
+  "registerSeconds": 2.377830958,
+  "allSyncedSeconds": 153.558480166,
+  "allHealthySeconds": 163.64914525,
+  "synced": 500,
+  "healthy": 500,
+  "failed": 0,
+  "simulatorStats": {
+    "clusters": 100,
+    "objects": 6600,
+    "goroutines": 5774,
+    "heapAllocBytes": 105953576,
+    "heapInuseBytes": 170205184,
+    "sysBytes": 292780360,
+    "totalAllocBytes": 1126330360,
+    "numGC": 38,
+    "gcPauseTotalNs": 50549545,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 2900
+  },
+  "containerUsage": {
+    "argocd/argocd-application-controller-0/argocd-application-controller": {
+      "cpuCores": 0.854889965,
+      "workingSetMiB": 1558.59765625
+    },
+    "argocd/argocd-applicationset-controller-84955b6657-mld6h/argocd-applicationset-controller": {
+      "cpuCores": 0.013700521,
+      "workingSetMiB": 48.07421875
+    },
+    "argocd/argocd-dex-server-867b98c584-jjqff/dex": {
+      "cpuCores": 0.000010097,
+      "workingSetMiB": 27.33984375
+    },
+    "argocd/argocd-notifications-controller-67868999-k5g48/argocd-notifications-controller": {
+      "cpuCores": 0.007918573,
+      "workingSetMiB": 71.25390625
+    },
+    "argocd/argocd-redis-7b9f7b78dd-nzg45/redis": {
+      "cpuCores": 0.003178615,
+      "workingSetMiB": 13.015625
+    },
+    "argocd/argocd-repo-server-867cf7b956-9lxtw/argocd-repo-server": {
+      "cpuCores": 0.05317622,
+      "workingSetMiB": 47.76953125
+    },
+    "argocd/argocd-server-854cd5596c-snbqt/argocd-server": {
+      "cpuCores": 0.005012508,
+      "workingSetMiB": 53.296875
+    },
+    "kwoi-system/kwoi-84d5bc59cb-dj8tp/kwoi": {
+      "cpuCores": 0.03848494,
+      "workingSetMiB": 282.3125
+    }
+  },
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 12600,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 2900,
+    "kwoi_api_requests_total{code=\"201\",verb=\"create\"}": 2000,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 4000,
+    "kwoi_api_requests_total{code=\"404\",verb=\"other\"}": 5508,
+    "kwoi_watch_connections": 2900,
+    "kwoi_watch_events_total": 13669
+  },
+  "success": true
+}

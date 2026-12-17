@@ -119,7 +119,16 @@ func (w *Watcher) filter(ev *storage.Event) (storage.Event, bool) {
 	cur := w.pred.Matches(ev.Object)
 	switch ev.Type {
 	case watch.Modified:
-		prev := ev.Prev != nil && w.pred.Matches(ev.Prev)
+		if ev.Prev == nil {
+			// Replayed from history (previous version not retained): report MODIFIED for a
+			// matching object and DELETED for a non-matching one. Informers treat both as
+			// idempotent upsert/delete, so the resulting cache is correct.
+			if cur {
+				return *ev, true
+			}
+			return storage.Event{Type: watch.Deleted, Resource: ev.Resource, Object: ev.Object, UnixNano: ev.UnixNano}, true
+		}
+		prev := w.pred.Matches(ev.Prev)
 		switch {
 		case cur && prev:
 			return *ev, true

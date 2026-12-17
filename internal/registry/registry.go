@@ -39,6 +39,8 @@ type Registry struct {
 	Now func() time.Time
 	// Seed makes generated names and synthetic addresses reproducible.
 	Seed int64
+
+	ssa *ssa
 }
 
 // New creates a registry.
@@ -56,6 +58,10 @@ type WriteOptions struct {
 	// AllFields lets internal controllers change spec and status in one write (like the
 	// pods/binding subresource does for nodeName and the PodScheduled condition).
 	AllFields bool
+	// KeepManagedFields stores managedFields as provided (server-side apply results).
+	KeepManagedFields bool
+	// FieldManager names the writer for managedFields tracking of non-apply updates.
+	FieldManager string
 }
 
 func qualifiedResource(res *resources.Resource) schema.GroupResource { return res.GVR.GroupResource() }
@@ -109,7 +115,9 @@ func (r *Registry) Create(cs *memory.ClusterStore, res *resources.Resource, obj 
 	m.SetCreationTimestamp(r.now())
 	m.SetDeletionTimestamp(nil)
 	m.SetDeletionGracePeriodSeconds(nil)
-	m.SetManagedFields(nil)
+	if !opts.KeepManagedFields {
+		m.SetManagedFields(nil)
+	}
 	if res.HasGeneration {
 		m.SetGeneration(1)
 	} else {
@@ -241,7 +249,9 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 		nm.SetDeletionTimestamp(om.GetDeletionTimestamp())
 		nm.SetDeletionGracePeriodSeconds(om.GetDeletionGracePeriodSeconds())
 		nm.SetGeneration(om.GetGeneration())
-		nm.SetManagedFields(nil)
+		if !opts.KeepManagedFields && nm.GetManagedFields() == nil {
+			nm.SetManagedFields(om.GetManagedFields())
+		}
 		if res.HasStatus && !opts.AllFields {
 			setStatusField(newObj, statusField(curObj))
 		}
@@ -250,6 +260,10 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 			ns.Spec.Finalizers = curObj.(*corev1.Namespace).Spec.Finalizers
 		}
 		resources.Default(newObj)
+		if !opts.KeepManagedFields {
+			newObj = r.trackUpdate(res, curObj, newObj, opts.FieldManager)
+			nm, _ = meta.Accessor(newObj)
+		}
 		if res.HasGeneration && !apiequality.Semantic.DeepEqual(specField(newObj), specField(curObj)) {
 			nm.SetGeneration(om.GetGeneration() + 1)
 		}

@@ -44,6 +44,7 @@ type Options struct {
 	ReadDuration    time.Duration `json:"readDuration"`
 	WatchClusters   int           `json:"watchClusters"`
 	IdleDuration    time.Duration `json:"idleDuration"`
+	SteadyWait      time.Duration `json:"steadyWait"`
 	Timeout         time.Duration `json:"timeout"`
 	Cleanup         bool          `json:"cleanup"`
 	ServerPID       int           `json:"serverPID"`
@@ -341,7 +342,12 @@ func (r *Runner) run(ctx context.Context) error {
 		r.addPhase(Phase{Name: "idle", Seconds: o.IdleDuration.Seconds(), Note: fmt.Sprintf("server CPU %.2f%% of one core while idle", 100*(c1-c0)/o.IdleDuration.Seconds())})
 		r.sample("after-idle")
 	}
-	// 6. Cleanup.
+	// 6. Steady state: after the watch history TTL, only live objects remain.
+	if o.SteadyWait > 0 {
+		time.Sleep(o.SteadyWait)
+		r.sample("steady-state")
+	}
+	// 7. Cleanup.
 	if o.Cleanup {
 		start := time.Now()
 		res, err := r.admin.DeleteClusters(false, o.Prefix+"-")

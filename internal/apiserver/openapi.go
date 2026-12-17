@@ -167,7 +167,7 @@ func (s *Server) serveOpenAPI(w http.ResponseWriter, r *http.Request, path strin
 			}
 			w.Header().Set("Content-Type", mimeJSON)
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(b)
+			writeChunked(w, b)
 			return true
 		}
 	}

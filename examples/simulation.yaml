@@ -1,0 +1,20 @@
+apiVersion: simulation.kwoi.dev/v1alpha1
+kind: Simulation
+metadata:
+  name: gitops-scale-test
+spec:
+  seed: 42
+  clusters:
+    replicas: 1000
+    namePrefix: cluster
+    kubernetesVersion: v1.34.0
+  topology:
+    nodesPerCluster: 3
+  storage:
+    backend: memory
+  simulation:
+    schedulingDelay: 100ms
+    podStartupDelay: 500ms
+    readinessDelay: 200ms
+  metrics:
+    enabled: true

@@ -85,8 +85,17 @@ run_tests() {
     go test -count=1 -timeout 120m -v ./tests/e2e/ "$@"
 }
 
+tune() {
+  # Scale tuning for stages >= 4 (examples/argocd/scale-tuning.yaml), then restart Argo CD.
+  $K apply --server-side --force-conflicts --field-manager=kwoi-e2e-tuning -f examples/argocd/scale-tuning.yaml
+  $K -n argocd rollout restart deployment/argocd-repo-server statefulset/argocd-application-controller
+  $K -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+  $K -n argocd rollout status deployment/argocd-repo-server --timeout=300s
+}
+
 case "${1:-all}" in
   setup) setup ;;
+  tune) tune ;;
   test) shift; run_tests "$@" ;;
   all) setup; shift || true; run_tests "$@" ;;
   *) echo "usage: $0 [setup|test|all]"; exit 2 ;;

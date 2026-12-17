@@ -37,8 +37,8 @@ func ClusterSecret(cr apiserver.Credentials, namespace, serverURL string, labels
 // AppOptions configure generated Applications.
 type AppOptions struct {
 	Namespace, Repo, Revision, PathTemplate, Project, ServerURL string
-	PerCluster                                                 int
-	Automated, Prune, SelfHeal                                 bool
+	PerCluster                                                  int
+	Automated, Prune, SelfHeal                                  bool
 	// RetryLimit > 0 adds syncPolicy.retry (failed syncs are retried with back-off).
 	RetryLimit int
 }

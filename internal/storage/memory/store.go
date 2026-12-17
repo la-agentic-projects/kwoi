@@ -30,7 +30,8 @@ type Options struct {
 
 // DefaultOptions are tuned for many clusters with modest per-cluster activity.
 func DefaultOptions() Options {
-	return Options{HistorySize: 256, HistoryTTL: 2 * time.Minute, WatchBuffer: 1000}
+	// HistoryTTL matches kube-apiserver's watch cache event freshness (75s).
+	return Options{HistorySize: 256, HistoryTTL: 75 * time.Second, WatchBuffer: 1000}
 }
 
 // Hook is invoked synchronously, under the cluster lock, for every committed change. It must
@@ -379,7 +380,13 @@ func (s *ClusterStore) NamespaceObjects(namespace string) []Ref {
 func (s *ClusterStore) emitLocked(ev *storage.Event) {
 	now := time.Now().UnixNano()
 	ev.UnixNano = now
-	if dropped, ok := s.history.push(ev, s.opts.HistorySize); ok {
+	// History entries do not keep the previous object version (it would double the retained
+	// memory); replays use conservative selector semantics (see Watcher.filter).
+	hist := ev
+	if ev.Prev != nil {
+		hist = &storage.Event{Type: ev.Type, Resource: ev.Resource, Object: ev.Object, UnixNano: now}
+	}
+	if dropped, ok := s.history.push(hist, s.opts.HistorySize); ok {
 		s.compacted = dropped
 	}
 	s.expireLocked(now)

@@ -1,0 +1,32 @@
+# Standard Argo CD scale configuration used for the 1,000-cluster stage (no Argo CD code changes).
+# - resource.inclusions limits the cluster cache to the kinds the example apps use (instead of
+#   watching every discovered API type in every cluster).
+# - more status/operation processors for thousands of Applications.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+  labels: {app.kubernetes.io/name: argocd-cm, app.kubernetes.io/part-of: argocd}
+data:
+  timeout.reconciliation: 180s
+  timeout.reconciliation.jitter: 60s
+  resource.inclusions: |
+    - apiGroups: [""]
+      kinds: [Namespace, Pod, Service, ConfigMap]
+      clusters: ["*"]
+    - apiGroups: [apps]
+      kinds: [Deployment, ReplicaSet]
+      clusters: ["*"]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+  namespace: argocd
+  labels: {app.kubernetes.io/name: argocd-cmd-params-cm, app.kubernetes.io/part-of: argocd}
+data:
+  controller.status.processors: "50"
+  controller.operation.processors: "25"
+  controller.repo.server.timeout.seconds: "180"
+  reposerver.parallelism.limit: "0"

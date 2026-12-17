@@ -38,7 +38,7 @@ invalid propagationPolicy, unknown resource).
 | `fieldValidation` Strict/Warn/Ignore | Supported for typed decoding (unknown/duplicate fields). Tested (Strict). |
 | Optimistic concurrency, UID preconditions | Supported, tested |
 | Patch: JSON, merge, strategic merge | Supported, tested (SMP with merge keys via apimachinery). |
-| Server-side apply (`application/apply-patch+yaml`) | **Not supported:** explicit 415. `managedFields` are not maintained. |
+| Server-side apply (`application/apply-patch+yaml`) | Supported for main resources (create-on-apply, conflicts → 409, `force`, field removal, `fieldManager` required), tested incl. `kubectl apply --server-side`. Uses apimachinery's structured-merge-diff field manager with the captured OpenAPI schemas (built lazily on first use). **Deviation:** `managedFields` are maintained only for objects that already carry them (i.e. were applied with SSA); plain create/update of other objects does not record `Update` entries (memory). Apply on subresources returns 405. CBOR apply → 415. |
 | Protobuf request bodies | Accepted (converted to JSON). Responses are always JSON. CBOR not supported (415). |
 | Table output (`as=Table`) | Pods, Deployments, ReplicaSets, Nodes, Services, Namespaces, ConfigMaps, Secrets with kubectl-like columns; other types Name/Age. Watch with Table supported. |
 | PartialObjectMetadata(List) | Supported for get/list/watch. |
