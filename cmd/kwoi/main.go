@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	"kwoi.dev/kwoi/internal/adminclient"
 	"kwoi.dev/kwoi/internal/apiserver"
@@ -62,7 +64,7 @@ func rootCmd() *cobra.Command {
 
 func serveCmd() *cobra.Command {
 	cfg := app.DefaultConfig()
-	var cfgFile, logLevel string
+	var cfgFile, logLevel, memLimit string
 	var hosts []string
 	var initial int
 	c := &cobra.Command{
@@ -88,6 +90,14 @@ func serveCmd() *cobra.Command {
 				if cmd.Flags().Changed("seed") {
 					cfg.Simulation.Seed = saved.Simulation.Seed
 				}
+			}
+			if memLimit != "" {
+				q, err := resource.ParseQuantity(memLimit)
+				if err != nil {
+					return fmt.Errorf("--memory-limit: %w", err)
+				}
+				debug.SetMemoryLimit(q.Value())
+				log.Info("soft memory limit set", "bytes", q.Value())
 			}
 			cfg.API.Hosts = hosts
 			cfg.API.DataDir = dataDir
@@ -132,6 +142,7 @@ func serveCmd() *cobra.Command {
 	f.Uint32Var(&cfg.API.MaxConcurrentStreams, "http2-max-streams", 1000, "HTTP/2 max concurrent streams per connection")
 	f.StringVar(&cfgFile, "config", "", "Simulation configuration file")
 	f.StringVar(&logLevel, "log-level", "info", "log level (debug, info, warn, error)")
+	f.StringVar(&memLimit, "memory-limit", "", "Go soft memory limit, e.g. 4Gi (trades GC CPU for lower peak RSS; like GOMEMLIMIT)")
 	f.IntVar(&initial, "clusters", 0, "number of clusters (cluster-00000...) to create at startup")
 	f.IntVar(&cfg.ClusterDefaults.Nodes, "default-nodes", cfg.ClusterDefaults.Nodes, "default nodes per cluster")
 	f.StringVar(&cfg.ClusterDefaults.KubernetesVersion, "default-kubernetes-version", "", "default reported Kubernetes version")
