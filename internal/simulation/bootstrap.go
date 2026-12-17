@@ -42,7 +42,7 @@ func (e *Engine) bootstrap(c *cluster.Cluster) {
 	}
 	svc := &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{Name: "kubernetes", Namespace: "default", Labels: map[string]string{"component": "apiserver", "provider": "kubernetes"}},
-		Spec: corev1.ServiceSpec{ClusterIP: "10.96.0.1", Ports: []corev1.ServicePort{{Name: "https", Port: 443, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt32(6443)}}},
+		Spec:       corev1.ServiceSpec{ClusterIP: "10.96.0.1", Ports: []corev1.ServicePort{{Name: "https", Port: 443, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt32(6443)}}},
 	}
 	if _, err := e.reg.Create(cs, e.services, svc, registry.WriteOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
 		e.log.Warn("bootstrap service", "cluster", c.Name, "err", err)

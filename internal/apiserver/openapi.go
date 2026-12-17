@@ -18,7 +18,8 @@ import (
 )
 
 const (
-	mimeOpenAPIV2Proto = "application/com.github.proto-openapi.spec.v2@v1.0+protobuf"
+	// Response content type used by kube-apiserver (clients send the "@v1.0" form in Accept).
+	mimeOpenAPIV2Proto = "application/com.github.proto-openapi.spec.v2.v1.0+protobuf"
 )
 
 // openAPI holds the filtered OpenAPI documents (shared by all clusters).

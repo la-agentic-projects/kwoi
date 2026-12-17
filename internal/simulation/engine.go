@@ -58,8 +58,8 @@ const (
 	ctrlNode
 	ctrlNodePool
 	ctrlNamespace
-	ctrlGC          // object deleted: handle dependents of UID
-	ctrlOwnerFinal  // terminating owner with orphan/foreground finalizers
+	ctrlGC         // object deleted: handle dependents of UID
+	ctrlOwnerFinal // terminating owner with orphan/foreground finalizers
 	numCtrls
 )
 
@@ -153,7 +153,7 @@ func (e *Engine) Wait() { e.wg.Wait() }
 // QueueLen returns the number of ready work items.
 func (e *Engine) QueueLen() int { return e.queue.Len() }
 
-func (e *Engine) add(k key)                        { e.queue.Add(k) }
+func (e *Engine) add(k key)                       { e.queue.Add(k) }
 func (e *Engine) addAfter(k key, d time.Duration) { e.queue.AddAfter(k, d) }
 
 var deletionTimestampField = []byte(`"deletionTimestamp"`)
@@ -297,3 +297,6 @@ func (t *stepTracker) Len() int {
 	defer t.mu.Unlock()
 	return len(t.m)
 }
+
+// InFlight returns the number of objects with a pending delayed lifecycle transition.
+func (e *Engine) InFlight() int { return e.steps.Len() }
