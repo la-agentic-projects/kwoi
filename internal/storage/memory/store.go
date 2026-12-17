@@ -470,3 +470,15 @@ func (s *ClusterStore) Reset() {
 	s.rv++
 	s.compacted = s.rv
 }
+
+// TerminateWatches ends all open watches (simulated connection loss); clients re-watch.
+func (s *ClusterStore) TerminateWatches(reason string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, ws := range s.watchers {
+		for _, w := range ws {
+			w.terminate(storage.ErrGone, reason)
+		}
+	}
+	s.watchers = nil
+}

@@ -1,0 +1,71 @@
+# Minimal in-cluster Git server (git daemon, git:// protocol) serving the example repository.
+# The repository content comes from ConfigMap "repo-files" (keys use "__" as path separator),
+# created by scripts/e2e-argocd.sh. Updates are committed with `kubectl exec`.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kwoi-e2e
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: git-server
+  namespace: kwoi-e2e
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: git-server}
+  template:
+    metadata:
+      labels: {app: git-server}
+    spec:
+      initContainers:
+        - name: init-repo
+          image: kwoi-git-server:dev
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              mkdir -p /git/repo
+              for f in /src/*; do
+                p=$(basename "$f" | sed 's#__#/#g')
+                mkdir -p "$(dirname "/git/repo/$p")"
+                cp "$f" "/git/repo/$p"
+              done
+              cd /git/repo
+              git init -q -b main
+              git config user.email e2e@kwoi.dev
+              git config user.name kwoi-e2e
+              git config receive.denyCurrentBranch updateInstead
+              git add -A
+              git commit -q -m "initial example applications"
+              touch .git/git-daemon-export-ok
+          volumeMounts:
+            - {name: git, mountPath: /git}
+            - {name: src, mountPath: /src}
+      containers:
+        - name: git-daemon
+          image: kwoi-git-server:dev
+          imagePullPolicy: IfNotPresent
+          command: ["git", "daemon", "--reuseaddr", "--base-path=/git", "--export-all", "--informative-errors", "--verbose", "/git"]
+          ports: [{containerPort: 9418, name: git}]
+          readinessProbe:
+            tcpSocket: {port: 9418}
+          volumeMounts:
+            - {name: git, mountPath: /git}
+      volumes:
+        - name: git
+          emptyDir: {}
+        - name: src
+          configMap: {name: repo-files}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: git-server
+  namespace: kwoi-e2e
+spec:
+  selector: {app: git-server}
+  ports: [{name: git, port: 9418, targetPort: 9418}]

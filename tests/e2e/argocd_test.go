@@ -1,0 +1,598 @@
+// Package e2e validates KWOI with a real Argo CD installation (scripts/e2e-argocd.sh setup).
+// Sync and health results are read from Argo CD's own Application status; nothing is mocked.
+//
+// Env: KWOI_E2E=1, KWOI_DATA_DIR (admin.json of the in-cluster KWOI via port-forward),
+// KWOI_E2E_CONTEXT (management cluster kube context), KWOI_E2E_STAGE (scale stage 1..5),
+// KWOI_E2E_RESULTS (directory for scale results, default docs/benchmarks/results).
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	appsv1 "k8s.io/api/apps/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/clientcmd"
+
+	"kwoi.dev/kwoi/internal/adminclient"
+	"kwoi.dev/kwoi/internal/apiserver"
+	"kwoi.dev/kwoi/internal/argocd"
+)
+
+var (
+	ctx      = context.Background()
+	appsGVR  = schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "applications"}
+	repoURL  = "git://git-server.kwoi-e2e.svc/repo"
+	argoNS   = "argocd"
+	kubeCtx  string
+	admin    *adminclient.Client
+	mgmt     *kubernetes.Clientset
+	mgmtDyn  *dynamic.DynamicClient
+	mgmtRest *rest.Config
+)
+
+func setup(t *testing.T) {
+	t.Helper()
+	if os.Getenv("KWOI_E2E") != "1" {
+		t.Skip("KWOI_E2E!=1: run scripts/e2e-argocd.sh")
+	}
+	if admin != nil {
+		return
+	}
+	var err error
+	admin, err = adminclient.FromDataDir(os.Getenv("KWOI_DATA_DIR"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kubeCtx = os.Getenv("KWOI_E2E_CONTEXT")
+	mgmtRest, err = clientcmd.NewNonInteractiveDeferredLoadingClientConfig(clientcmd.NewDefaultClientConfigLoadingRules(),
+		&clientcmd.ConfigOverrides{CurrentContext: kubeCtx}).ClientConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgmtRest.QPS, mgmtRest.Burst = 200, 400
+	mgmt = kubernetes.NewForConfigOrDie(mgmtRest)
+	mgmtDyn = dynamic.NewForConfigOrDie(mgmtRest)
+}
+
+// simClient connects to a simulated cluster through the harness's admin endpoint (the
+// credentials' server URL is the in-cluster address used by Argo CD).
+func simClient(t *testing.T, name string) *kubernetes.Clientset {
+	cr, err := admin.Credentials(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kubernetes.NewForConfigOrDie(&rest.Config{Host: admin.Server + "/clusters/" + name, BearerToken: cr.Token,
+		TLSClientConfig: rest.TLSClientConfig{CAData: cr.CAData}, QPS: 100, Burst: 200})
+}
+
+func kubectl(t *testing.T, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("kubectl", append([]string{"--context", kubeCtx}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("kubectl %v: %v\n%s", args, err, out)
+	}
+	return string(out)
+}
+
+// git runs a shell snippet in the Git server's working tree and commits the result.
+func gitCommit(t *testing.T, msg, script string) {
+	t.Helper()
+	kubectl(t, "-n", "kwoi-e2e", "exec", "deploy/git-server", "-c", "git-daemon", "--", "sh", "-c",
+		fmt.Sprintf("cd /git/repo && %s && git add -A && git -c user.email=e2e@kwoi.dev -c user.name=kwoi-e2e commit -q -m %q", script, msg))
+}
+
+// gitReset restores the initial repository content (makes the suite re-runnable).
+func gitReset(t *testing.T) {
+	kubectl(t, "-n", "kwoi-e2e", "exec", "deploy/git-server", "-c", "git-daemon", "--", "sh", "-c",
+		`cd /git/repo && first=$(git rev-list --max-parents=0 HEAD) && git checkout -q "$first" -- . && git clean -qfd && (git diff --cached --quiet || git -c user.email=e2e@kwoi.dev -c user.name=kwoi-e2e commit -q -m reset)`)
+}
+
+func apply(t *testing.T, objs []argocd.Obj) {
+	t.Helper()
+	for _, o := range objs {
+		u := &unstructured.Unstructured{Object: o}
+		b, _ := json.Marshal(o)
+		var res dynamic.ResourceInterface
+		if u.GetKind() == "Secret" {
+			res = mgmtDyn.Resource(schema.GroupVersionResource{Version: "v1", Resource: "secrets"}).Namespace(u.GetNamespace())
+		} else {
+			res = mgmtDyn.Resource(appsGVR).Namespace(u.GetNamespace())
+		}
+		if _, err := res.Patch(ctx, u.GetName(), types.ApplyPatchType, b, metav1.PatchOptions{FieldManager: "kwoi-e2e", Force: ptr(true)}); err != nil {
+			t.Fatalf("apply %s/%s: %v", u.GetKind(), u.GetName(), err)
+		}
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+type appStatus struct{ sync, health, revision, conditions string }
+
+func getApp(t *testing.T, name string) (appStatus, error) {
+	u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return appStatus{}, err
+	}
+	s := appStatus{}
+	s.sync, _, _ = unstructured.NestedString(u.Object, "status", "sync", "status")
+	s.health, _, _ = unstructured.NestedString(u.Object, "status", "health", "status")
+	s.revision, _, _ = unstructured.NestedString(u.Object, "status", "sync", "revision")
+	conds, _, _ := unstructured.NestedSlice(u.Object, "status", "conditions")
+	var cs []string
+	for _, c := range conds {
+		m := c.(map[string]any)
+		cs = append(cs, fmt.Sprintf("%v: %v", m["type"], m["message"]))
+	}
+	s.conditions = strings.Join(cs, "; ")
+	return s, nil
+}
+
+func refresh(t *testing.T, name string) {
+	_, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Patch(ctx, name, types.MergePatchType,
+		[]byte(`{"metadata":{"annotations":{"argocd.argoproj.io/refresh":"normal"}}}`), metav1.PatchOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func eventually(t *testing.T, timeout time.Duration, what string, cond func() (bool, string)) time.Duration {
+	t.Helper()
+	start := time.Now()
+	last := ""
+	for time.Since(start) < timeout {
+		ok, detail := cond()
+		if ok {
+			t.Logf("%s after %s", what, time.Since(start).Round(time.Millisecond))
+			return time.Since(start)
+		}
+		last = detail
+		time.Sleep(time.Second)
+	}
+	t.Fatalf("timeout (%s) waiting for %s: %s", timeout, what, last)
+	return 0
+}
+
+func synced(s appStatus) bool { return s.sync == "Synced" && s.health == "Healthy" }
+
+func waitApp(t *testing.T, name string, timeout time.Duration, pred func(appStatus) bool, what string) {
+	t.Helper()
+	eventually(t, timeout, name+" "+what, func() (bool, string) {
+		s, err := getApp(t, name)
+		if err != nil {
+			return false, err.Error()
+		}
+		return pred(s), fmt.Sprintf("%+v", s)
+	})
+}
+
+func deployment(t *testing.T, c *kubernetes.Clientset, ns string) *appsv1.Deployment {
+	d, err := c.AppsV1().Deployments(ns).Get(ctx, "web", metav1.GetOptions{})
+	if err != nil {
+		return nil
+	}
+	return d
+}
+
+func available(d *appsv1.Deployment, n int32) bool {
+	return d != nil && *d.Spec.Replicas == n && d.Status.AvailableReplicas == n && d.Status.UpdatedReplicas == n && d.Status.Replicas == n && d.Status.ObservedGeneration == d.Generation
+}
+
+func registerCluster(t *testing.T, name string, apps int, labels map[string]string, retry int) apiserver.Credentials {
+	_ = admin.DeleteCluster(name)
+	if _, err := admin.CreateCluster(apiserver.ClusterSpec{Name: name, Labels: labels}); err != nil {
+		t.Fatal(err)
+	}
+	cr, err := admin.Credentials(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apply(t, []argocd.Obj{argocd.ClusterSecret(*cr, argoNS, "", labels)})
+	apply(t, argocd.Applications(*cr, argocd.AppOptions{Namespace: argoNS, Repo: repoURL, Revision: "HEAD", PathTemplate: "apps/app-%d",
+		Project: "default", PerCluster: apps, Automated: true, Prune: true, SelfHeal: true, RetryLimit: retry}))
+	return *cr
+}
+
+// deleteAppsNoCascade removes Applications without the resources finalizer (used when the
+// target cluster no longer exists).
+func deleteAppsNoCascade(t *testing.T, selector string) {
+	l, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).List(ctx, metav1.ListOptions{LabelSelector: selector})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range l.Items {
+		_, _ = mgmtDyn.Resource(appsGVR).Namespace(argoNS).Patch(ctx, it.GetName(), types.MergePatchType, []byte(`{"metadata":{"finalizers":null}}`), metav1.PatchOptions{})
+		_ = mgmtDyn.Resource(appsGVR).Namespace(argoNS).Delete(ctx, it.GetName(), metav1.DeleteOptions{})
+	}
+}
+
+// TestArgoCDScenarios covers the GitOps scenarios of SPECIFICATION §17 on one cluster.
+func TestArgoCDScenarios(t *testing.T) {
+	setup(t)
+	gitReset(t)
+	const cl = "e2e-scn"
+	registerCluster(t, cl, 5, map[string]string{"kwoi.dev/e2e": "scenarios"}, 10)
+	sim := simClient(t, cl)
+	apps := func(i int) string { return argocd.AppName(cl, i) }
+
+	t.Run("registration-and-initial-sync", func(t *testing.T) {
+		for i := 0; i < 5; i++ {
+			waitApp(t, apps(i), 5*time.Minute, synced, "Synced+Healthy")
+		}
+		for i := 0; i < 5; i++ {
+			if d := deployment(t, sim, fmt.Sprintf("app-%d", i)); !available(d, 3) {
+				t.Fatalf("app-%d deployment not available in simulated cluster: %+v", i, d)
+			}
+		}
+	})
+
+	t.Run("drift-detection-and-self-heal", func(t *testing.T) {
+		_, err := sim.AppsV1().Deployments("app-0").Patch(ctx, "web", types.MergePatchType, []byte(`{"spec":{"replicas":1}}`), metav1.PatchOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, 3*time.Minute, "self-heal restores replicas", func() (bool, string) {
+			d := deployment(t, sim, "app-0")
+			return available(d, 3), fmt.Sprintf("%+v", d.Status)
+		})
+		waitApp(t, apps(0), 2*time.Minute, synced, "Synced+Healthy after self-heal")
+	})
+
+	t.Run("drift-detection-out-of-sync", func(t *testing.T) {
+		_, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Patch(ctx, apps(1), types.MergePatchType,
+			[]byte(`{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}`), metav1.PatchOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Second)
+		_, err = sim.CoreV1().ConfigMaps("app-1").Patch(ctx, "web-config", types.MergePatchType, []byte(`{"data":{"GREETING":"drifted"}}`), metav1.PatchOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitApp(t, apps(1), 3*time.Minute, func(s appStatus) bool { return s.sync == "OutOfSync" }, "OutOfSync (drift detected)")
+		_, err = mgmtDyn.Resource(appsGVR).Namespace(argoNS).Patch(ctx, apps(1), types.MergePatchType,
+			[]byte(`{"spec":{"syncPolicy":{"automated":{"selfHeal":true}}}}`), metav1.PatchOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitApp(t, apps(1), 3*time.Minute, synced, "Synced after re-enabling self-heal")
+		cm, err := sim.CoreV1().ConfigMaps("app-1").Get(ctx, "web-config", metav1.GetOptions{})
+		if err != nil || cm.Data["GREETING"] != "hello from a simulated cluster" {
+			t.Fatalf("configmap not restored: %v %v", err, cm.Data)
+		}
+	})
+
+	t.Run("scaling-via-git", func(t *testing.T) {
+		gitCommit(t, "scale app-2 to 5", `sed -i 's/replicas: 3/replicas: 5/' apps/app-2/deployment.yaml`)
+		refresh(t, apps(2))
+		eventually(t, 3*time.Minute, "app-2 scaled to 5 available replicas", func() (bool, string) {
+			d := deployment(t, sim, "app-2")
+			return available(d, 5), fmt.Sprintf("%+v", d)
+		})
+		waitApp(t, apps(2), 2*time.Minute, synced, "Synced+Healthy after scaling")
+	})
+
+	t.Run("manifest-update-rollout", func(t *testing.T) {
+		gitCommit(t, "update app-2 image", `sed -i 's/nginx:1.27/nginx:1.28/' apps/app-2/deployment.yaml`)
+		refresh(t, apps(2))
+		eventually(t, 3*time.Minute, "app-2 rolled out nginx:1.28", func() (bool, string) {
+			d := deployment(t, sim, "app-2")
+			if !available(d, 5) || d.Spec.Template.Spec.Containers[0].Image != "nginx:1.28" {
+				return false, fmt.Sprintf("%+v", d)
+			}
+			pods, err := sim.CoreV1().Pods("app-2").List(ctx, metav1.ListOptions{})
+			if err != nil || len(pods.Items) != 5 {
+				return false, fmt.Sprint(err)
+			}
+			for _, p := range pods.Items {
+				if p.Spec.Containers[0].Image != "nginx:1.28" {
+					return false, "old pod " + p.Name
+				}
+			}
+			return true, ""
+		})
+		waitApp(t, apps(2), 2*time.Minute, synced, "Synced+Healthy after rollout")
+	})
+
+	t.Run("pruning", func(t *testing.T) {
+		gitCommit(t, "remove app-3 configmap", `git rm -q apps/app-3/configmap.yaml`)
+		refresh(t, apps(3))
+		eventually(t, 3*time.Minute, "app-3 configmap pruned", func() (bool, string) {
+			_, err := sim.CoreV1().ConfigMaps("app-3").Get(ctx, "web-config", metav1.GetOptions{})
+			return apierrors.IsNotFound(err), fmt.Sprint(err)
+		})
+		waitApp(t, apps(3), 2*time.Minute, func(s appStatus) bool { return s.sync == "Synced" }, "Synced after prune")
+	})
+
+	t.Run("application-deletion", func(t *testing.T) {
+		if err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Delete(ctx, apps(4), metav1.DeleteOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, 3*time.Minute, "app-4 resources deleted from simulated cluster", func() (bool, string) {
+			_, e1 := sim.AppsV1().Deployments("app-4").Get(ctx, "web", metav1.GetOptions{})
+			_, e2 := sim.CoreV1().Services("app-4").Get(ctx, "web", metav1.GetOptions{})
+			_, e3 := sim.CoreV1().ConfigMaps("app-4").Get(ctx, "web-config", metav1.GetOptions{})
+			return apierrors.IsNotFound(e1) && apierrors.IsNotFound(e2) && apierrors.IsNotFound(e3), fmt.Sprint(e1, e2, e3)
+		})
+		eventually(t, 2*time.Minute, "Application removed", func() (bool, string) {
+			_, err := getApp(t, apps(4))
+			return apierrors.IsNotFound(err), fmt.Sprint(err)
+		})
+	})
+
+	t.Run("api-failure-and-recovery", func(t *testing.T) {
+		// Simulated outage: the cluster API answers 503 and open watches are dropped. A change
+		// pushed meanwhile cannot be applied; after recovery Argo CD's retry must apply it.
+		f := false
+		if _, err := admin.UpdateCluster(cl, apiserver.ClusterSpec{Available: &f}); err != nil {
+			t.Fatal(err)
+		}
+		gitCommit(t, "scale app-0 to 4 during outage", `sed -i 's/replicas: 3/replicas: 4/' apps/app-0/deployment.yaml`)
+		refresh(t, apps(0))
+		eventually(t, 3*time.Minute, "sync failure observed by Argo CD during outage", func() (bool, string) {
+			u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, apps(0), metav1.GetOptions{})
+			if err != nil {
+				return false, err.Error()
+			}
+			msg, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "message")
+			retries, _, _ := unstructured.NestedInt64(u.Object, "status", "operationState", "retryCount")
+			s, _ := getApp(t, apps(0))
+			failed := retries > 0 || s.conditions != "" || strings.Contains(msg, "unavailable") || strings.Contains(msg, "503")
+			return failed, fmt.Sprintf("retries=%d msg=%q %+v", retries, msg, s)
+		})
+		tr := true
+		if _, err := admin.UpdateCluster(cl, apiserver.ClusterSpec{Available: &tr}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, 5*time.Minute, "change applied after recovery", func() (bool, string) {
+			d := deployment(t, sim, "app-0")
+			return available(d, 4), fmt.Sprintf("%+v", d)
+		})
+		waitApp(t, apps(0), 3*time.Minute, func(s appStatus) bool { return synced(s) && s.conditions == "" }, "Synced+Healthy after recovery")
+	})
+
+	t.Run("cluster-deletion", func(t *testing.T) {
+		// A deleted cluster answers 404 for every path; Argo CD must stop reporting the
+		// Application as Synced+Healthy (observed: OutOfSync/Missing).
+		if err := admin.DeleteCluster(cl); err != nil {
+			t.Fatal(err)
+		}
+		refresh(t, apps(0))
+		waitApp(t, apps(0), 3*time.Minute, func(s appStatus) bool { return !synced(s) }, "no longer Synced+Healthy after cluster deletion")
+		s, _ := getApp(t, apps(0))
+		t.Logf("after cluster deletion: %+v", s)
+		deleteAppsNoCascade(t, "kwoi.dev/cluster="+cl)
+		_ = mgmt.CoreV1().Secrets(argoNS).Delete(ctx, "kwoi-"+cl, metav1.DeleteOptions{})
+	})
+	gitReset(t)
+}
+
+// StageResult is written to docs/benchmarks/results for each scale stage.
+type StageResult struct {
+	Stage              int                `json:"stage"`
+	Clusters           int                `json:"clusters"`
+	Applications       int                `json:"applications"`
+	ArgoCDVersion      string             `json:"argocdVersion"`
+	Started            time.Time          `json:"started"`
+	RegisterSeconds    float64            `json:"registerSeconds"`
+	AllSyncedSeconds   float64            `json:"allSyncedSeconds"`
+	AllHealthySeconds  float64            `json:"allHealthySeconds"`
+	Synced             int                `json:"synced"`
+	Healthy            int                `json:"healthy"`
+	Failed             int                `json:"failed"`
+	SimulatorStats     *apiserver.Stats   `json:"simulatorStats"`
+	ContainerUsage     map[string]Usage   `json:"containerUsage"`
+	SimulatorRequests  map[string]float64 `json:"simulatorRequests"`
+	Success            bool               `json:"success"`
+	Notes              string             `json:"notes,omitempty"`
+	ReconcileSamplesMs []float64          `json:"-"`
+}
+
+// Usage is a container's CPU (cores) and memory working set from the kubelet summary API.
+type Usage struct {
+	CPUCores      float64 `json:"cpuCores"`
+	WorkingSetMiB float64 `json:"workingSetMiB"`
+}
+
+func containerUsage(t *testing.T) map[string]Usage {
+	nodes, err := mgmt.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	if err != nil || len(nodes.Items) == 0 {
+		return nil
+	}
+	raw, err := mgmt.CoreV1().RESTClient().Get().AbsPath("/api/v1/nodes/" + nodes.Items[0].Name + "/proxy/stats/summary").DoRaw(ctx)
+	if err != nil {
+		t.Logf("kubelet summary: %v", err)
+		return nil
+	}
+	var sum struct {
+		Pods []struct {
+			PodRef     struct{ Name, Namespace string } `json:"podRef"`
+			Containers []struct {
+				Name string `json:"name"`
+				CPU  struct {
+					UsageNanoCores float64 `json:"usageNanoCores"`
+				} `json:"cpu"`
+				Memory struct {
+					WorkingSetBytes float64 `json:"workingSetBytes"`
+				} `json:"memory"`
+			} `json:"containers"`
+		} `json:"pods"`
+	}
+	_ = json.Unmarshal(raw, &sum)
+	out := map[string]Usage{}
+	for _, p := range sum.Pods {
+		if p.PodRef.Namespace != "argocd" && p.PodRef.Namespace != "kwoi-system" {
+			continue
+		}
+		for _, c := range p.Containers {
+			out[p.PodRef.Namespace+"/"+p.PodRef.Name+"/"+c.Name] = Usage{CPUCores: c.CPU.UsageNanoCores / 1e9, WorkingSetMiB: c.Memory.WorkingSetBytes / (1 << 20)}
+		}
+	}
+	return out
+}
+
+func simulatorRequests() map[string]float64 {
+	out := map[string]float64{}
+	resp, err := admin.RawMetrics()
+	if err != nil {
+		return out
+	}
+	for _, l := range strings.Split(resp, "\n") {
+		if strings.HasPrefix(l, "kwoi_api_requests_total{") || strings.HasPrefix(l, "kwoi_watch_connections ") || strings.HasPrefix(l, "kwoi_watch_events_total ") {
+			k, v, _ := strings.Cut(l, " ")
+			out[k], _ = strconv.ParseFloat(v, 64)
+		}
+	}
+	return out
+}
+
+var stages = map[int][2]int{1: {1, 1}, 2: {10, 50}, 3: {100, 500}, 4: {1000, 5000}, 5: {15000, 75000}}
+
+// TestArgoCDScale runs integration stage KWOI_E2E_STAGE (default 1): N clusters registered in
+// Argo CD with 5 Applications each (stage 1: one Application), waits until Argo CD reports all
+// Applications Synced and Healthy, and records timings and resource usage.
+func TestArgoCDScale(tt *testing.T) {
+	setup(tt)
+	stage := 1
+	if s := os.Getenv("KWOI_E2E_STAGE"); s != "" {
+		stage, _ = strconv.Atoi(s)
+	}
+	sc, ok := stages[stage]
+	if !ok {
+		tt.Fatalf("unknown stage %d", stage)
+	}
+	gitReset(tt)
+	clusters, apps := sc[0], sc[1]
+	perCluster := apps / clusters
+	prefix := fmt.Sprintf("stage%d", stage)
+	res := &StageResult{Stage: stage, Clusters: clusters, Applications: apps, Started: time.Now().UTC(), ArgoCDVersion: os.Getenv("ARGOCD_VERSION")}
+	timeout := time.Duration(10+apps/50) * time.Minute
+
+	// Clean previous runs of this stage.
+	deleteAppsNoCascade(tt, "kwoi.dev/stage="+prefix)
+	_ = mgmt.CoreV1().Secrets(argoNS).DeleteCollection(ctx, metav1.DeleteOptions{}, metav1.ListOptions{LabelSelector: "kwoi.dev/stage=" + prefix})
+	_, _ = admin.DeleteClusters(false, prefix+"-")
+
+	start := time.Now()
+	avail := true
+	if _, err := admin.BulkCreate(apiserver.BulkCreate{Prefix: prefix, Count: clusters, Spec: apiserver.ClusterSpec{Available: &avail}}); err != nil {
+		tt.Fatal(err)
+	}
+	creds, err := admin.AllCredentials(prefix + "-")
+	if err != nil || len(creds) != clusters {
+		tt.Fatalf("credentials: %v %d", err, len(creds))
+	}
+	labels := map[string]string{"kwoi.dev/stage": prefix}
+	var objs []argocd.Obj
+	for _, cr := range creds {
+		objs = append(objs, argocd.ClusterSecret(cr, argoNS, "", labels))
+	}
+	applyParallel(tt, objs)
+	objs = objs[:0]
+	for _, cr := range creds {
+		for _, a := range argocd.Applications(cr, argocd.AppOptions{Namespace: argoNS, Repo: repoURL, Revision: "HEAD", PathTemplate: "apps/app-%d",
+			Project: "default", PerCluster: perCluster, Automated: true, Prune: true, SelfHeal: true}) {
+			a["metadata"].(argocd.Obj)["labels"].(argocd.Obj)["kwoi.dev/stage"] = prefix
+			objs = append(objs, a)
+		}
+	}
+	applyParallel(tt, objs)
+	res.RegisterSeconds = time.Since(start).Seconds()
+	tt.Logf("registered %d clusters and %d applications in %.1fs", clusters, len(objs), res.RegisterSeconds)
+
+	var syncedAt, healthyAt time.Duration
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		l, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).List(ctx, metav1.ListOptions{LabelSelector: "kwoi.dev/stage=" + prefix})
+		if err != nil {
+			tt.Logf("list applications: %v", err)
+			time.Sleep(5 * time.Second)
+			continue
+		}
+		res.Synced, res.Healthy, res.Failed = 0, 0, 0
+		for _, it := range l.Items {
+			s, _, _ := unstructured.NestedString(it.Object, "status", "sync", "status")
+			h, _, _ := unstructured.NestedString(it.Object, "status", "health", "status")
+			p, _, _ := unstructured.NestedString(it.Object, "status", "operationState", "phase")
+			if s == "Synced" {
+				res.Synced++
+			}
+			if h == "Healthy" {
+				res.Healthy++
+			}
+			if p == "Failed" || p == "Error" || h == "Degraded" {
+				res.Failed++
+			}
+		}
+		el := time.Since(start)
+		if syncedAt == 0 && res.Synced == apps {
+			syncedAt = el
+		}
+		if healthyAt == 0 && res.Healthy == apps {
+			healthyAt = el
+		}
+		tt.Logf("%s: synced=%d healthy=%d failed=%d / %d", el.Round(time.Second), res.Synced, res.Healthy, res.Failed, apps)
+		if syncedAt > 0 && healthyAt > 0 {
+			break
+		}
+		time.Sleep(10 * time.Second)
+	}
+	res.AllSyncedSeconds, res.AllHealthySeconds = syncedAt.Seconds(), healthyAt.Seconds()
+	res.SimulatorStats, _ = admin.Stats(true)
+	res.ContainerUsage = containerUsage(tt)
+	res.SimulatorRequests = simulatorRequests()
+	res.Success = syncedAt > 0 && healthyAt > 0
+	writeStage(tt, res)
+	if !res.Success {
+		tt.Fatalf("stage %d: only %d/%d Synced, %d/%d Healthy within %s", stage, res.Synced, apps, res.Healthy, apps, timeout)
+	}
+}
+
+func applyParallel(t *testing.T, objs []argocd.Obj) {
+	var wg sync.WaitGroup
+	ch := make(chan argocd.Obj)
+	for i := 0; i < 32; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for o := range ch {
+				apply(t, []argocd.Obj{o})
+			}
+		}()
+	}
+	for _, o := range objs {
+		ch <- o
+	}
+	close(ch)
+	wg.Wait()
+}
+
+func writeStage(t *testing.T, res *StageResult) {
+	dir := os.Getenv("KWOI_E2E_RESULTS")
+	if dir == "" {
+		dir = filepath.Join("..", "..", "docs", "benchmarks", "results")
+	}
+	_ = os.MkdirAll(dir, 0o755)
+	b, _ := json.MarshalIndent(res, "", "  ")
+	p := filepath.Join(dir, fmt.Sprintf("%s-argocd-stage%d.json", res.Started.Format("20060102T150405Z"), res.Stage))
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Logf("write result: %v", err)
+	}
+	t.Logf("result written to %s:\n%s", p, b)
+}

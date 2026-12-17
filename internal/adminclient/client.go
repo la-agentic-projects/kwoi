@@ -173,3 +173,14 @@ func (c *Client) Stats(gc bool) (*apiserver.Stats, error) {
 	}
 	return out, c.do(http.MethodGet, path, nil, out)
 }
+
+// RawMetrics returns the Prometheus text exposition of the server.
+func (c *Client) RawMetrics() (string, error) {
+	resp, err := c.http.Get(c.Server + "/metrics")
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	return string(b), err
+}

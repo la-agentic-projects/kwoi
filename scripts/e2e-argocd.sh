@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# End-to-end environment: real Argo CD on a kind management cluster managing KWOI-simulated
+# clusters. KWOI runs inside the management cluster (deploy/kwoi.yaml).
+#
+#   scripts/e2e-argocd.sh setup     # kind cluster, KWOI, Argo CD, git server, port-forward
+#   scripts/e2e-argocd.sh test [go test args]   # runs tests/e2e (KWOI_E2E_STAGE selects scale)
+#   scripts/e2e-argocd.sh           # setup + test
+#
+# Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+KIND_CLUSTER=${KIND_CLUSTER:-kwoi-mgmt}
+ARGOCD_VERSION=${ARGOCD_VERSION:-v3.6.4}
+DIR=${KWOI_E2E_DIR:-$PWD/.e2e}
+PORT=${KWOI_E2E_PORT:-16444}
+CTX="kind-$KIND_CLUSTER"
+K="kubectl --context $CTX"
+
+setup() {
+  mkdir -p "$DIR/data"
+  kind get clusters | grep -qx "$KIND_CLUSTER" || kind create cluster --name "$KIND_CLUSTER" --wait 120s
+  make build docker-build
+  docker build -q -t kwoi-git-server:dev -f examples/argocd/git-server.Dockerfile examples/argocd >/dev/null
+  kind load docker-image kwoi:dev kwoi-git-server:dev --name "$KIND_CLUSTER"
+
+  # KWOI with a CA and admin token known to the test harness.
+  [ -f "$DIR/ca/ca.crt" ] || bin/kwoi init-ca --data-dir "$DIR/ca"
+  [ -f "$DIR/admin-token" ] || openssl rand -hex 24 > "$DIR/admin-token"
+  $K apply -f - <<EOF
+apiVersion: v1
+kind: Namespace
+metadata: {name: kwoi-system}
+EOF
+  $K -n kwoi-system create secret generic kwoi-ca --from-file=ca.crt="$DIR/ca/ca.crt" --from-file=ca.key="$DIR/ca/ca.key" --dry-run=client -o yaml | $K apply -f -
+  $K -n kwoi-system create secret generic kwoi-admin --from-literal=token="$(cat "$DIR/admin-token")" --dry-run=client -o yaml | $K apply -f -
+  $K apply -f deploy/kwoi.yaml
+  $K -n kwoi-system rollout restart deployment/kwoi
+  $K -n kwoi-system rollout status deployment/kwoi --timeout=180s
+
+  # Argo CD (unmodified upstream manifests).
+  $K create namespace argocd --dry-run=client -o yaml | $K apply -f -
+  $K apply -n argocd --server-side --force-conflicts -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml" >/dev/null
+  # Faster Git polling for tests (default 120s+jitter).
+  $K -n argocd patch configmap argocd-cm --type merge -p '{"data":{"timeout.reconciliation":"30s","timeout.reconciliation.jitter":"5s"}}'
+  for d in argocd-repo-server argocd-server argocd-redis argocd-applicationset-controller; do
+    $K -n argocd rollout status "deployment/$d" --timeout=300s
+  done
+  $K -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+
+  # Git server with the example repository.
+  $K apply -f - <<EOF
+apiVersion: v1
+kind: Namespace
+metadata: {name: kwoi-e2e}
+EOF
+  args=()
+  while IFS= read -r f; do
+    rel=${f#examples/argocd/repo/}
+    args+=("--from-file=${rel//\//__}=$f")
+  done < <(find examples/argocd/repo -type f | sort)
+  $K -n kwoi-e2e create configmap repo-files "${args[@]}" --dry-run=client -o yaml | $K apply -f -
+  $K apply -f examples/argocd/git-server.yaml
+  $K -n kwoi-e2e rollout restart deployment/git-server
+  $K -n kwoi-e2e rollout status deployment/git-server --timeout=180s
+
+  # Admin API access for the harness through a port-forward.
+  pkill -f "port-forward.*svc/kwoi $PORT:6443" 2>/dev/null || true
+  nohup $K -n kwoi-system port-forward svc/kwoi "$PORT:6443" >"$DIR/port-forward.log" 2>&1 &
+  echo $! > "$DIR/port-forward.pid"
+  python3 - "$DIR" "$PORT" <<'PY'
+import base64, json, sys
+d, port = sys.argv[1], sys.argv[2]
+ca = open(d + "/ca/ca.crt", "rb").read()
+tok = open(d + "/admin-token").read().strip()
+json.dump({"server": "https://127.0.0.1:" + port, "caData": base64.b64encode(ca).decode(), "token": tok},
+          open(d + "/data/admin.json", "w"))
+PY
+  for _ in $(seq 1 50); do KWOI_DATA_DIR="$DIR/data" bin/kwoi get stats >/dev/null 2>&1 && break; sleep 0.2; done
+  KWOI_DATA_DIR="$DIR/data" bin/kwoi get stats >/dev/null
+  echo "e2e environment ready: KWOI_DATA_DIR=$DIR/data, kube context $CTX"
+}
+
+run_tests() {
+  KWOI_E2E=1 KWOI_DATA_DIR="$DIR/data" KWOI_E2E_CONTEXT="$CTX" \
+    go test -count=1 -timeout 120m -v ./tests/e2e/ "$@"
+}
+
+case "${1:-all}" in
+  setup) setup ;;
+  test) shift; run_tests "$@" ;;
+  all) setup; shift || true; run_tests "$@" ;;
+  *) echo "usage: $0 [setup|test|all]"; exit 2 ;;
+esac

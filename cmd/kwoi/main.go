@@ -56,7 +56,7 @@ func rootCmd() *cobra.Command {
 	update.AddCommand(updateClusterCmd())
 	reset := &cobra.Command{Use: "reset", Short: "Reset cluster state"}
 	reset.AddCommand(resetClusterCmd())
-	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd(), benchCmd())
+	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd(), benchCmd(), argocdCmd(), initCACmd())
 	return root
 }
 

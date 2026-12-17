@@ -219,6 +219,9 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 	}
 	c.config = cfg
 	c.mu.Unlock()
+	if old.Available && !cfg.Available {
+		c.Store.TerminateWatches("cluster_unavailable")
+	}
 	if r.hooks.Updated != nil {
 		r.hooks.Updated(c, old)
 	}

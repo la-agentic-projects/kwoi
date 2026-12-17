@@ -1,0 +1,76 @@
+# KWOI deployed into a (management) Kubernetes cluster. The CA (Secret kwoi-ca) and the admin
+# token (Secret kwoi-admin) are created by scripts/e2e-argocd.sh or by hand:
+#   kwoi init-ca --data-dir ./ca
+#   kubectl -n kwoi-system create secret generic kwoi-ca --from-file=ca.crt=./ca/ca.crt --from-file=ca.key=./ca/ca.key
+#   kubectl -n kwoi-system create secret generic kwoi-admin --from-literal=token=$(openssl rand -hex 24)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kwoi-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kwoi
+  namespace: kwoi-system
+  labels: {app.kubernetes.io/name: kwoi}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: kwoi}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: kwoi}
+    spec:
+      containers:
+        - name: kwoi
+          image: kwoi:dev
+          imagePullPolicy: IfNotPresent
+          args:
+            - serve
+            - --listen=:6443
+            - --external-url=https://kwoi.kwoi-system.svc:6443
+            - --host=kwoi.kwoi-system.svc
+            - --host=kwoi.kwoi-system.svc.cluster.local
+            - --host=kwoi
+            - --workers=16
+            - --pprof
+          env:
+            - name: KWOI_DATA_DIR
+              value: /var/lib/kwoi
+            - name: KWOI_ADMIN_TOKEN
+              valueFrom: {secretKeyRef: {name: kwoi-admin, key: token}}
+          ports:
+            - {name: https, containerPort: 6443}
+          readinessProbe:
+            httpGet: {path: /readyz, port: 6443, scheme: HTTPS}
+          livenessProbe:
+            httpGet: {path: /livez, port: 6443, scheme: HTTPS}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/kwoi}
+      initContainers:
+        # Copies the CA from the Secret into the writable data dir.
+        - name: ca
+          image: kwoi:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/kwoi", "init-ca", "--data-dir=/var/lib/kwoi", "--from=/ca"]
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/kwoi}
+            - {name: ca, mountPath: /ca, readOnly: true}
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: ca
+          secret: {secretName: kwoi-ca}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kwoi
+  namespace: kwoi-system
+spec:
+  selector: {app.kubernetes.io/name: kwoi}
+  ports:
+    - {name: https, port: 6443, targetPort: 6443}

@@ -4,3 +4,4 @@ bin/
 /kubeconfig*
 .kwoi/
 .kwoi-ref.kubeconfig
+.e2e/
