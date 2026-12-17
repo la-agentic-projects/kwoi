@@ -42,8 +42,8 @@ func TestNegotiate(t *testing.T) {
 	cases := map[string]outputKind{
 		"":                 outFull,
 		"application/json": outFull,
-		"application/vnd.kubernetes.protobuf, application/json":                                                           outFull,
-		"application/vnd.kubernetes.protobuf":                                                                             outNotAcceptable,
+		"application/vnd.kubernetes.protobuf, application/json": outFull,
+		"application/vnd.kubernetes.protobuf":                   outNotAcceptable,
 		"application/json;as=Table;v=v1;g=meta.k8s.io,application/json;as=Table;v=v1beta1;g=meta.k8s.io,application/json": outTable,
 		"application/json;as=PartialObjectMetadataList;v=v1;g=meta.k8s.io":                                                outPartialMetadata,
 		"application/json;as=Unknown;v=v1;g=meta.k8s.io":                                                                  outNotAcceptable,
