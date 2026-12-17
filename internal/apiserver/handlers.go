@@ -72,13 +72,15 @@ func (x *reqCtx) dryRun() bool {
 	return false
 }
 
+// notFoundPath is kube-apiserver's response for unknown paths and resources.
 func notFoundPath() error {
-	return apierrors.NewNotFound(schema.GroupResource{}, "")
+	return &apierrors.StatusError{ErrStatus: metav1.Status{Status: metav1.StatusFailure, Code: http.StatusNotFound,
+		Reason: metav1.StatusReasonNotFound, Message: "the server could not find the requested resource", Details: &metav1.StatusDetails{}}}
 }
 
 // serveResource handles a resource request after authentication.
 func (s *Server) serveResource(w http.ResponseWriter, r *http.Request, c *cluster.Cluster, ri *requestInfo) {
-	res, ok := s.Catalog.ByGVR(schema.GroupVersionResource{Group: ri.Group, Version: ri.Version, Resource: ri.Resource})
+	res, ok := c.Resources().ByGVR(schema.GroupVersionResource{Group: ri.Group, Version: ri.Version, Resource: ri.Resource})
 	if !ok || !ri.IsResource || (!res.Namespaced && ri.Namespace != "") {
 		writeError(w, notFoundPath())
 		return
@@ -494,6 +496,10 @@ func (x *reqCtx) patch() error {
 	}
 	ct, _, _ := mime.ParseMediaType(x.r.Header.Get("Content-Type"))
 	pt := types.PatchType(ct)
+	if pt == types.StrategicMergePatchType && x.res.Unstructured {
+		return apierrors.NewGenericServerResponse(http.StatusUnsupportedMediaType, "patch", x.res.GVR.GroupResource(), x.ri.Name,
+			"the body of the request was in an unknown format - accepted media types include: application/json-patch+json, application/merge-patch+json, application/apply-patch+yaml", 0, false)
+	}
 	switch pt {
 	case types.JSONPatchType, types.MergePatchType, types.StrategicMergePatchType:
 	case types.ApplyYAMLPatchType:

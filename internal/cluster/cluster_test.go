@@ -4,12 +4,13 @@ import (
 	"errors"
 	"testing"
 
+	"kwoi.dev/kwoi/internal/resources"
 	"kwoi.dev/kwoi/internal/storage/memory"
 )
 
 func TestRegistryLifecycle(t *testing.T) {
 	var created, deleted int
-	r := NewRegistry(4, memory.DefaultOptions(), Config{Nodes: 3, Available: true}, Hooks{
+	r := NewRegistry(resources.DefaultCatalog(), memory.DefaultOptions(), Config{Nodes: 3, Available: true}, Hooks{
 		Created: func(*Cluster) { created++ }, Deleted: func(*Cluster) { deleted++ },
 	})
 	c, err := r.Create("a", r.Defaults())

@@ -182,7 +182,10 @@ func (e *Engine) syncNamespace(k key) error {
 	// Terminating: delete content, then remove the "kubernetes" finalizer.
 	refs := cs.NamespaceObjects(ns.Name)
 	for _, ref := range refs {
-		res := e.cat.Get(ref.Resource)
+		res := k.c.Resources().Get(ref.Resource)
+		if res == nil {
+			continue
+		}
 		if _, _, err := e.reg.Delete(cs, res, ref.Namespace, ref.Name, registry.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}

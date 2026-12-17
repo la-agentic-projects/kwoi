@@ -11,8 +11,10 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/duration"
+	"k8s.io/client-go/util/jsonpath"
 
 	"kwoi.dev/kwoi/internal/registry"
 	"kwoi.dev/kwoi/internal/resources"
@@ -79,6 +81,9 @@ func name(obj runtime.Object) string {
 type rowFunc func(obj runtime.Object, now time.Time) []any
 
 func printerFor(res *resources.Resource) ([]column, rowFunc) {
+	if len(res.PrinterColumns) > 0 {
+		return customPrinter(res)
+	}
 	switch res.GVR.Resource {
 	case "pods":
 		return []column{nameCol, {"Ready", "string", "", 0}, {"Status", "string", "", 0}, {"Restarts", "string", "", 0}, ageCol,
@@ -256,4 +261,47 @@ func podStatus(p *corev1.Pod) string {
 		reason = "Terminating"
 	}
 	return reason
+}
+
+// customPrinter implements CRD additionalPrinterColumns.
+func customPrinter(res *resources.Resource) ([]column, rowFunc) {
+	cols := []column{nameCol}
+	type compiled struct {
+		jp  *jsonpath.JSONPath
+		typ string
+	}
+	var cps []compiled
+	for _, pc := range res.PrinterColumns {
+		cols = append(cols, column{pc.Name, pc.Type, pc.Format, pc.Priority})
+		jp := jsonpath.New(pc.Name).AllowMissingKeys(true)
+		if err := jp.Parse("{" + pc.JSONPath + "}"); err != nil {
+			jp = nil
+		}
+		cps = append(cps, compiled{jp, pc.Type})
+	}
+	return cols, func(obj runtime.Object, now time.Time) []any {
+		u, _ := obj.(*unstructured.Unstructured)
+		row := []any{name(obj)}
+		for _, cp := range cps {
+			var cell any
+			if cp.jp != nil && u != nil {
+				if results, err := cp.jp.FindResults(u.Object); err == nil && len(results) > 0 && len(results[0]) > 0 {
+					v := results[0][0].Interface()
+					switch cp.typ {
+					case "date":
+						if s, ok := v.(string); ok {
+							if t, err := time.Parse(time.RFC3339, s); err == nil {
+								v = duration.HumanDuration(now.Sub(t))
+							}
+						}
+					case "string":
+						v = fmt.Sprint(v)
+					}
+					cell = v
+				}
+			}
+			row = append(row, cell)
+		}
+		return row
+	}
 }

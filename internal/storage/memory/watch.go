@@ -63,7 +63,7 @@ func (s *ClusterStore) Watch(res resources.ID, opts WatchOptions) (*Watcher, err
 	w := &Watcher{store: s, res: res, ns: opts.Namespace, pred: opts.Pred, notify: make(chan struct{}, 1), InitialRV: s.rv}
 	switch opts.Mode {
 	case WatchInitialEvents:
-		if t := s.tables[res]; t != nil {
+		if t := s.table(res); t != nil {
 			add := func(o *storage.Object) {
 				if w.pred.Matches(o) {
 					w.buf = append(w.buf, storage.Event{Type: watch.Added, Resource: res, Object: o})

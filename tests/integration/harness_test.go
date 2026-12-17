@@ -20,6 +20,7 @@ import (
 
 	"kwoi.dev/kwoi/internal/app"
 	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/storage/memory"
 )
 
 var sim *app.App
@@ -115,3 +116,5 @@ func kubectl(t *testing.T, c *cluster.Cluster, args ...string) (string, error) {
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
+
+var memoryListAll = memory.ListOptions{}

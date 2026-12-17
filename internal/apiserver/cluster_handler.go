@@ -96,7 +96,7 @@ func (s *Server) serveCluster(w http.ResponseWriter, r *http.Request, name, path
 		}
 	case isDiscoveryPath(path):
 		verb = "get"
-		if !s.serveDiscovery(rec, r, path) {
+		if !s.serveDiscovery(rec, r, path, s.discoveryFor(c.Resources())) {
 			writeError(rec, notFoundPath())
 		}
 		return

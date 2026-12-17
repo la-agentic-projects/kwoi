@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -37,13 +38,36 @@ type Resource struct {
 	HasStatus bool
 	// HasGeneration is true when metadata.generation is maintained.
 	HasGeneration bool
+	// Unstructured resources are handled as *unstructured.Unstructured (CRDs and custom
+	// resources); all others use typed objects from the client-go scheme.
+	Unstructured bool
+	// Custom is true for resources defined by a CustomResourceDefinition.
+	Custom bool
+	// PrinterColumns are CRD additionalPrinterColumns (Table output).
+	PrinterColumns []PrinterColumn
 	// objectPrefix is `{"kind":"<Kind>","apiVersion":"<gv>",` used to add TypeMeta to stored
 	// bytes (which are stored without TypeMeta).
 	objectPrefix []byte
 }
 
-// New returns a new empty typed object for the resource.
+// PrinterColumn is a CRD additionalPrinterColumn.
+type PrinterColumn struct {
+	Name, Type, Format, Description, JSONPath string
+	Priority                                  int32
+}
+
+// SetObjectPrefix computes the TypeMeta prefix from GVK.
+func (r *Resource) SetObjectPrefix() {
+	r.objectPrefix = []byte(fmt.Sprintf(`{"kind":%q,"apiVersion":%q,`, r.GVK.Kind, r.GVK.GroupVersion().String()))
+}
+
+// New returns a new empty object for the resource.
 func (r *Resource) New() runtime.Object {
+	if r.Unstructured {
+		u := &unstructured.Unstructured{Object: map[string]any{}}
+		u.SetGroupVersionKind(r.GVK)
+		return u
+	}
 	o, err := scheme.Scheme.New(r.GVK)
 	if err != nil {
 		panic(fmt.Sprintf("resource %s not registered in scheme: %v", r.GVK, err))
@@ -95,7 +119,11 @@ var supported = []struct {
 	{gv("autoscaling", "v2", "horizontalpodautoscalers"), false},
 	{gv("storage.k8s.io", "v1", "storageclasses"), false},
 	{gv("scheduling.k8s.io", "v1", "priorityclasses"), false},
+	{gv("apiextensions.k8s.io", "v1", "customresourcedefinitions"), true},
 }
+
+// unstructuredGroups are served without typed client-go structs.
+var unstructuredGroups = map[string]bool{"apiextensions.k8s.io": true}
 
 // Subresources implemented by the API server (others are hidden from discovery).
 var implementedSubresources = map[string]bool{"status": true, "scale": true, "log": true, "binding": true, "eviction": true}
@@ -178,10 +206,11 @@ func newCatalog() (*Catalog, error) {
 		r.GVK = gvv.WithKind(r.API.Kind)
 		r.ListKind = r.API.Kind + "List"
 		_, r.HasStatus = r.Subresources["status"]
-		if !scheme.Scheme.Recognizes(r.GVK) {
+		r.Unstructured = unstructuredGroups[gvv.Group]
+		if !r.Unstructured && !scheme.Scheme.Recognizes(r.GVK) {
 			return nil, fmt.Errorf("kind %s not in client-go scheme", r.GVK)
 		}
-		r.objectPrefix = []byte(fmt.Sprintf(`{"kind":%q,"apiVersion":%q,`, r.GVK.Kind, gvv.String()))
+		r.SetObjectPrefix()
 		c.list = append(c.list, r)
 		c.byGVR[s.gvr] = r
 		c.byGV[gvv] = append(c.byGV[gvv], r)

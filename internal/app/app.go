@@ -91,7 +91,7 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	reg := registry.New(cat)
 	reg.Seed = cfg.Simulation.Seed
 	eng := simulation.New(cfg.Simulation, reg, log)
-	clusters := cluster.NewRegistry(cat.Len(), cfg.Store, cfg.ClusterDefaults, eng.ClusterHooks())
+	clusters := cluster.NewRegistry(cat, cfg.Store, cfg.ClusterDefaults, eng.ClusterHooks())
 	cfg.API.Logger = log
 	srv, err := apiserver.New(cfg.API, cat, reg, clusters)
 	if err != nil {

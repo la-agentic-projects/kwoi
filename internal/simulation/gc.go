@@ -19,7 +19,10 @@ import (
 // whose remaining owners all vanished are deleted, others lose the reference.
 func (e *Engine) syncDependents(k key) error {
 	for _, ref := range k.c.Store.Dependents(k.uid) {
-		res := e.cat.Get(ref.Resource)
+		res := k.c.Resources().Get(ref.Resource)
+		if res == nil {
+			continue
+		}
 		o, err := k.c.Store.Get(res.ID, ref.Namespace, ref.Name)
 		if err != nil {
 			continue
@@ -58,7 +61,7 @@ func (e *Engine) ownerExists(c *cluster.Cluster, ns string, or metav1.OwnerRefer
 	if err != nil {
 		return false
 	}
-	res, ok := e.cat.ByGroupKind(schema.GroupKind{Group: gv.Group, Kind: or.Kind})
+	res, ok := c.Resources().ByGroupKind(schema.GroupKind{Group: gv.Group, Kind: or.Kind})
 	if !ok {
 		return false
 	}
@@ -91,7 +94,10 @@ func (e *Engine) removeOwnerRef(c *cluster.Cluster, res *resources.Resource, ns,
 // syncOwnerFinalizers processes the orphan and foregroundDeletion finalizers of a
 // terminating owner.
 func (e *Engine) syncOwnerFinalizers(k key) error {
-	res := e.cat.Get(k.res)
+	res := k.c.Resources().Get(k.res)
+	if res == nil {
+		return nil
+	}
 	o, err := k.c.Store.Get(res.ID, k.ns, k.name)
 	if err != nil {
 		return nil
@@ -117,7 +123,11 @@ func (e *Engine) syncOwnerFinalizers(k key) error {
 	switch {
 	case has(registry.FinalizerOrphan):
 		for _, ref := range k.c.Store.Dependents(uid) {
-			if err := e.removeOwnerRef(k.c, e.cat.Get(ref.Resource), ref.Namespace, ref.Name, uid); err != nil {
+			dres := k.c.Resources().Get(ref.Resource)
+			if dres == nil {
+				continue
+			}
+			if err := e.removeOwnerRef(k.c, dres, ref.Namespace, ref.Name, uid); err != nil {
 				return err
 			}
 		}
@@ -127,7 +137,10 @@ func (e *Engine) syncOwnerFinalizers(k key) error {
 		if len(deps) > 0 {
 			fg := metav1.DeletePropagationForeground
 			for _, ref := range deps {
-				dres := e.cat.Get(ref.Resource)
+				dres := k.c.Resources().Get(ref.Resource)
+				if dres == nil {
+					continue
+				}
 				if _, _, err := e.reg.Delete(k.c.Store, dres, ref.Namespace, ref.Name, registry.DeleteOptions{PropagationPolicy: &fg}); err != nil && !apierrors.IsNotFound(err) {
 					return err
 				}

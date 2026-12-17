@@ -208,9 +208,48 @@ func TestCompatibility(t *testing.T) {
 			return tg.do("PATCH", "/api/v1/namespaces/"+tg.ns+"/configmaps/ssa2", "application/apply-patch+yaml",
 				`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"ssa2"}}`)
 		}, nil},
+		{"create CRD", func(tg *target) result {
+			crd := fmt.Sprintf(`{"apiVersion":"apiextensions.k8s.io/v1","kind":"CustomResourceDefinition","metadata":{"name":"widgets.%s.example.com"},
+"spec":{"group":"%s.example.com","scope":"Namespaced","names":{"plural":"widgets","kind":"Widget"},
+"versions":[{"name":"v1alpha1","served":true,"storage":false,"schema":{"openAPIV3Schema":{"type":"object","x-kubernetes-preserve-unknown-fields":true}}},
+{"name":"v1","served":true,"storage":true,"subresources":{"status":{}},"schema":{"openAPIV3Schema":{"type":"object","x-kubernetes-preserve-unknown-fields":true}}}]}}`, tg.ns, tg.ns)
+			r := tg.do("POST", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions", jsonCT, crd)
+			time.Sleep(3 * time.Second) // establishment is asynchronous on both servers
+			g := tg.do("GET", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/widgets."+tg.ns+".example.com", "", "")
+			r.Fields = map[string]any{"finalizers": field(r.Fields, "metadata", "finalizers"), "finalizersLater": field(g.Fields, "metadata", "finalizers"),
+				"accepted": field(g.Fields, "status", "acceptedNames", "kind"),
+				"stored":   field(g.Fields, "status", "storedVersions")}
+			return r
+		}, []string{"finalizers", "finalizersLater", "accepted", "stored"}},
+		{"create custom resource", func(tg *target) result {
+			return tg.do("POST", "/apis/"+tg.ns+".example.com/v1/namespaces/"+tg.ns+"/widgets", jsonCT,
+				`{"apiVersion":"`+tg.ns+`.example.com/v1","kind":"Widget","metadata":{"name":"w1"},"spec":{"size":3},"status":{"phase":"x"}}`)
+		}, []string{"kind", "metadata.generation", "spec.size", "status"}},
+		{"custom resource other version", func(tg *target) result {
+			r := tg.do("GET", "/apis/"+tg.ns+".example.com/v1alpha1/namespaces/"+tg.ns+"/widgets/w1", "", "")
+			av, _ := r.Fields["apiVersion"].(string)
+			r.Fields["version"] = av[strings.LastIndex(av, "/")+1:]
+			return r
+		}, []string{"version", "spec.size"}},
+		{"custom resource strategic merge patch", func(tg *target) result {
+			return tg.do("PATCH", "/apis/"+tg.ns+".example.com/v1/namespaces/"+tg.ns+"/widgets/w1", "application/strategic-merge-patch+json", `{"spec":{"size":4}}`)
+		}, nil},
+		{"custom resource merge patch generation", func(tg *target) result {
+			return tg.do("PATCH", "/apis/"+tg.ns+".example.com/v1/namespaces/"+tg.ns+"/widgets/w1", mergeCT, `{"spec":{"size":4},"status":{"phase":"ignored"}}`)
+		}, []string{"metadata.generation", "spec.size", "status"}},
+		{"custom resource status patch", func(tg *target) result {
+			return tg.do("PATCH", "/apis/"+tg.ns+".example.com/v1/namespaces/"+tg.ns+"/widgets/w1/status", mergeCT, `{"spec":{"size":9},"status":{"phase":"Ready"}}`)
+		}, []string{"metadata.generation", "spec.size", "status.phase"}},
+		{"delete CRD", func(tg *target) result {
+			r := tg.do("DELETE", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/widgets."+tg.ns+".example.com", "", "")
+			time.Sleep(3 * time.Second)
+			g := tg.do("GET", "/apis/"+tg.ns+".example.com/v1/namespaces/"+tg.ns+"/widgets", "", "")
+			r.Fields = map[string]any{"listAfter": g.Code}
+			return r
+		}, []string{"listAfter"}},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
-		}, nil},
+		}, []string{"message"}},
 	}
 	mismatches := 0
 	for _, sc := range scenarios {

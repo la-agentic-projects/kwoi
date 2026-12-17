@@ -9,6 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/managedfields"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/kube-openapi/pkg/validation/spec"
@@ -29,12 +30,12 @@ type ssa struct {
 	err  error
 
 	mu  sync.Mutex
-	fms map[resources.ID]*managedfields.FieldManager
+	fms map[fmKey]*managedfields.FieldManager
 }
 
 // EnableServerSideApply configures SSA with a loader for the OpenAPI v2 document.
 func (r *Registry) EnableServerSideApply(loadOpenAPIV2 func() ([]byte, error)) {
-	r.ssa = &ssa{load: loadOpenAPIV2, fms: map[resources.ID]*managedfields.FieldManager{}}
+	r.ssa = &ssa{load: loadOpenAPIV2, fms: map[fmKey]*managedfields.FieldManager{}}
 }
 
 type defaulter struct{}
@@ -65,16 +66,74 @@ func (s *ssa) fieldManager(res *resources.Resource) (*managedfields.FieldManager
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if fm, ok := s.fms[res.ID]; ok {
+	key := fmKey{res.GVK, res.Custom}
+	if fm, ok := s.fms[key]; ok {
 		return fm, nil
 	}
-	fm, err := managedfields.NewDefaultFieldManager(s.tc, runtime.UnsafeObjectConvertor(scheme.Scheme), defaulter{}, scheme.Scheme,
-		res.GVK, res.GVK.GroupVersion(), "", nil)
+	var fm *managedfields.FieldManager
+	var err error
+	switch {
+	case res.Custom:
+		// No OpenAPI schema is published for custom resources: maps/lists are deduced
+		// (lists are atomic), as for CRDs without structural schemas.
+		fm, err = managedfields.NewDefaultCRDFieldManager(managedfields.NewDeducedTypeConverter(), nopConverter{}, defaulter{}, unstructuredCreater{},
+			res.GVK, res.GVK.GroupVersion(), "", nil)
+	case res.Unstructured:
+		fm, err = managedfields.NewDefaultCRDFieldManager(s.tc, nopConverter{}, defaulter{}, unstructuredCreater{},
+			res.GVK, res.GVK.GroupVersion(), "", nil)
+	default:
+		fm, err = managedfields.NewDefaultFieldManager(s.tc, runtime.UnsafeObjectConvertor(scheme.Scheme), defaulter{}, scheme.Scheme,
+			res.GVK, res.GVK.GroupVersion(), "", nil)
+	}
 	if err != nil {
 		return nil, err
 	}
-	s.fms[res.ID] = fm
+	s.fms[key] = fm
 	return fm, nil
+}
+
+// fmKey identifies a field manager. Custom resource IDs are per cluster, so the key is the
+// GVK (custom resources use a schema-independent deduced type converter).
+type fmKey struct {
+	gvk    schema.GroupVersionKind
+	custom bool
+}
+
+// nopConverter converts unstructured objects between versions by rewriting apiVersion
+// (custom resources use conversion strategy None).
+type nopConverter struct{}
+
+func (nopConverter) Convert(in, out, context any) error {
+	ui, ok1 := in.(*unstructured.Unstructured)
+	uo, ok2 := out.(*unstructured.Unstructured)
+	if !ok1 || !ok2 {
+		return fmt.Errorf("nopConverter: unsupported types %T -> %T", in, out)
+	}
+	uo.Object = runtime.DeepCopyJSON(ui.Object)
+	return nil
+}
+
+func (nopConverter) ConvertToVersion(in runtime.Object, gv runtime.GroupVersioner) (runtime.Object, error) {
+	u, ok := in.(*unstructured.Unstructured)
+	if !ok {
+		return nil, fmt.Errorf("nopConverter: unsupported type %T", in)
+	}
+	if gvk, ok := gv.KindForGroupVersionKinds([]schema.GroupVersionKind{u.GroupVersionKind()}); ok {
+		u.SetGroupVersionKind(gvk)
+	}
+	return u, nil
+}
+
+func (nopConverter) ConvertFieldLabel(gvk schema.GroupVersionKind, label, value string) (string, string, error) {
+	return label, value, nil
+}
+
+type unstructuredCreater struct{}
+
+func (unstructuredCreater) New(gvk schema.GroupVersionKind) (runtime.Object, error) {
+	u := &unstructured.Unstructured{Object: map[string]any{}}
+	u.SetGroupVersionKind(gvk)
+	return u, nil
 }
 
 // trackUpdate records a non-apply update in managedFields for objects that already carry

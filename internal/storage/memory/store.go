@@ -121,6 +121,9 @@ func (s *ClusterStore) Get(res resources.ID, namespace, name string) (*storage.O
 }
 
 func (s *ClusterStore) getLocked(res resources.ID, namespace, name string) *storage.Object {
+	if int(res) >= len(s.tables) {
+		return nil
+	}
 	t := s.tables[res]
 	if t == nil {
 		return nil
@@ -158,7 +161,7 @@ func (s *ClusterStore) List(res resources.ID, opts ListOptions) (ListResult, err
 	}
 	rv := s.rv
 	var all []*storage.Object
-	if t := s.tables[res]; t != nil {
+	if t := s.table(res); t != nil {
 		if opts.Namespace != "" {
 			for _, o := range t.byNS[opts.Namespace] {
 				all = append(all, o)
@@ -290,7 +293,18 @@ func (s *ClusterStore) Delete(res resources.ID, namespace, name string, expected
 	return o, nil
 }
 
+// table returns the table of a resource or nil (custom resource IDs may exceed the slice).
+func (s *ClusterStore) table(res resources.ID) *table {
+	if int(res) >= len(s.tables) {
+		return nil
+	}
+	return s.tables[res]
+}
+
 func (s *ClusterStore) putLocked(res resources.ID, o, prev *storage.Object) {
+	for int(res) >= len(s.tables) {
+		s.tables = append(s.tables, nil)
+	}
 	t := s.tables[res]
 	if t == nil {
 		t = &table{byNS: map[string]map[string]*storage.Object{}}
@@ -488,4 +502,27 @@ func (s *ClusterStore) TerminateWatches(reason string) {
 		}
 	}
 	s.watchers = nil
+}
+
+// DeleteAll removes every object of a resource without per-object semantics (used to drop
+// instances of a custom resource whose definition no longer exists). Watchers receive DELETED.
+func (s *ClusterStore) DeleteAll(res resources.ID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.table(res)
+	if t == nil || s.closed {
+		return
+	}
+	for ns, m := range t.byNS {
+		for name, o := range m {
+			s.rv++
+			s.unindexOwnersLocked(res, o)
+			delete(m, name)
+			t.count--
+			s.objects--
+			metrics.Resources.Dec()
+			s.emitLocked(&storage.Event{Type: watch.Deleted, Resource: res, Object: &storage.Object{Data: o.Data, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: s.rv, Owners: o.Owners}})
+		}
+		delete(t.byNS, ns)
+	}
 }

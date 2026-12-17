@@ -14,10 +14,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	"kwoi.dev/kwoi/internal/metrics"
+	"kwoi.dev/kwoi/internal/resources"
 	"kwoi.dev/kwoi/internal/storage/memory"
 )
 
@@ -44,6 +46,46 @@ type Cluster struct {
 
 	// PodIPs is a per-cluster address counter used by the simulation engine.
 	PodIPs atomic.Uint32
+
+	view atomic.Pointer[resources.View]
+	// customIDs keeps storage IDs of custom resources stable across view rebuilds.
+	customMu  sync.Mutex
+	customIDs map[schema.GroupResource]resources.ID
+	nextID    resources.ID
+}
+
+// Resources returns the cluster's current resource view (base + custom resources).
+func (c *Cluster) Resources() *resources.View { return c.view.Load() }
+
+// SetResources replaces the resource view (called by the CRD controller).
+func (c *Cluster) SetResources(v *resources.View) { c.view.Store(v) }
+
+// CustomIDs returns a copy of the assigned custom resource storage IDs.
+func (c *Cluster) CustomIDs() map[schema.GroupResource]resources.ID {
+	c.customMu.Lock()
+	defer c.customMu.Unlock()
+	out := make(map[schema.GroupResource]resources.ID, len(c.customIDs))
+	for k, v := range c.customIDs {
+		out[k] = v
+	}
+	return out
+}
+
+// CustomID returns the stable storage ID for a custom resource (group/plural).
+func (c *Cluster) CustomID(gr schema.GroupResource) resources.ID {
+	c.customMu.Lock()
+	defer c.customMu.Unlock()
+	if id, ok := c.customIDs[gr]; ok {
+		return id
+	}
+	if c.customIDs == nil {
+		c.customIDs = map[schema.GroupResource]resources.ID{}
+		c.nextID = resources.ID(c.Resources().Base.Len())
+	}
+	id := c.nextID
+	c.nextID++
+	c.customIDs[gr] = id
+	return id
 }
 
 // Config returns a copy of the configuration.
@@ -105,7 +147,7 @@ type Hooks struct {
 type Registry struct {
 	mu         sync.RWMutex
 	clusters   map[string]*Cluster
-	numRes     int
+	base       *resources.Catalog
 	storeOpts  memory.Options
 	hooks      Hooks
 	defaultCfg Config
@@ -117,9 +159,9 @@ var (
 	ErrNotFound = errors.New("cluster not found")
 )
 
-// NewRegistry creates a registry. numResources is the resource catalog size.
-func NewRegistry(numResources int, storeOpts memory.Options, defaults Config, hooks Hooks) *Registry {
-	return &Registry{clusters: map[string]*Cluster{}, numRes: numResources, storeOpts: storeOpts, hooks: hooks, defaultCfg: defaults}
+// NewRegistry creates a registry serving the base resource catalog.
+func NewRegistry(base *resources.Catalog, storeOpts memory.Options, defaults Config, hooks Hooks) *Registry {
+	return &Registry{clusters: map[string]*Cluster{}, base: base, storeOpts: storeOpts, hooks: hooks, defaultCfg: defaults}
 }
 
 // SetHooks replaces hooks; must be called before clusters are created.
@@ -160,7 +202,8 @@ func (r *Registry) Create(name string, cfg Config) (*Cluster, error) {
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
 	c := &Cluster{Name: name, UID: string(uuid.NewUUID()), CreatedAt: time.Now(), token: newToken(), config: cfg}
-	c.Store = memory.NewClusterStore(r.numRes, r.storeOpts, r.hooks.StoreHook, c)
+	c.view.Store(r.base.BaseView())
+	c.Store = memory.NewClusterStore(r.base.Len(), r.storeOpts, r.hooks.StoreHook, c)
 	r.mu.Lock()
 	if _, ok := r.clusters[name]; ok {
 		r.mu.Unlock()
@@ -273,6 +316,7 @@ func (r *Registry) Reset(name string) error {
 		return ErrNotFound
 	}
 	c.Store.Reset()
+	c.view.Store(r.base.BaseView())
 	if r.hooks.Created != nil {
 		r.hooks.Created(c)
 	}

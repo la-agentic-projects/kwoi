@@ -60,10 +60,11 @@ const (
 	ctrlNamespace
 	ctrlGC         // object deleted: handle dependents of UID
 	ctrlOwnerFinal // terminating owner with orphan/foreground finalizers
+	ctrlCRD        // per-cluster CustomResourceDefinition controller
 	numCtrls
 )
 
-var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer"}
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd"}
 
 // key identifies a unit of work. Keys are de-duplicated by the queue.
 type key struct {
@@ -83,7 +84,7 @@ type Engine struct {
 	queue workqueue.TypedRateLimitingInterface[key]
 	log   *slog.Logger
 
-	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps *resources.Resource
+	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds *resources.Resource
 
 	steps stepTracker
 	wg    sync.WaitGroup
@@ -108,8 +109,8 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 		pods: c.MustGVR("", "v1", "pods"), nodes: c.MustGVR("", "v1", "nodes"), namespaces: c.MustGVR("", "v1", "namespaces"),
 		replicasets: c.MustGVR("apps", "v1", "replicasets"), deployments: c.MustGVR("apps", "v1", "deployments"),
 		services: c.MustGVR("", "v1", "services"), serviceaccounts: c.MustGVR("", "v1", "serviceaccounts"),
-		configmaps: c.MustGVR("", "v1", "configmaps"),
-		steps:      stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
+		configmaps: c.MustGVR("", "v1", "configmaps"), crds: c.MustGVR("apiextensions.k8s.io", "v1", "customresourcedefinitions"),
+		steps: stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
 	}
 	for i := ctrl(0); i < numCtrls; i++ {
 		e.procOK[i] = metrics.SimEvents.WithLabelValues(ctrlNames[i], "ok")
@@ -192,6 +193,8 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 		if ev.Type != watch.Deleted {
 			e.add(key{c: c, kind: ctrlNamespace, name: o.Name})
 		}
+	case e.crds.ID:
+		e.add(key{c: c, kind: ctrlCRD})
 	}
 	switch ev.Type {
 	case watch.Deleted:
@@ -245,6 +248,8 @@ func (e *Engine) process(k key) error {
 		return e.syncDependents(k)
 	case ctrlOwnerFinal:
 		return e.syncOwnerFinalizers(k)
+	case ctrlCRD:
+		return e.syncCRDs(k)
 	}
 	return nil
 }

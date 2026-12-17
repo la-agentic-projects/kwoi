@@ -7,6 +7,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -50,6 +51,9 @@ func Validate(res *resources.Resource, obj, old runtime.Object) field.ErrorList 
 		for _, msg := range validation.IsValidLabelValue(v) {
 			errs = append(errs, field.Invalid(field.NewPath("metadata", "labels"), v, msg))
 		}
+	}
+	if isCRD(res) {
+		errs = append(errs, validateCRD(obj.(*unstructured.Unstructured), old)...)
 	}
 	switch o := obj.(type) {
 	case *corev1.Pod:

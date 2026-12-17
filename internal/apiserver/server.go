@@ -100,7 +100,7 @@ func New(opts Options, catalog *resources.Catalog, reg *registry.Registry, clust
 	}
 	s := &Server{opts: opts, Catalog: catalog, Registry: reg, Clusters: clusters, CA: ca, openapi: oa, log: opts.Logger}
 	reg.EnableServerSideApply(func() ([]byte, error) { return oa.v2JSON, nil })
-	s.disc = buildDiscovery(catalog)
+	s.disc = buildDiscovery(sourceFor(catalog.BaseView()))
 	return s, nil
 }
 

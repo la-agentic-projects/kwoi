@@ -24,7 +24,51 @@ type discoveryDocs struct {
 	coreLegacy []byte
 }
 
-func buildDiscovery(c *resources.Catalog) *discoveryDocs {
+// discoverySource abstracts the served groups of a cluster (base catalog plus custom groups).
+type discoverySource struct {
+	groups   []string
+	versions func(group string) []schema.GroupVersion
+	list     func(gv schema.GroupVersion) (*metav1.APIResourceList, bool)
+}
+
+func sourceFor(v *resources.View) discoverySource {
+	c := v.Base
+	src := discoverySource{groups: append([]string{}, c.Groups()...)}
+	custom := map[string][]schema.GroupVersion{}
+	for _, g := range v.CustomGroups() {
+		if len(c.GroupVersions(g.Name)) > 0 {
+			continue // built-in groups are never extended by CRDs
+		}
+		src.groups = append(src.groups, g.Name)
+		for _, ver := range g.Versions {
+			custom[g.Name] = append(custom[g.Name], schema.GroupVersion{Group: g.Name, Version: ver})
+		}
+	}
+	src.versions = func(g string) []schema.GroupVersion {
+		if gvs, ok := custom[g]; ok {
+			return gvs
+		}
+		return c.GroupVersions(g)
+	}
+	src.list = func(gv schema.GroupVersion) (*metav1.APIResourceList, bool) {
+		if _, ok := custom[gv.Group]; ok {
+			return v.CustomDiscovery(gv)
+		}
+		return c.Discovery(gv)
+	}
+	return src
+}
+
+// discoveryFor returns the discovery documents of a cluster: shared documents when it has no
+// custom resources, otherwise documents cached on its immutable resource view.
+func (s *Server) discoveryFor(v *resources.View) *discoveryDocs {
+	if !v.HasCustom() {
+		return s.disc
+	}
+	return v.Memo("discovery", func() any { return buildDiscovery(sourceFor(v)) }).(*discoveryDocs)
+}
+
+func buildDiscovery(c discoverySource) *discoveryDocs {
 	d := &discoveryDocs{groups: map[string][]byte{}, resources: map[string][]byte{}}
 	mustJSON := func(v any) []byte {
 		b, err := json.Marshal(v)
@@ -34,9 +78,9 @@ func buildDiscovery(c *resources.Catalog) *discoveryDocs {
 		return b
 	}
 	gl := metav1.APIGroupList{TypeMeta: metav1.TypeMeta{Kind: "APIGroupList", APIVersion: "v1"}}
-	for _, g := range c.Groups() {
+	for _, g := range c.groups {
 		grp := metav1.APIGroup{TypeMeta: metav1.TypeMeta{Kind: "APIGroup", APIVersion: "v1"}, Name: g}
-		for _, gv := range c.GroupVersions(g) {
+		for _, gv := range c.versions(g) {
 			grp.Versions = append(grp.Versions, metav1.GroupVersionForDiscovery{GroupVersion: gv.String(), Version: gv.Version})
 		}
 		grp.PreferredVersion = grp.Versions[0]
@@ -49,8 +93,8 @@ func buildDiscovery(c *resources.Catalog) *discoveryDocs {
 		list := apidiscoveryv2.APIGroupDiscoveryList{TypeMeta: metav1.TypeMeta{Kind: "APIGroupDiscoveryList", APIVersion: "apidiscovery.k8s.io/v2"}}
 		for _, g := range groups {
 			gd := apidiscoveryv2.APIGroupDiscovery{ObjectMeta: metav1.ObjectMeta{Name: g}}
-			for _, gv := range c.GroupVersions(g) {
-				l, _ := c.Discovery(gv)
+			for _, gv := range c.versions(g) {
+				l, _ := c.list(gv)
 				vd := apidiscoveryv2.APIVersionDiscovery{Version: gv.Version, Freshness: apidiscoveryv2.DiscoveryFreshnessCurrent}
 				byName := map[string]*apidiscoveryv2.APIResourceDiscovery{}
 				for _, ar := range l.APIResources {
@@ -91,14 +135,13 @@ func buildDiscovery(c *resources.Catalog) *discoveryDocs {
 		return mustJSON(list)
 	}
 	d.aggCore = agg([]string{""})
-	d.aggGroups = agg(c.Groups())
-	for _, r := range c.All() {
-		gv := r.GVR.GroupVersion()
-		if _, ok := d.resources[gv.String()]; ok {
-			continue
+	d.aggGroups = agg(c.groups)
+	for _, g := range append([]string{""}, c.groups...) {
+		for _, gv := range c.versions(g) {
+			if l, ok := c.list(gv); ok {
+				d.resources[gv.String()] = mustJSON(l)
+			}
 		}
-		l, _ := c.Discovery(gv)
-		d.resources[gv.String()] = mustJSON(l)
 	}
 	return d
 }
@@ -114,12 +157,12 @@ func wantsAggregated(accept string) bool {
 
 // serveDiscovery handles /api, /apis, /api/v1, /apis/{g}, /apis/{g}/{v}. It returns false when
 // the path is not a discovery path.
-func (s *Server) serveDiscovery(w http.ResponseWriter, r *http.Request, path string) bool {
+func (s *Server) serveDiscovery(w http.ResponseWriter, r *http.Request, path string, disc *discoveryDocs) bool {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	switch {
 	case len(parts) == 1 && parts[0] == "api":
 		if wantsAggregated(r.Header.Get("Accept")) {
-			writeRaw(w, http.StatusOK, aggregatedV2, s.disc.aggCore)
+			writeRaw(w, http.StatusOK, aggregatedV2, disc.aggCore)
 			return true
 		}
 		host := r.Host
@@ -130,24 +173,24 @@ func (s *Server) serveDiscovery(w http.ResponseWriter, r *http.Request, path str
 		return true
 	case len(parts) == 1 && parts[0] == "apis":
 		if wantsAggregated(r.Header.Get("Accept")) {
-			writeRaw(w, http.StatusOK, aggregatedV2, s.disc.aggGroups)
+			writeRaw(w, http.StatusOK, aggregatedV2, disc.aggGroups)
 			return true
 		}
-		writeRaw(w, http.StatusOK, mimeJSON, s.disc.groupList)
+		writeRaw(w, http.StatusOK, mimeJSON, disc.groupList)
 		return true
 	case len(parts) == 2 && parts[0] == "api":
-		if b, ok := s.disc.resources[parts[1]]; ok && parts[1] == "v1" {
+		if b, ok := disc.resources[parts[1]]; ok && parts[1] == "v1" {
 			writeRaw(w, http.StatusOK, mimeJSON, b)
 			return true
 		}
 	case len(parts) == 2 && parts[0] == "apis":
-		if b, ok := s.disc.groups[parts[1]]; ok {
+		if b, ok := disc.groups[parts[1]]; ok {
 			writeRaw(w, http.StatusOK, mimeJSON, b)
 			return true
 		}
 	case len(parts) == 3 && parts[0] == "apis":
 		gv := schema.GroupVersion{Group: parts[1], Version: parts[2]}
-		if b, ok := s.disc.resources[gv.String()]; ok {
+		if b, ok := disc.resources[gv.String()]; ok {
 			writeRaw(w, http.StatusOK, mimeJSON, b)
 			return true
 		}

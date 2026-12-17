@@ -11,6 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
@@ -356,6 +357,11 @@ func (r *Registry) Delete(cs *memory.ClusterStore, res *resources.Resource, ns, 
 				finalizers, changed = addFinalizer(finalizers, FinalizerForeground)
 			}
 		}
+		if isCRD(res) && m.GetDeletionTimestamp() == nil {
+			// Like apiextensions-apiserver: deleting a CRD adds the cleanup finalizer; the CRD
+			// controller removes it after all instances are deleted.
+			finalizers, changed = addFinalizer(finalizers, CRDCleanupFinalizer)
+		}
 		graceful := false
 		if pod, ok := obj.(*corev1.Pod); ok {
 			grace := int64(0)
@@ -456,6 +462,18 @@ func structField(obj runtime.Object, name string) reflect.Value {
 }
 
 func specField(obj runtime.Object) any {
+	if u, ok := obj.(*unstructured.Unstructured); ok {
+		// For custom resources everything except metadata and status is "spec".
+		m := make(map[string]any, len(u.Object))
+		for k, v := range u.Object {
+			switch k {
+			case "metadata", "status", "apiVersion", "kind":
+			default:
+				m[k] = v
+			}
+		}
+		return m
+	}
 	f := structField(obj, "Spec")
 	if !f.IsValid() {
 		return nil
@@ -464,6 +482,13 @@ func specField(obj runtime.Object) any {
 }
 
 func statusField(obj runtime.Object) reflect.Value {
+	if u, ok := obj.(*unstructured.Unstructured); ok {
+		st, ok := u.Object["status"]
+		if !ok {
+			return reflect.ValueOf(statusAbsent{})
+		}
+		return reflect.ValueOf(runtime.DeepCopyJSONValue(st))
+	}
 	f := structField(obj, "Status")
 	if !f.IsValid() {
 		return reflect.Value{}
@@ -473,7 +498,21 @@ func statusField(obj runtime.Object) reflect.Value {
 	return cp
 }
 
+// statusAbsent marks a missing status of an unstructured object.
+type statusAbsent struct{}
+
 func setStatusField(obj runtime.Object, v reflect.Value) {
+	if u, ok := obj.(*unstructured.Unstructured); ok {
+		if !v.IsValid() {
+			return
+		}
+		if _, absent := v.Interface().(statusAbsent); absent {
+			delete(u.Object, "status")
+		} else {
+			u.Object["status"] = v.Interface()
+		}
+		return
+	}
 	f := structField(obj, "Status")
 	if f.IsValid() && v.IsValid() && f.CanSet() {
 		f.Set(v)
@@ -481,6 +520,10 @@ func setStatusField(obj runtime.Object, v reflect.Value) {
 }
 
 func resetStatus(obj runtime.Object) {
+	if u, ok := obj.(*unstructured.Unstructured); ok {
+		delete(u.Object, "status")
+		return
+	}
 	f := structField(obj, "Status")
 	if f.IsValid() && f.CanSet() {
 		f.Set(reflect.Zero(f.Type()))

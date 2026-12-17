@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	sigsjson "sigs.k8s.io/json"
 
@@ -20,6 +21,17 @@ import (
 // Decode decodes stored or request JSON into a new typed object of the resource. strictErrs
 // contains unknown/duplicate field errors (only populated when strict is true).
 func Decode(r *resources.Resource, data []byte, strict bool) (obj runtime.Object, strictErrs []error, err error) {
+	if r.Unstructured {
+		m := map[string]any{}
+		if err := sigsjson.UnmarshalCaseSensitivePreserveInts(data, &m); err != nil {
+			return nil, nil, err
+		}
+		u := &unstructured.Unstructured{Object: m}
+		if u.GetAPIVersion() == "" && u.GetKind() == "" {
+			u.SetGroupVersionKind(r.GVK)
+		}
+		return u, nil, nil
+	}
 	obj = r.New()
 	if strict {
 		strictErrs, err = sigsjson.UnmarshalStrict(data, obj)
@@ -59,8 +71,19 @@ func encodeForStore(obj runtime.Object) (*storage.Object, error) {
 	}
 	m.SetResourceVersion(storage.RVSentinel)
 	m.SetSelfLink("")
-	obj.GetObjectKind().SetGroupVersionKind(emptyGVK)
-	data, err := json.Marshal(obj)
+	var data []byte
+	if u, ok := obj.(*unstructured.Unstructured); ok {
+		m := make(map[string]any, len(u.Object))
+		for k, v := range u.Object {
+			if k != "apiVersion" && k != "kind" {
+				m[k] = v
+			}
+		}
+		data, err = json.Marshal(m)
+	} else {
+		obj.GetObjectKind().SetGroupVersionKind(emptyGVK)
+		data, err = json.Marshal(obj)
+	}
 	if err != nil {
 		return nil, err
 	}
