@@ -10,6 +10,13 @@ KWOI is a lightweight Kubernetes multi-cluster simulator designed to simulate th
 
 The primary benchmark objective is 15,000 simulated clusters and 75,000 application workloads.
 
+## Agent skills
+
+Repeatable project workflows are packaged as skills in `.agents/skills/<name>/SKILL.md`
+(symlinked into `.claude/skills/` and `.cursor/skills/`): `dep-updates`, `k8s-version-bump`,
+`add-resource-type`, `api-compatibility`, `simulation-controller`, `benchmark-and-profile`,
+`gitops-e2e`. Use them when a task matches their description.
+
 ## 1. Source of truth
 
 Use the following repository documents:
