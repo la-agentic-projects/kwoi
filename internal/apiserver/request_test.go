@@ -1,9 +1,12 @@
 package apiserver
 
 import (
+	"encoding/json"
 	"net/http"
 	"reflect"
 	"testing"
+
+	"kwoi.dev/kwoi/internal/resources"
 )
 
 func TestParseRequestInfo(t *testing.T) {
@@ -50,4 +53,28 @@ func TestNegotiate(t *testing.T) {
 			t.Errorf("%q: got %v want %v", accept, got, want)
 		}
 	}
+}
+
+func TestOpenAPIPruned(t *testing.T) {
+	oa, err := loadOpenAPI(resources.DefaultCatalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Definitions map[string]any `json:"definitions"`
+	}
+	if err := json.Unmarshal(oa.v2JSON, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"io.k8s.api.apps.v1.Deployment", "io.k8s.api.core.v1.Pod", "io.k8s.api.autoscaling.v1.Scale", "io.k8s.apimachinery.pkg.apis.meta.v1.Status"} {
+		if doc.Definitions[want] == nil {
+			t.Errorf("missing definition %s", want)
+		}
+	}
+	for _, unwanted := range []string{"io.k8s.api.flowcontrol.v1.FlowSchema", "io.k8s.api.resource.v1.ResourceClaim"} {
+		if doc.Definitions[unwanted] != nil {
+			t.Errorf("unserved definition kept: %s", unwanted)
+		}
+	}
+	t.Logf("v2: %d definitions, %d bytes JSON, %d bytes protobuf", len(doc.Definitions), len(oa.v2JSON), len(oa.v2Proto))
 }

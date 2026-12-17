@@ -78,6 +78,83 @@ func filterPaths(c *resources.Catalog, doc map[string]json.RawMessage) error {
 	return nil
 }
 
+// collectRefs adds every "$ref" target found in v (decoded JSON) to refs.
+func collectRefs(v any, refs map[string]bool) {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, x := range t {
+			if k == "$ref" {
+				if s, ok := x.(string); ok {
+					refs[s] = true
+				}
+				continue
+			}
+			collectRefs(x, refs)
+		}
+	case []any:
+		for _, x := range t {
+			collectRefs(x, refs)
+		}
+	}
+}
+
+// pruneDefinitions keeps only schemas transitively referenced from the remaining paths, like
+// a real server that publishes only installed APIs. section is "definitions" (v2) or
+// "components" (v3, schemas under components.schemas).
+func pruneDefinitions(doc map[string]json.RawMessage, v3 bool) error {
+	var paths any
+	if err := json.Unmarshal(doc["paths"], &paths); err != nil {
+		return err
+	}
+	var defs map[string]any
+	prefix := "#/definitions/"
+	var components map[string]json.RawMessage
+	if v3 {
+		prefix = "#/components/schemas/"
+		if err := json.Unmarshal(doc["components"], &components); err != nil {
+			return err
+		}
+		if err := json.Unmarshal(components["schemas"], &defs); err != nil {
+			return err
+		}
+	} else if err := json.Unmarshal(doc["definitions"], &defs); err != nil {
+		return err
+	}
+	keep := map[string]bool{}
+	refs := map[string]bool{}
+	collectRefs(paths, refs)
+	for len(refs) > 0 {
+		next := map[string]bool{}
+		for r := range refs {
+			name := strings.TrimPrefix(r, prefix)
+			if keep[name] || defs[name] == nil {
+				continue
+			}
+			keep[name] = true
+			collectRefs(defs[name], next)
+		}
+		refs = next
+	}
+	for name := range defs {
+		if !keep[name] {
+			delete(defs, name)
+		}
+	}
+	b, err := json.Marshal(defs)
+	if err != nil {
+		return err
+	}
+	if v3 {
+		components["schemas"] = b
+		if doc["components"], err = json.Marshal(components); err != nil {
+			return err
+		}
+	} else {
+		doc["definitions"] = b
+	}
+	return nil
+}
+
 func loadOpenAPI(c *resources.Catalog) (*openAPI, error) {
 	oa := &openAPI{v3: map[string][]byte{}}
 	raw, err := gunzip("openapi-v2.json.gz")
@@ -89,6 +166,9 @@ func loadOpenAPI(c *resources.Catalog) (*openAPI, error) {
 		return nil, err
 	}
 	if err := filterPaths(c, doc); err != nil {
+		return nil, err
+	}
+	if err := pruneDefinitions(doc, false); err != nil {
 		return nil, err
 	}
 	if oa.v2JSON, err = json.Marshal(doc); err != nil {
@@ -125,6 +205,9 @@ func loadOpenAPI(c *resources.Catalog) (*openAPI, error) {
 			return nil, err
 		}
 		if err := filterPaths(c, d); err != nil {
+			return nil, err
+		}
+		if err := pruneDefinitions(d, true); err != nil {
 			return nil, err
 		}
 		b, err := json.Marshal(d)
