@@ -13,6 +13,7 @@ import (
 	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/config"
+	"kwoi.dev/kwoi/internal/metrics"
 	"kwoi.dev/kwoi/internal/registry"
 	"kwoi.dev/kwoi/internal/resources"
 	"kwoi.dev/kwoi/internal/simulation"
@@ -105,6 +106,13 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	a := &App{Server: srv, Engine: eng, Clusters: clusters, Catalog: cat, cancel: cancel, log: log}
+	metrics.WatchQueuedFunc = func() int {
+		n := 0
+		for _, c := range clusters.List() {
+			n += c.Store.PendingWatchEvents()
+		}
+		return n
+	}
 	if cfg.CompactInterval > 0 {
 		go a.sweep(ctx, cfg.CompactInterval)
 	}

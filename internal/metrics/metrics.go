@@ -58,13 +58,25 @@ var (
 // QueueDepthFunc is set by the simulation engine.
 var QueueDepthFunc func() int
 
+// WatchQueuedFunc is set by the application (sums watcher buffers at scrape time).
+var WatchQueuedFunc func() int
+
+var watchQueued = prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+	Name: "kwoi_watch_queued_events", Help: "Undelivered events buffered in watchers (computed at scrape time)."},
+	func() float64 {
+		if WatchQueuedFunc == nil {
+			return 0
+		}
+		return float64(WatchQueuedFunc())
+	})
+
 func init() {
 	Registry.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		Clusters, Resources, StorageOps, APIRequests, APIRequestDuration,
 		WatchConnections, WatchEvents, WatchTerminated, TCPConnections, WatchDeliveryLatency,
-		SimQueueDepth, SimEvents, SimDuration,
+		SimQueueDepth, SimEvents, SimDuration, watchQueued,
 	)
 }
 

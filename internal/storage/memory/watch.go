@@ -275,3 +275,18 @@ func (w *Watcher) Stop() {
 		w.store.removeLocked(w)
 	}
 }
+
+// PendingWatchEvents returns the number of undelivered events across this cluster's watchers.
+func (s *ClusterStore) PendingWatchEvents() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	n := 0
+	for _, ws := range s.watchers {
+		for _, w := range ws {
+			w.mu.Lock()
+			n += len(w.buf)
+			w.mu.Unlock()
+		}
+	}
+	return n
+}
