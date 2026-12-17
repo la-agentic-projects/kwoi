@@ -109,7 +109,7 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 		replicasets: c.MustGVR("apps", "v1", "replicasets"), deployments: c.MustGVR("apps", "v1", "deployments"),
 		services: c.MustGVR("", "v1", "services"), serviceaccounts: c.MustGVR("", "v1", "serviceaccounts"),
 		configmaps: c.MustGVR("", "v1", "configmaps"),
-		steps:      stepTracker{m: map[key]stepEntry{}},
+		steps:      stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
 	}
 	for i := ctrl(0); i < numCtrls; i++ {
 		e.procOK[i] = metrics.SimEvents.WithLabelValues(ctrlNames[i], "ok")
@@ -251,10 +251,12 @@ func (e *Engine) process(k key) error {
 
 // stepTracker records when an object entered its current lifecycle step, so configured delays
 // are measured with sub-second precision. Entries exist only while a delayed item is queued,
-// so memory scales with in-flight transitions, not with stored objects.
+// so memory scales with in-flight transitions, not with stored objects. Entries are grouped
+// per cluster so cluster deletion drops them in O(1).
 type stepTracker struct {
 	mu sync.Mutex
-	m  map[key]stepEntry
+	m  map[*cluster.Cluster]map[key]stepEntry
+	n  int
 }
 
 type stepEntry struct {
@@ -267,27 +269,40 @@ type stepEntry struct {
 func (t *stepTracker) due(k key, uid types.UID, step int, delay time.Duration, now time.Time) time.Duration {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	e, ok := t.m[k]
+	cm := t.m[k.c]
+	if cm == nil {
+		cm = map[key]stepEntry{}
+		t.m[k.c] = cm
+	}
+	e, ok := cm[k]
 	if !ok || e.uid != uid || e.step != step {
+		if !ok {
+			t.n++
+		}
 		e = stepEntry{uid: uid, step: step, since: now}
-		t.m[k] = e
+		cm[k] = e
 	}
 	return e.since.Add(delay).Sub(now)
 }
 
 func (t *stepTracker) forget(k key) {
 	t.mu.Lock()
-	delete(t.m, k)
-	t.mu.Unlock()
+	defer t.mu.Unlock()
+	cm := t.m[k.c]
+	if _, ok := cm[k]; !ok {
+		return
+	}
+	delete(cm, k)
+	t.n--
+	if len(cm) == 0 {
+		delete(t.m, k.c)
+	}
 }
 
 func (t *stepTracker) dropCluster(c *cluster.Cluster) {
 	t.mu.Lock()
-	for k := range t.m {
-		if k.c == c {
-			delete(t.m, k)
-		}
-	}
+	t.n -= len(t.m[c])
+	delete(t.m, c)
 	t.mu.Unlock()
 }
 
@@ -295,7 +310,7 @@ func (t *stepTracker) dropCluster(c *cluster.Cluster) {
 func (t *stepTracker) Len() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return len(t.m)
+	return t.n
 }
 
 // InFlight returns the number of objects with a pending delayed lifecycle transition.

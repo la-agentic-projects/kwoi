@@ -8,6 +8,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
+
+	"kwoi.dev/kwoi/internal/cluster"
 )
 
 func readyNode(labels map[string]string, taints ...corev1.Taint) *corev1.Node {
@@ -92,8 +94,9 @@ func TestTemplateHashStable(t *testing.T) {
 }
 
 func TestStepTracker(t *testing.T) {
-	tr := stepTracker{m: map[key]stepEntry{}}
-	k := key{name: "p"}
+	tr := stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}}
+	c := &cluster.Cluster{Name: "c"}
+	k := key{c: c, name: "p"}
 	now := time.Now()
 	if d := tr.due(k, "u", 1, time.Second, now); d != time.Second {
 		t.Fatalf("first sight: %v", d)
@@ -107,6 +110,12 @@ func TestStepTracker(t *testing.T) {
 	tr.forget(k)
 	if tr.Len() != 0 {
 		t.Fatal("forget")
+	}
+	tr.due(k, "u", 1, time.Second, now)
+	tr.due(key{c: c, name: "q"}, "v", 1, time.Second, now)
+	tr.dropCluster(c)
+	if tr.Len() != 0 || len(tr.m) != 0 {
+		t.Fatal("dropCluster")
 	}
 }
 
