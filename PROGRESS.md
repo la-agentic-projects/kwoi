@@ -14,7 +14,7 @@ M4/M5 (scale benchmarks + optimization). M0–M3 complete. Task 10 (delivery) mo
 | 01 vertical slice | done | `tests/integration` (kubectl + client-go, 2+ clusters) |
 | 02 cluster registry + CLI | done | admin API, CLI, `TestThousandClusterIdentities`, `TestClusterChurnNoLeak` |
 | 03 storage | done | `internal/storage/memory` tests + Go benchmarks |
-| 04 API semantics | done (SSA not implemented: explicit 415) | integration + `tests/compatibility` 21/21 vs kind v1.37 |
+| 04 API semantics | done (incl. server-side apply, ADR 0007) | integration + `tests/compatibility` 25/25 vs kind v1.37 |
 | 05 watch engine | done | watch tests (resume, 410, sendInitialEvents, selectors, informer consistency, slow consumer) |
 | 06 workload simulation | done | workload integration tests, kubectl workflow |
 | 07 Argo CD integration | done for stages 1–3; stage 4 in progress | `tests/e2e` 9/9 scenarios; stage results in docs/benchmarks/results |
@@ -35,7 +35,7 @@ M4/M5 (scale benchmarks + optimization). M0–M3 complete. Task 10 (delivery) mo
 ## Test status (2026-12-17, local macOS arm64)
 
 - `go test ./...` pass; `go test -race ./...` pass (integration + unit).
-- `make test-compatibility`: 21/21 match against kind v1.37.0.
+- `make test-compatibility`: 25/25 match against kind v1.37.0.
 - `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 9/9 pass.
 - Argo CD scale: stage 1 (1/1), 2 (10/50), 3 (100/500) all Synced+Healthy.
 
@@ -48,7 +48,7 @@ M4/M5 (scale benchmarks + optimization). M0–M3 complete. Task 10 (delivery) mo
 
 ## Known defects / limitations
 
-See docs/compatibility.md. Notably: no server-side apply, pagination not snapshot-consistent,
+See docs/compatibility.md. Notably: managedFields only for SSA-managed objects, pagination not snapshot-consistent,
 no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no controllers.
 
 ## Environmental constraints

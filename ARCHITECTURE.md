@@ -26,7 +26,8 @@ One process (`kwoi serve`) hosts every simulated cluster:
         v
  internal/registry  — object semantics shared by API handlers and controllers
    (metadata, defaulting, validation subset, generation, status subresource, no-op detection,
-    optimistic concurrency/GuaranteedUpdate, finalizers, graceful pod deletion, propagation)
+    optimistic concurrency/GuaranteedUpdate, finalizers, graceful pod deletion, propagation,
+    server-side apply via apimachinery field manager — ADR 0007)
         │
         v
  internal/storage/memory.ClusterStore  (one per cluster)

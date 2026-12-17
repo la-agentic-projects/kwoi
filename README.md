@@ -96,7 +96,7 @@ Project process and status: [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md),
 ## Limitations
 
 KWOI is a test simulator, not a Kubernetes distribution: no RBAC (any valid cluster token is
-admin), no admission webhooks, no server-side apply yet, no CRDs yet, no container execution,
+admin), no admission webhooks, no CRDs yet, no container execution,
 logs/exec are not real. See [docs/compatibility.md](docs/compatibility.md).
 
 ## License
