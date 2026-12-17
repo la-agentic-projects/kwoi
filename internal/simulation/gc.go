@@ -73,7 +73,7 @@ func (e *Engine) ownerExists(c *cluster.Cluster, ns string, or metav1.OwnerRefer
 }
 
 func (e *Engine) removeOwnerRef(c *cluster.Cluster, res *resources.Resource, ns, name string, owner types.UID) error {
-	_, err := e.reg.GuaranteedUpdate(c.Store, res, ns, name, registry.WriteOptions{}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err := e.reg.GuaranteedUpdate(c.Store, res, ns, name, registry.WriteOptions{FieldManager: "kube-controller-manager"}, func(cur runtime.Object) (runtime.Object, error) {
 		m, _ := meta.Accessor(cur)
 		refs := m.GetOwnerReferences()
 		out := refs[:0]
@@ -152,7 +152,7 @@ func (e *Engine) syncOwnerFinalizers(k key) error {
 	default:
 		return nil
 	}
-	_, err = e.reg.GuaranteedUpdate(k.c.Store, res, k.ns, k.name, registry.WriteOptions{}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err = e.reg.GuaranteedUpdate(k.c.Store, res, k.ns, k.name, registry.WriteOptions{FieldManager: "kube-controller-manager"}, func(cur runtime.Object) (runtime.Object, error) {
 		cm, _ := meta.Accessor(cur)
 		if cm.GetUID() != uid {
 			return cur, nil

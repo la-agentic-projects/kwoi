@@ -237,10 +237,10 @@ func (e *Engine) createReplicaSet(k key, d *appsv1.Deployment, replicas int32, r
 			OwnerReferences: []metav1.OwnerReference{controllerRef(d, metav1.GroupVersionKind{Group: "apps", Version: "v1", Kind: "Deployment"})}},
 		Spec: appsv1.ReplicaSetSpec{Replicas: &replicas, MinReadySeconds: d.Spec.MinReadySeconds, Selector: sel, Template: *tmpl},
 	}
-	o, err := e.reg.Create(k.c.Store, e.replicasets, rs, registry.WriteOptions{})
+	o, err := e.reg.Create(k.c.Store, e.replicasets, rs, registry.WriteOptions{FieldManager: "kube-controller-manager"})
 	if apierrors.IsAlreadyExists(err) {
 		// Hash collision with a ReplicaSet of a different template: bump collisionCount.
-		_, uerr := e.reg.GuaranteedUpdate(k.c.Store, e.deployments, d.Namespace, d.Name, registry.WriteOptions{Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+		_, uerr := e.reg.GuaranteedUpdate(k.c.Store, e.deployments, d.Namespace, d.Name, registry.WriteOptions{FieldManager: "kube-controller-manager", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 			dd := cur.(*appsv1.Deployment)
 			n := int32(0)
 			if dd.Status.CollisionCount != nil {
@@ -266,7 +266,7 @@ func (e *Engine) createReplicaSet(k key, d *appsv1.Deployment, replicas int32, r
 }
 
 func (e *Engine) updateRS(k key, rs *appsv1.ReplicaSet, mut func(*appsv1.ReplicaSet)) (*appsv1.ReplicaSet, error) {
-	o, err := e.reg.GuaranteedUpdate(k.c.Store, e.replicasets, rs.Namespace, rs.Name, registry.WriteOptions{}, func(cur runtime.Object) (runtime.Object, error) {
+	o, err := e.reg.GuaranteedUpdate(k.c.Store, e.replicasets, rs.Namespace, rs.Name, registry.WriteOptions{FieldManager: "kube-controller-manager"}, func(cur runtime.Object) (runtime.Object, error) {
 		r := cur.(*appsv1.ReplicaSet)
 		if r.UID != rs.UID {
 			return nil, apierrors.NewConflict(e.replicasets.GVR.GroupResource(), rs.Name, fmt.Errorf("uid changed"))
@@ -408,7 +408,7 @@ func (e *Engine) updateDeploymentStatus(k key, d *appsv1.Deployment, newRS *apps
 	}
 	if newRS != nil && d.Annotations[revisionAnnotation] != newRS.Annotations[revisionAnnotation] {
 		rev := newRS.Annotations[revisionAnnotation]
-		if _, err := e.reg.GuaranteedUpdate(k.c.Store, e.deployments, d.Namespace, d.Name, registry.WriteOptions{}, func(cur runtime.Object) (runtime.Object, error) {
+		if _, err := e.reg.GuaranteedUpdate(k.c.Store, e.deployments, d.Namespace, d.Name, registry.WriteOptions{FieldManager: "kube-controller-manager"}, func(cur runtime.Object) (runtime.Object, error) {
 			dd := cur.(*appsv1.Deployment)
 			setAnn(dd, revisionAnnotation, rev)
 			return dd, nil
@@ -419,7 +419,7 @@ func (e *Engine) updateDeploymentStatus(k key, d *appsv1.Deployment, newRS *apps
 	if apiequality.Semantic.DeepEqual(st, d.Status) {
 		return nil
 	}
-	_, err := e.reg.GuaranteedUpdate(k.c.Store, e.deployments, d.Namespace, d.Name, registry.WriteOptions{Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err := e.reg.GuaranteedUpdate(k.c.Store, e.deployments, d.Namespace, d.Name, registry.WriteOptions{FieldManager: "kube-controller-manager", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 		dd := cur.(*appsv1.Deployment)
 		if dd.UID != d.UID {
 			return dd, nil

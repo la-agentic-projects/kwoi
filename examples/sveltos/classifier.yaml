@@ -1,0 +1,23 @@
+# Labels simulated clusters running Kubernetes >= v1.30 that have at least 3 Ready nodes.
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: Classifier
+metadata:
+  name: modern-clusters
+spec:
+  classifierLabels:
+    - key: k8s
+      value: modern
+  kubernetesVersionConstraints:
+    - comparison: GreaterThanOrEqualTo
+      version: 1.30.0
+  deployedResourceConstraint:
+    resourceSelectors:
+      - group: ""
+        version: v1
+        kind: Node
+    aggregatedClassification: |
+      function evaluate()
+        local hs = {}
+        hs.matching = #resources >= 3
+        return hs
+      end

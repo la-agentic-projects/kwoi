@@ -194,7 +194,7 @@ func setCRDCondition(conds []any, typ, status, reason, msg string, now string) (
 }
 
 func (e *Engine) updateCRDStatus(c *cluster.Cluster, ci crdInfo) error {
-	_, err := e.reg.GuaranteedUpdate(c.Store, e.crds, "", ci.u.GetName(), registry.WriteOptions{Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err := e.reg.GuaranteedUpdate(c.Store, e.crds, "", ci.u.GetName(), registry.WriteOptions{FieldManager: "kube-apiserver", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 		u := cur.(*unstructured.Unstructured)
 		now := metav1.Now().UTC().Format(time.RFC3339)
 		names, _, _ := unstructured.NestedMap(u.Object, "spec", "names")
@@ -254,7 +254,7 @@ func (e *Engine) cleanupCRD(c *cluster.Cluster, view *resources.View, ci crdInfo
 			return false, nil
 		}
 	}
-	_, err = e.reg.GuaranteedUpdate(c.Store, e.crds, "", ci.u.GetName(), registry.WriteOptions{}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err = e.reg.GuaranteedUpdate(c.Store, e.crds, "", ci.u.GetName(), registry.WriteOptions{FieldManager: "kube-apiserver"}, func(cur runtime.Object) (runtime.Object, error) {
 		u := cur.(*unstructured.Unstructured)
 		var fs []string
 		for _, f := range u.GetFinalizers() {

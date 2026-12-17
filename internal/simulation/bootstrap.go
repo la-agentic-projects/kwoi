@@ -36,7 +36,7 @@ func (e *Engine) bootstrap(c *cluster.Cluster) {
 	cs := c.Store
 	for _, ns := range systemNamespaces {
 		obj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}
-		if _, err := e.reg.Create(cs, e.namespaces, obj, registry.WriteOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
+		if _, err := e.reg.Create(cs, e.namespaces, obj, registry.WriteOptions{FieldManager: "kube-controller-manager"}); err != nil && !apierrors.IsAlreadyExists(err) {
 			e.log.Warn("bootstrap namespace", "cluster", c.Name, "err", err)
 		}
 	}
@@ -44,7 +44,7 @@ func (e *Engine) bootstrap(c *cluster.Cluster) {
 		ObjectMeta: metav1.ObjectMeta{Name: "kubernetes", Namespace: "default", Labels: map[string]string{"component": "apiserver", "provider": "kubernetes"}},
 		Spec:       corev1.ServiceSpec{ClusterIP: "10.96.0.1", Ports: []corev1.ServicePort{{Name: "https", Port: 443, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt32(6443)}}},
 	}
-	if _, err := e.reg.Create(cs, e.services, svc, registry.WriteOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
+	if _, err := e.reg.Create(cs, e.services, svc, registry.WriteOptions{FieldManager: "kube-controller-manager"}); err != nil && !apierrors.IsAlreadyExists(err) {
 		e.log.Warn("bootstrap service", "cluster", c.Name, "err", err)
 	}
 	e.add(key{c: c, kind: ctrlNodePool})
@@ -72,7 +72,7 @@ func (e *Engine) syncNodePool(k key) error {
 			delete(have, n)
 			continue
 		}
-		if _, err := e.reg.Create(cs, e.nodes, e.newNode(k.c, i), registry.WriteOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
+		if _, err := e.reg.Create(cs, e.nodes, e.newNode(k.c, i), registry.WriteOptions{FieldManager: "kube-controller-manager"}); err != nil && !apierrors.IsAlreadyExists(err) {
 			return err
 		}
 	}
@@ -115,7 +115,7 @@ func (e *Engine) newNode(c *cluster.Cluster, i int) *corev1.Node {
 // conditions are set once (idle clusters consume no CPU).
 func (e *Engine) syncNode(k key) error {
 	cs := k.c.Store
-	_, err := e.reg.GuaranteedUpdate(cs, e.nodes, "", k.name, registry.WriteOptions{Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err := e.reg.GuaranteedUpdate(cs, e.nodes, "", k.name, registry.WriteOptions{FieldManager: "kubelet", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 		n := cur.(*corev1.Node)
 		if len(n.Status.Conditions) > 0 {
 			return n, nil
@@ -168,13 +168,13 @@ func (e *Engine) syncNamespace(k key) error {
 	ns := obj.(*corev1.Namespace)
 	if ns.DeletionTimestamp == nil {
 		sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: ns.Name}}
-		if _, err := e.reg.Create(cs, e.serviceaccounts, sa, registry.WriteOptions{}); err != nil && !apierrors.IsAlreadyExists(err) && !apierrors.IsForbidden(err) {
+		if _, err := e.reg.Create(cs, e.serviceaccounts, sa, registry.WriteOptions{FieldManager: "kube-controller-manager"}); err != nil && !apierrors.IsAlreadyExists(err) && !apierrors.IsForbidden(err) {
 			return err
 		}
 		cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: RootCAConfigMap, Namespace: ns.Name,
 			Annotations: map[string]string{"kubernetes.io/description": "Contains a CA bundle that can be used to verify the kube-apiserver when using internal endpoints such as the internal service IP or kubernetes.default.svc. No other usage is guaranteed across distributions of Kubernetes clusters."}},
 			Data: map[string]string{"ca.crt": RootCA}}
-		if _, err := e.reg.Create(cs, e.configmaps, cm, registry.WriteOptions{}); err != nil && !apierrors.IsAlreadyExists(err) && !apierrors.IsForbidden(err) {
+		if _, err := e.reg.Create(cs, e.configmaps, cm, registry.WriteOptions{FieldManager: "kube-controller-manager"}); err != nil && !apierrors.IsAlreadyExists(err) && !apierrors.IsForbidden(err) {
 			return err
 		}
 		return nil
@@ -197,7 +197,7 @@ func (e *Engine) syncNamespace(k key) error {
 	if len(ns.Spec.Finalizers) == 0 {
 		return nil
 	}
-	_, err = e.reg.GuaranteedUpdate(cs, e.namespaces, "", ns.Name, registry.WriteOptions{Subresource: "finalize"}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err = e.reg.GuaranteedUpdate(cs, e.namespaces, "", ns.Name, registry.WriteOptions{FieldManager: "kube-controller-manager", Subresource: "finalize"}, func(cur runtime.Object) (runtime.Object, error) {
 		n := cur.(*corev1.Namespace)
 		n.Spec.Finalizers = nil
 		return n, nil

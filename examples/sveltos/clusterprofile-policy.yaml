@@ -1,0 +1,12 @@
+apiVersion: config.projectsveltos.io/v1beta1
+kind: ClusterProfile
+metadata:
+  name: web
+spec:
+  clusterSelector:
+    matchLabels: {env: sim}
+  syncMode: Continuous
+  policyRefs:
+    - name: web-policy
+      namespace: default
+      kind: ConfigMap

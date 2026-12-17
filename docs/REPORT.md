@@ -29,6 +29,10 @@ Highlights:
   standard resource.inclusions tuning). Stage 5 (15,000 / 75,000 Applications) **not
   attempted**: Argo CD's controller memory extrapolates far beyond the 15.7 GiB Docker VM;
   the blocker is management-plane infrastructure, not the simulator.
+- **Sveltos v1.18.0, tested (centralized agent mode):** registration, ConfigMap and Helm
+  add-ons, drift detection, classifier, update propagation, stop-matching cleanup (6/6). The
+  default agent-in-managed-cluster mode works only for add-on deployment (no containers run).
+  See docs/sveltos.md.
 - **Compatibility, tested:** 25/25 scenarios match a real kind v1.37.0 API server.
 
 ## Implemented architecture

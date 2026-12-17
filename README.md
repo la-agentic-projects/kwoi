@@ -80,6 +80,12 @@ kind management cluster with KWOI ([deploy/kwoi.yaml](deploy/kwoi.yaml)), upstre
 an in-cluster Git server, then runs end-to-end scenarios (sync, health, self-heal, drift,
 scaling, rollout, pruning, deletion, outage recovery).
 
+## Sveltos
+
+Project Sveltos manages simulated clusters in its centralized agent mode
+(`--set agent.managementCluster=true`): add-ons from ConfigMaps and Helm charts, drift
+detection, classifiers. See [docs/sveltos.md](docs/sveltos.md) and [examples/sveltos/](examples/sveltos/).
+
 ## Development
 
 ```bash

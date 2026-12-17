@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support done.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support and Sveltos evaluation done.
 
 ## Tasks
 
@@ -21,6 +21,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD suppor
 | 08 scale testing | done | full §19 matrix incl. 15,000/75,000 measured; Argo CD stages 1–4 |
 | 09 optimization | done (first round) | docs/benchmarks/profiling.md: HTTP/2 chunking, history, OpenAPI pruning |
 | M6 CRDs | done | ADR 0008; `TestCustomResources`, compat CRD scenarios, e2e `custom-resources` |
+| M6 Sveltos evaluation | done | docs/sveltos.md; `tests/e2e/sveltos_test.go` 6/6 (centralized agent mode); 50-cluster probe |
 | 10 delivery | done | Makefile, Dockerfile, CI, deploy/, examples/, README quick start executed |
 
 ## Verified functionality (automated tests)
@@ -70,10 +71,9 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 
 ## Next eligible tasks (M6, see ROADMAP.md)
 
-1. Sveltos compatibility evaluation.
-2. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
-3. Optional stored-JSON compression if memory at 15k clusters must drop further.
-4. Declarative LifecycleRule format (KWOK-Stage-like).
+1. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
+2. Optional stored-JSON compression if memory at 15k clusters must drop further.
+3. Declarative LifecycleRule format (KWOK-Stage-like).
 
 ## Reproduction
 
@@ -84,5 +84,6 @@ scripts/benchmark.sh initial                  # simulator-only benchmark
 scripts/e2e-argocd.sh setup                   # kind + KWOI + Argo CD + git server
 scripts/e2e-argocd.sh test -run TestArgoCDScenarios
 KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run TestArgoCDScale
+scripts/e2e-argocd.sh sveltos && scripts/e2e-argocd.sh test -run TestSveltos
 scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
 ```

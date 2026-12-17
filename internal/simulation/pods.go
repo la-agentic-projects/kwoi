@@ -104,7 +104,7 @@ func (e *Engine) syncPod(k key) error {
 		}
 		return err
 	}
-	_, err = e.reg.GuaranteedUpdate(cs, e.pods, k.ns, k.name, registry.WriteOptions{Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err = e.reg.GuaranteedUpdate(cs, e.pods, k.ns, k.name, registry.WriteOptions{FieldManager: "kubelet", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 		p := cur.(*corev1.Pod)
 		if p.UID != pod.UID || podStep(p) != step {
 			return p, nil // changed meanwhile; the resulting event re-enqueues the pod
@@ -266,7 +266,7 @@ func (e *Engine) schedule(k key, pod *corev1.Pod) error {
 	}
 	now := metav1.NewTime(time.Now().Truncate(time.Second))
 	if len(eligible) == 0 {
-		_, err := e.reg.GuaranteedUpdate(cs, e.pods, k.ns, k.name, registry.WriteOptions{Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+		_, err := e.reg.GuaranteedUpdate(cs, e.pods, k.ns, k.name, registry.WriteOptions{FieldManager: "kubelet", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 			p := cur.(*corev1.Pod)
 			setCondition(p, corev1.PodScheduled, corev1.ConditionFalse, "Unschedulable", now)
 			for i := range p.Status.Conditions {
@@ -282,7 +282,7 @@ func (e *Engine) schedule(k key, pod *corev1.Pod) error {
 		return err
 	}
 	node := eligible[registry.Hash64(e.cfg.Seed, k.c.Name, pod.Namespace, pod.Name)%uint64(len(eligible))]
-	_, err = e.reg.GuaranteedUpdate(cs, e.pods, k.ns, k.name, registry.WriteOptions{AllFields: true}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err = e.reg.GuaranteedUpdate(cs, e.pods, k.ns, k.name, registry.WriteOptions{FieldManager: "kube-scheduler", AllFields: true}, func(cur runtime.Object) (runtime.Object, error) {
 		p := cur.(*corev1.Pod)
 		if p.UID != pod.UID || p.Spec.NodeName != "" || p.DeletionTimestamp != nil {
 			return p, nil

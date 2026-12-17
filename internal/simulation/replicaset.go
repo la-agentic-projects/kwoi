@@ -125,7 +125,7 @@ func (e *Engine) syncReplicaSet(k key) error {
 	if apiequality.Semantic.DeepEqual(st, rs.Status) {
 		return nil
 	}
-	_, err = e.reg.GuaranteedUpdate(cs, e.replicasets, k.ns, k.name, registry.WriteOptions{Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+	_, err = e.reg.GuaranteedUpdate(cs, e.replicasets, k.ns, k.name, registry.WriteOptions{FieldManager: "kube-controller-manager", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 		r := cur.(*appsv1.ReplicaSet)
 		if r.UID != rs.UID {
 			return r, nil
@@ -161,7 +161,7 @@ func (e *Engine) createPod(k key, rs *appsv1.ReplicaSet) error {
 		},
 		Spec: *t.Spec.DeepCopy(),
 	}
-	_, err := e.reg.Create(k.c.Store, e.pods, pod, registry.WriteOptions{})
+	_, err := e.reg.Create(k.c.Store, e.pods, pod, registry.WriteOptions{FieldManager: "kube-controller-manager"})
 	if apierrors.IsForbidden(err) { // namespace terminating
 		return nil
 	}
