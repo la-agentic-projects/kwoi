@@ -7,11 +7,11 @@ Supported Kubernetes API operations and known deviations. Reference version: v1.
 
 `KWOI_REFERENCE_KUBECONFIG=<kind kubeconfig> go test ./tests/compatibility/` runs identical
 raw HTTP operations against kind v1.37.0 and KWOI, comparing status code, Status reason and
-selected fields. Last run (2026-12-17): **21/21 scenarios match** (get/create/duplicate,
+selected fields. Last run (2026-12-17): **25/25 scenarios match** (get/create/duplicate,
 stale update, name/namespace mismatch, missing namespace, invalid name, strict unknown field,
 dry-run, merge/JSON patch, failing JSON patch test, patch missing object, unsupported patch type,
 list shape, Deployment defaulting/generation, scale subresource, delete/delete missing,
-invalid propagationPolicy, unknown resource).
+invalid propagationPolicy, unknown resource, server-side apply create/conflict/force/missing fieldManager).
 
 ## Endpoints
 

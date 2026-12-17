@@ -192,6 +192,22 @@ func TestCompatibility(t *testing.T) {
 		{"invalid propagation policy", func(tg *target) result {
 			return tg.do("DELETE", "/apis/apps/v1/namespaces/"+tg.ns+"/deployments/d?propagationPolicy=Sideways", "", "")
 		}, nil},
+		{"server-side apply create", func(tg *target) result {
+			return tg.do("PATCH", "/api/v1/namespaces/"+tg.ns+"/configmaps/ssa?fieldManager=alice", "application/apply-patch+yaml",
+				`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"ssa"},"data":{"k":"1"}}`)
+		}, []string{"data.k", "metadata.managedFields.0.manager", "metadata.managedFields.0.operation"}},
+		{"server-side apply conflict", func(tg *target) result {
+			return tg.do("PATCH", "/api/v1/namespaces/"+tg.ns+"/configmaps/ssa?fieldManager=bob", "application/apply-patch+yaml",
+				`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"ssa"},"data":{"k":"2"}}`)
+		}, []string{"details.causes.0.reason", "details.causes.0.field"}},
+		{"server-side apply force", func(tg *target) result {
+			return tg.do("PATCH", "/api/v1/namespaces/"+tg.ns+"/configmaps/ssa?fieldManager=bob&force=true", "application/apply-patch+yaml",
+				`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"ssa"},"data":{"k":"2"}}`)
+		}, []string{"data.k"}},
+		{"server-side apply without fieldManager", func(tg *target) result {
+			return tg.do("PATCH", "/api/v1/namespaces/"+tg.ns+"/configmaps/ssa2", "application/apply-patch+yaml",
+				`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"ssa2"}}`)
+		}, nil},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
 		}, nil},

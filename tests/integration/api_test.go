@@ -290,8 +290,8 @@ func TestServerSideApply(t *testing.T) {
 	if _, ok := dep.Labels["drop"]; ok || dep.Spec.Template.Spec.Containers[0].Image != "nginx:2" || dep.Generation != 2 {
 		t.Fatalf("re-apply: labels=%v image=%s gen=%d", dep.Labels, dep.Spec.Template.Spec.Containers[0].Image, dep.Generation)
 	}
-	if _, err := cs.CoreV1().ConfigMaps("default").Patch(ctx, "nofm", types.ApplyPatchType, []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"nofm"}}`), metav1.PatchOptions{}); !apierrors.IsBadRequest(err) {
-		t.Fatalf("apply without fieldManager: want 400, got %v", err)
+	if _, err := cs.CoreV1().ConfigMaps("default").Patch(ctx, "nofm", types.ApplyPatchType, []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"nofm"}}`), metav1.PatchOptions{}); !apierrors.IsInvalid(err) {
+		t.Fatalf("apply without fieldManager: want 422, got %v", err)
 	}
 }
 

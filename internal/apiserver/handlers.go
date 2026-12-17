@@ -558,6 +558,10 @@ func (x *reqCtx) apply(body []byte) error {
 	if x.ri.Subresource != "" {
 		return apierrors.NewMethodNotSupported(x.res.GVR.GroupResource(), "server-side apply on subresources")
 	}
+	if x.param("fieldManager") == "" {
+		return apierrors.NewInvalid(schema.GroupKind{Group: "meta.k8s.io", Kind: "PatchOptions"}, "",
+			field.ErrorList{field.Required(field.NewPath("fieldManager"), "is required for apply patch")})
+	}
 	u := &unstructured.Unstructured{}
 	if err := u.UnmarshalJSON(body); err != nil {
 		return apierrors.NewBadRequest(fmt.Sprintf("error decoding apply configuration: %v", err))
