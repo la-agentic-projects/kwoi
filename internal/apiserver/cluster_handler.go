@@ -67,6 +67,8 @@ func (s *Server) serveCluster(w http.ResponseWriter, r *http.Request, name, path
 	}()
 	c, ok := s.Clusters.Get(name)
 	if !ok {
+		verb = "unknown-cluster"
+		s.log.Debug("request for unknown cluster", "cluster", name, "method", r.Method, "path", path, "userAgent", r.UserAgent())
 		writeError(rec, apierrors.NewNotFound(schema.GroupResource{Resource: "clusters"}, name))
 		return
 	}

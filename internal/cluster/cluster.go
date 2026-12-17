@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/uuid"
@@ -40,6 +41,9 @@ type Cluster struct {
 	mu     sync.RWMutex
 	token  string
 	config Config
+
+	// PodIPs is a per-cluster address counter used by the simulation engine.
+	PodIPs atomic.Uint32
 }
 
 // Config returns a copy of the configuration.

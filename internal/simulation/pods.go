@@ -147,9 +147,11 @@ func (e *Engine) failStart(k key, p *corev1.Pod, attempt int32) bool {
 	return float64(h%1_000_000)/1_000_000 < e.cfg.PodFailureRate
 }
 
-func (e *Engine) podIP(k key, p *corev1.Pod) string {
-	h := registry.Hash64(e.cfg.Seed, k.c.Name, string(p.UID))
-	return fmt.Sprintf("10.244.%d.%d", (h>>8)%256, h%253+2)
+// podIP allocates a cluster-unique synthetic address from 10.244.0.0/16 (unique for the first
+// 64,516 pod starts of a cluster; allocation order depends on processing order).
+func (e *Engine) podIP(k key, _ *corev1.Pod) string {
+	n := k.c.PodIPs.Add(1) - 1
+	return fmt.Sprintf("10.244.%d.%d", (n/254)%256, n%254+1)
 }
 
 // advance mutates the pod status for the transition out of step.
@@ -169,8 +171,10 @@ func (e *Engine) advance(k key, p *corev1.Pod, step int) {
 		}
 		p.Status.HostIP = e.nodeIP(k, p.Spec.NodeName)
 		p.Status.HostIPs = []corev1.HostIP{{IP: p.Status.HostIP}}
-		p.Status.PodIP = e.podIP(k, p)
-		p.Status.PodIPs = []corev1.PodIP{{IP: p.Status.PodIP}}
+		if p.Status.PodIP == "" {
+			p.Status.PodIP = e.podIP(k, p)
+			p.Status.PodIPs = []corev1.PodIP{{IP: p.Status.PodIP}}
+		}
 		setCondition(p, corev1.PodReadyToStartContainers, corev1.ConditionTrue, "", now)
 		setCondition(p, corev1.PodInitialized, corev1.ConditionTrue, "", now)
 		failed := e.failStart(k, p, restarts)
