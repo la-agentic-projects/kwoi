@@ -16,13 +16,19 @@ from what it observes.
 Highlights:
 
 - **Primary scale objective (simulator only), measured:** 15,000 clusters, 75,000 workloads,
-  225,000 pods, all Ready, in one process. See the benchmark summary for memory and latency.
+  225,000 pods (765,000 objects), all Ready 20.2 s after creation, in one process: RSS 7.6 GiB
+  at readiness, steady-state heap 3.8 GiB, GET p99 3.65 ms at 25k req/s, watch delivery p99
+  5.3 ms, idle CPU 0%.
 - **Initial target, measured:** 1,000 clusters / 5,000 workloads, all Ready in about 2 s.
   Server RSS < 1 GiB (target < 4 GiB); 1,000 empty clusters < 100 MiB RSS (target < 1 GiB).
 - **Real Argo CD, tested:** all 9 GitOps scenarios pass (registration, sync, health,
   self-heal, drift detection, scaling, rollout, pruning, app deletion, API failure/recovery,
   cluster deletion). Stages 1–3 (up to 100 clusters / 500 Applications) are fully Synced and
-  Healthy. Stage 4 (1,000 / 5,000): see "Argo CD integration results".
+  Healthy. **Stage 4: 1,000 simulated clusters / 5,000 real Applications all Synced+Healthy**
+  (24.6 min, bounded by Argo CD; KWOI 840 MiB, 0.03 cores; Argo CD controller 7.6 GiB, with
+  standard resource.inclusions tuning). Stage 5 (15,000 / 75,000 Applications) **not
+  attempted**: Argo CD's controller memory extrapolates far beyond the 15.7 GiB Docker VM;
+  the blocker is management-plane infrastructure, not the simulator.
 - **Compatibility, tested:** 25/25 scenarios match a real kind v1.37.0 API server.
 
 ## Implemented architecture

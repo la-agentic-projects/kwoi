@@ -41,4 +41,23 @@ selector-transition filtering), and history entries lived 120 s.
 object → MODIFIED, non-matching → DELETED; informers treat both idempotently); history TTL
 lowered to kube-apiserver's 75 s watch-cache freshness.
 
-**Result:** see the `initial` rows in [summary.md](summary.md) (before: 20261217T001144Z).
+**Result (measured, `initial`):** heap at readiness 369.9 → 357.8 MiB (history still within its
+TTL at that moment); steady-state heap after TTL expiry 268.8 MiB. History size per cluster was
+then lowered from 256 to 128 events, which bounds the readiness peak at large cluster counts.
+
+## 3. OpenAPI document size (fixed)
+
+Definitions of unserved API groups were published (624 definitions, 1.7 MB JSON). Pruned to
+schemas reachable from served paths: 381 definitions, 1.28 MB JSON / 1.12 MB protobuf. Every
+client (Argo CD per cluster) downloads and parses this document.
+
+## 4. Remaining cost centers (not optimized)
+
+- Live objects: ~1.5 KB JSON per object plus map/header overhead (heap profile at steady
+  state: `Object.Finalize` 62%, `putLocked` 11%). Primary scenario (765,000 objects):
+  steady-state heap 3.8 GiB (includes allocator fragmentation; RSS is not returned to the OS
+  promptly by the Go runtime — use `--memory-limit` to cap peaks).
+- Peak memory during mass rollout is dominated by watch history of superseded versions (bounded
+  by `--watch-history-size`, default 128 events per cluster, and `--watch-history-ttl` 75 s).
+- Candidate next optimization: compressing stored JSON (e.g. zstd with a shared dictionary);
+  trades read CPU for memory. Not implemented.
