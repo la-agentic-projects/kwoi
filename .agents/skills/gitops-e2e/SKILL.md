@@ -1,6 +1,6 @@
 ---
 name: gitops-e2e
-description: Set up, run and troubleshoot KWOI's end-to-end tests with real Argo CD and Project Sveltos on a kind management cluster (environment setup, scenario and scale stages, image reload, known pitfalls). Use when asked to run or debug Argo CD/Sveltos integration, GitOps scale stages, or to validate a change against real management components.
+description: Set up, run and troubleshoot KWOI's end-to-end tests with real Argo CD and Sveltos Addon Controller on a kind management cluster (environment setup, scenario and scale stages, image reload, known pitfalls). Use when asked to run or debug Argo CD/Sveltos integration, GitOps scale stages, or to validate a change against real management components.
 ---
 
 # GitOps end-to-end (Argo CD, Sveltos)
@@ -12,7 +12,7 @@ from ClusterSummary/SveltosCluster/ClassifierReport status.
 
 ```bash
 scripts/e2e-argocd.sh setup      # kind "kwoi-mgmt", KWOI in-cluster, Argo CD (pinned), git server, port-forward
-scripts/e2e-argocd.sh sveltos    # Project Sveltos, centralized agent mode
+scripts/e2e-argocd.sh sveltos    # Sveltos Addon Controller, centralized agent mode
 ```
 
 - KWOI runs in `kwoi-system` (`deploy/kwoi.yaml`); Argo CD/Sveltos reach clusters at

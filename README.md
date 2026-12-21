@@ -39,7 +39,7 @@
 
 KWOI simulates thousands of independent Kubernetes clusters, their nodes and workloads in a
 single process. Every simulated cluster exposes its own stateful, Kubernetes-compatible HTTPS
-API that standard clients like `kubectl`, client-go and Argo CD use unmodified.
+API that standard clients like `kubectl`, client-go, [Argo CD](https://argo-cd.readthedocs.io/) and the [Sveltos Addon Controller](https://github.com/projectsveltos/addon-controller) use unmodified.
 
 No kube-apiserver, etcd, kubelet or container runs per cluster. One shared API server,
 in-memory storage and one event-driven simulation engine serve all clusters.
@@ -50,7 +50,7 @@ operators) at a scale that would otherwise need thousands of real control planes
 **Highlights**
 
 - 🐟 **One process, many clusters.** Each cluster has its own endpoint, credentials, resource versions and watches.
-- 🔌 **Standard clients.** `kubectl`, client-go, Argo CD and Sveltos connect through regular kubeconfigs.
+- 🔌 **Standard clients.** `kubectl`, client-go, Argo CD and the Sveltos Addon Controller connect through regular kubeconfigs.
 - ⚙️ **Simulated lifecycle.** Pods, ReplicaSets and Deployments move through realistic status transitions without running containers.
 - 💤 **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
 - 📏 **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
@@ -88,7 +88,7 @@ create ReplicaSets, roll out, scale and report status that clients evaluate them
 
 ```mermaid
 flowchart TB
-    clients["kubectl · client-go · Argo CD · Sveltos"]
+    clients["kubectl · client-go · Argo CD · Sveltos Addon Controller"]
 
     subgraph kwoi["KWOI process"]
         direction TB
@@ -141,17 +141,17 @@ Declarative configuration: [examples/simulation.yaml](examples/simulation.yaml).
 
 ## <img src="docs/brand/png/emoji-128/kwoi-love.png" width="32" align="top" alt=""> GitOps integrations
 
-### Argo CD
+### [Argo CD](https://github.com/argoproj/argo-cd)
 
-A real Argo CD installation manages simulated clusters through standard declarative cluster
+A real [Argo CD](https://argo-cd.readthedocs.io/) installation manages simulated clusters through standard declarative cluster
 Secrets. See [examples/argocd/](examples/argocd/) and `scripts/e2e-argocd.sh`, which builds a
 kind management cluster with KWOI ([deploy/kwoi.yaml](deploy/kwoi.yaml)), upstream Argo CD and
 an in-cluster Git server, then runs end-to-end scenarios: sync, health, self-heal, drift,
 scaling, rollout, pruning, deletion and outage recovery.
 
-### Sveltos
+### [Sveltos Addon Controller](https://github.com/projectsveltos/addon-controller)
 
-Project Sveltos manages simulated clusters in its centralized agent mode
+The [Sveltos Addon Controller](https://projectsveltos.github.io/sveltos/) manages simulated clusters in its centralized agent mode
 (`--set agent.managementCluster=true`): add-ons from ConfigMaps and Helm charts, drift
 detection and classifiers. See [docs/sveltos.md](docs/sveltos.md) and
 [examples/sveltos/](examples/sveltos/).

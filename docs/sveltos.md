@@ -1,4 +1,4 @@
-# Project Sveltos compatibility evaluation
+# Sveltos Addon Controller compatibility evaluation
 
 Date: 2026-12-17. Sveltos v1.18.0 (Helm chart `projectsveltos/projectsveltos` 1.18.3,
 unmodified) on the kind management cluster `kwoi-mgmt` (Kubernetes v1.37.0), managing

@@ -28,7 +28,7 @@ var (
 
 func sveltosInstalled(t *testing.T) {
 	if _, err := mgmtDyn.Resource(sveltosClusterGVR).List(ctx, metav1.ListOptions{Limit: 1}); err != nil {
-		t.Skipf("Project Sveltos not installed (scripts/e2e-argocd.sh sveltos): %v", err)
+		t.Skipf("Sveltos Addon Controller not installed (scripts/e2e-argocd.sh sveltos): %v", err)
 	}
 }
 
@@ -81,7 +81,7 @@ func summaryStatus(name string) (string, error) {
 	return strings.Join(out, ","), nil
 }
 
-// TestSveltos evaluates Project Sveltos (centralized agent mode) against simulated clusters.
+// TestSveltos evaluates Sveltos Addon Controller (centralized agent mode) against simulated clusters.
 func TestSveltos(t *testing.T) {
 	setup(t)
 	sveltosInstalled(t)

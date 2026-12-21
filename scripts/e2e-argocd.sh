@@ -5,7 +5,7 @@
 #   scripts/e2e-argocd.sh setup     # kind cluster, KWOI, Argo CD, git server, port-forward
 #   scripts/e2e-argocd.sh test [go test args]   # runs tests/e2e (KWOI_E2E_STAGE selects scale)
 #   scripts/e2e-argocd.sh           # setup + test
-#   scripts/e2e-argocd.sh sveltos   # install Project Sveltos (then: test -run TestSveltos)
+#   scripts/e2e-argocd.sh sveltos   # install Sveltos Addon Controller (then: test -run TestSveltos)
 #
 # Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444)
 set -euo pipefail
@@ -97,7 +97,7 @@ tune() {
 }
 
 sveltos() {
-  # Project Sveltos in centralized agent mode (agents run in the management cluster and watch
+  # Sveltos Addon Controller in centralized agent mode (agents run in the management cluster and watch
   # the simulated clusters' APIs; simulated clusters cannot run agent containers).
   helm repo add projectsveltos https://projectsveltos.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo update projectsveltos >/dev/null
