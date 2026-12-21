@@ -1,8 +1,8 @@
-# AGENTS.md — KWOI Engineering Guidelines
+# AGENTS.md: KWOI Engineering Guidelines
 
 ## Project
 
-**KWOI — Kubernetes Without Infrastructure**
+**KWOI: Kubernetes Without Infrastructure**
 
 Real APIs. Simulated clusters. Minimal overhead.
 

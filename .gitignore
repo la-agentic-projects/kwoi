@@ -5,3 +5,4 @@ bin/
 .kwoi/
 .kwoi-ref.kubeconfig
 .e2e/
+.DS_Store

@@ -21,7 +21,7 @@ and from the simulated cluster's API.
 
 Automated: `scripts/e2e-argocd.sh sveltos && scripts/e2e-argocd.sh test -run TestSveltos`
 (`tests/e2e/sveltos_test.go`): registration, ConfigMap resources + Helm chart, drift detection,
-classifier, update propagation, stop-matching cleanup — **6/6 pass**.
+classifier, update propagation, stop-matching cleanup: **6/6 pass**.
 
 ## KWOI features Sveltos relies on
 

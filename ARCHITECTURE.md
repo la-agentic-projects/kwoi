@@ -24,10 +24,10 @@ One process (`kwoi serve`) hosts every simulated cluster:
    └─ /debug/pprof/       optional (--pprof, admin token)
         │
         v
- internal/registry  — object semantics shared by API handlers and controllers
+ internal/registry: object semantics shared by API handlers and controllers
    (metadata, defaulting, validation subset, generation, status subresource, no-op detection,
     optimistic concurrency/GuaranteedUpdate, finalizers, graceful pod deletion, propagation,
-    server-side apply via apimachinery field manager — ADR 0007)
+    server-side apply via apimachinery field manager, ADR 0007)
         │
         v
  internal/storage/memory.ClusterStore  (one per cluster)
@@ -35,7 +35,7 @@ One process (`kwoi serve`) hosts every simulated cluster:
    · bounded event ring (count + age) · watchers per resource
         │ hook (under lock: enqueue only)
         v
- internal/simulation.Engine — ONE shared delaying work queue + fixed worker pool
+ internal/simulation.Engine: ONE shared delaying work queue + fixed worker pool
    pod lifecycle + scheduler · ReplicaSet · Deployment · node pool/status · namespace · GC
 ```
 

@@ -13,8 +13,8 @@ Status lives in PROGRESS.md (not here).
 | M3 GitOps compatibility | §26 M3 | 07 | 7 |
 | M4 Initial scale benchmark | §26 M4 | 08, 09 | 6, 8 |
 | M5 Extended scale benchmark | §26 M5 | 08 (extended), 09 | 9 |
-| Delivery (cross-cutting) | §23, §28 | 10 | — |
-| M6 Extensibility (future) | §26 M6 | not yet tasked | — |
+| Delivery (cross-cutting) | §23, §28 | 10 | - |
+| M6 Extensibility (future) | §26 M6 | not yet tasked | - |
 
 ## Task dependency graph
 

@@ -1,17 +1,51 @@
-# KWOI — Kubernetes Without Infrastructure
+<p align="center">
+  <img src="docs/brand/png/kwoi-banner.png" alt="KWOI, Kubernetes Without Infrastructure" width="720">
+</p>
 
-**Real APIs. Simulated clusters. Minimal overhead.**
+<p align="center">
+  <b>Real APIs. Simulated clusters. Minimal overhead.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/la-cc/kwoi/actions/workflows/ci.yaml"><img src="https://github.com/la-cc/kwoi/actions/workflows/ci.yaml/badge.svg" alt="CI"></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/la-cc/kwoi?logo=go&logoColor=white" alt="Go version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-4b63e6" alt="License"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-agents%20only-ff6b4a" alt="Contributions: agents only"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#cli">CLI</a> ·
+  <a href="#gitops-integrations">GitOps</a> ·
+  <a href="docs/compatibility.md">Compatibility</a> ·
+  <a href="docs/benchmarks/">Benchmarks</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+---
+
+## <img src="docs/brand/png/emoji-128/kwoi-wow.png" width="32" align="top" alt=""> What is KWOI?
 
 KWOI simulates thousands of independent Kubernetes clusters, their nodes and workloads in a
 single process. Every simulated cluster exposes its own stateful, Kubernetes-compatible HTTPS
-API that standard clients — `kubectl`, client-go, Argo CD — use unmodified. No kube-apiserver,
-etcd, kubelet or container runs per cluster: one shared API server, in-memory storage and one
-event-driven simulation engine serve all clusters.
+API that standard clients like `kubectl`, client-go and Argo CD use unmodified.
+
+No kube-apiserver, etcd, kubelet or container runs per cluster. One shared API server,
+in-memory storage and one event-driven simulation engine serve all clusters.
 
 Use it to test software that talks to many Kubernetes clusters (GitOps, fleet management,
 operators) at a scale that would otherwise need thousands of real control planes.
 
-## Quick start
+**Highlights**
+
+- 🐟 **One process, many clusters.** Each cluster has its own endpoint, credentials, resource versions and watches.
+- 🔌 **Standard clients.** `kubectl`, client-go, Argo CD and Sveltos connect through regular kubeconfigs.
+- ⚙️ **Simulated lifecycle.** Pods, ReplicaSets and Deployments move through realistic status transitions without running containers.
+- 💤 **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
+- 📏 **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
+
+## <img src="docs/brand/png/emoji-128/kwoi-cool.png" width="32" align="top" alt=""> Quick start
 
 Requirements: Go ≥ 1.26 and `kubectl`.
 
@@ -37,10 +71,10 @@ kubectl --kubeconfig demo.kubeconfig get pods -o wide   # Running and Ready, no 
 bin/kwoi delete clusters --all
 ```
 
-Pods move through Pending → scheduled → Running → Ready with configurable delays; Deployments
+Pods move through Pending → scheduled → Running → Ready with configurable delays. Deployments
 create ReplicaSets, roll out, scale and report status that clients evaluate themselves.
 
-## How it works
+## <img src="docs/brand/png/emoji-128/kwoi-zwinkern.png" width="32" align="top" alt=""> How it works
 
 ```text
 kubectl / client-go / Argo CD ──HTTPS──> https://<host>:6443/clusters/<name>/api/...
@@ -52,11 +86,14 @@ kubectl / client-go / Argo CD ──HTTPS──> https://<host>:6443/clusters/<n
                    one simulation engine (scheduler, pods, ReplicaSets, Deployments, GC)
 ```
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — design; [docs/adr/](docs/adr/) — decisions.
-- [docs/compatibility.md](docs/compatibility.md) — supported API surface and deviations.
-- [docs/benchmarks/](docs/benchmarks/) — measured results.
+| Read more | |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Design overview |
+| [docs/adr/](docs/adr/) | Architecture decisions |
+| [docs/compatibility.md](docs/compatibility.md) | Supported API surface and known deviations |
+| [docs/benchmarks/](docs/benchmarks/) | Measured results |
 
-## CLI
+## <img src="docs/brand/png/emoji-128/kwoi-hallo.png" width="32" align="top" alt=""> CLI
 
 | Command | Purpose |
 |---|---|
@@ -72,39 +109,58 @@ kubectl / client-go / Argo CD ──HTTPS──> https://<host>:6443/clusters/<n
 
 Declarative configuration: [examples/simulation.yaml](examples/simulation.yaml).
 
-## Argo CD
+## <img src="docs/brand/png/emoji-128/kwoi-love.png" width="32" align="top" alt=""> GitOps integrations
 
-A real Argo CD installation can manage simulated clusters through standard declarative cluster
+### Argo CD
+
+A real Argo CD installation manages simulated clusters through standard declarative cluster
 Secrets. See [examples/argocd/](examples/argocd/) and `scripts/e2e-argocd.sh`, which builds a
 kind management cluster with KWOI ([deploy/kwoi.yaml](deploy/kwoi.yaml)), upstream Argo CD and
-an in-cluster Git server, then runs end-to-end scenarios (sync, health, self-heal, drift,
-scaling, rollout, pruning, deletion, outage recovery).
+an in-cluster Git server, then runs end-to-end scenarios: sync, health, self-heal, drift,
+scaling, rollout, pruning, deletion and outage recovery.
 
-## Sveltos
+### Sveltos
 
 Project Sveltos manages simulated clusters in its centralized agent mode
 (`--set agent.managementCluster=true`): add-ons from ConfigMaps and Helm charts, drift
-detection, classifiers. See [docs/sveltos.md](docs/sveltos.md) and [examples/sveltos/](examples/sveltos/).
+detection and classifiers. See [docs/sveltos.md](docs/sveltos.md) and
+[examples/sveltos/](examples/sveltos/).
 
-## Development
+## <img src="docs/brand/png/emoji-128/kwoi-frech.png" width="32" align="top" alt=""> Development
 
 ```bash
-make test            # unit + integration (real HTTPS server, client-go, kubectl)
+make test                 # unit + integration (real HTTPS server, client-go, kubectl)
 make test-race
 make test-compatibility   # compare against a kind cluster
-make benchmark       # simulator-only scenarios -> docs/benchmarks/results
+make benchmark            # simulator-only scenarios -> docs/benchmarks/results
 make docker-build
 ```
 
 Project process and status: [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md),
 [PROGRESS.md](PROGRESS.md).
 
-## Limitations
+## <img src="docs/brand/png/emoji-128/kwoi-boese.png" width="32" align="top" alt=""> Contributing
 
-KWOI is a test simulator, not a Kubernetes distribution: no RBAC (any valid cluster token is
-admin), no admission webhooks, no schema validation for custom resources, no container execution,
-logs/exec are not real. See [docs/compatibility.md](docs/compatibility.md).
+KWOI is a purely agentic project. Code, tests and docs are written by AI coding agents, and
+**only agent-authored contributions are accepted.** Humans steer through issues and reviews.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## <img src="docs/brand/png/emoji-128/kwoi-traurig.png" width="32" align="top" alt=""> Limitations
+
+KWOI is a test simulator, not a Kubernetes distribution:
+
+- no RBAC (any valid cluster token is admin)
+- no admission webhooks
+- no schema validation for custom resources
+- no container execution, logs and exec are not real
+
+See [docs/compatibility.md](docs/compatibility.md) for details.
 
 ## License
 
-Apache License 2.0 (see [LICENSE](LICENSE)).
+Apache License 2.0, see [LICENSE](LICENSE).
+
+<p align="center">
+  <img src="docs/brand/png/emoji-128/kwoi-schlafen.png" width="64" alt="KWOI mascot sleeping"><br>
+  <sub>Idle clusters sleep. So does the koi.</sub>
+</p>

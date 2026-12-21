@@ -18,8 +18,8 @@ every write, including the simulation engine's frequent status writes.
   parameter or user-agent), so ownership and conflicts remain correct.
 
 ## Rejected
-- Always maintaining managedFields (exact parity) — memory/CPU cost on every simulated write.
-- Implementing apply semantics by hand — high risk of subtle divergence.
+- Always maintaining managedFields (exact parity): memory/CPU cost on every simulated write.
+- Implementing apply semantics by hand: high risk of subtle divergence.
 
 ## Consequences
 Objects created without SSA have no managedFields (documented deviation). Apply on

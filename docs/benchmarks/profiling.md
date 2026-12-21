@@ -56,7 +56,7 @@ client (Argo CD per cluster) downloads and parses this document.
 - Live objects: ~1.5 KB JSON per object plus map/header overhead (heap profile at steady
   state: `Object.Finalize` 62%, `putLocked` 11%). Primary scenario (765,000 objects):
   steady-state heap 3.8 GiB (includes allocator fragmentation; RSS is not returned to the OS
-  promptly by the Go runtime — use `--memory-limit` to cap peaks).
+  promptly by the Go runtime; use `--memory-limit` to cap peaks).
 - Peak memory during mass rollout is dominated by watch history of superseded versions (bounded
   by `--watch-history-size`, default 128 events per cluster, and `--watch-history-ttl` 75 s).
 - Candidate next optimization: compressing stored JSON (e.g. zstd with a shared dictionary);
