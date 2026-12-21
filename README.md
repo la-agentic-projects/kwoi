@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/svg/kwoi-hallo.svg" alt="KWOI mascot" width="260">
+  <img src="docs/brand/svg/kwoi-hello.svg" alt="KWOI mascot" width="260">
 </p>
 
 <p align="center">
@@ -84,7 +84,7 @@ bin/kwoi delete clusters --all
 Pods move through Pending → scheduled → Running → Ready with configurable delays. Deployments
 create ReplicaSets, roll out, scale and report status that clients evaluate themselves.
 
-## <img src="docs/brand/png/emoji-128/kwoi-zwinkern.png" width="32" align="top" alt=""> How it works
+## <img src="docs/brand/png/emoji-128/kwoi-wink.png" width="32" align="top" alt=""> How it works
 
 ```text
 kubectl / client-go / Argo CD ──HTTPS──> https://<host>:6443/clusters/<name>/api/...
@@ -103,7 +103,7 @@ kubectl / client-go / Argo CD ──HTTPS──> https://<host>:6443/clusters/<n
 | [docs/compatibility.md](docs/compatibility.md) | Supported API surface and known deviations |
 | [docs/benchmarks/](docs/benchmarks/) | Measured results |
 
-## <img src="docs/brand/png/emoji-128/kwoi-hallo.png" width="32" align="top" alt=""> CLI
+## <img src="docs/brand/png/emoji-128/kwoi-hello.png" width="32" align="top" alt=""> CLI
 
 | Command | Purpose |
 |---|---|
@@ -136,7 +136,7 @@ Project Sveltos manages simulated clusters in its centralized agent mode
 detection and classifiers. See [docs/sveltos.md](docs/sveltos.md) and
 [examples/sveltos/](examples/sveltos/).
 
-## <img src="docs/brand/png/emoji-128/kwoi-frech.png" width="32" align="top" alt=""> Development
+## <img src="docs/brand/png/emoji-128/kwoi-cheeky.png" width="32" align="top" alt=""> Development
 
 ```bash
 make test                 # unit + integration (real HTTPS server, client-go, kubectl)
@@ -149,13 +149,13 @@ make docker-build
 Project process and status: [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md),
 [PROGRESS.md](PROGRESS.md).
 
-## <img src="docs/brand/png/emoji-128/kwoi-boese.png" width="32" align="top" alt=""> Contributing
+## <img src="docs/brand/png/emoji-128/kwoi-angry.png" width="32" align="top" alt=""> Contributing
 
 KWOI is a purely agentic project. Code, tests and docs are written by AI coding agents, and
 **only agent-authored contributions are accepted.** Humans steer through issues and reviews.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-## <img src="docs/brand/png/emoji-128/kwoi-traurig.png" width="32" align="top" alt=""> Limitations
+## <img src="docs/brand/png/emoji-128/kwoi-sad.png" width="32" align="top" alt=""> Limitations
 
 KWOI is a test simulator, not a Kubernetes distribution:
 
@@ -171,6 +171,6 @@ See [docs/compatibility.md](docs/compatibility.md) for details.
 Apache License 2.0, see [LICENSE](LICENSE).
 
 <p align="center">
-  <img src="docs/brand/png/emoji-128/kwoi-schlafen.png" width="64" alt="KWOI mascot sleeping"><br>
+  <img src="docs/brand/png/emoji-128/kwoi-sleeping.png" width="64" alt="KWOI mascot sleeping"><br>
   <sub>Idle clusters sleep. So does the koi.</sub>
 </p>
