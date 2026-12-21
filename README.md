@@ -1,6 +1,16 @@
 <p align="center">
-  <img src="docs/brand/png/kwoi-banner.png" alt="KWOI, Kubernetes Without Infrastructure" width="720">
+  <img src="docs/brand/svg/kwoi-hallo.svg" alt="KWOI mascot" width="260">
 </p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/svg/kwoi-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/svg/kwoi-wordmark-light.svg">
+    <img src="docs/brand/svg/kwoi-wordmark-light.svg" alt="KWOI" width="320">
+  </picture>
+</p>
+
+<h3 align="center">Kubernetes Without Infrastructure</h3>
 
 <p align="center">
   <b>Real APIs. Simulated clusters. Minimal overhead.</b>
