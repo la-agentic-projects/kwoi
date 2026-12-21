@@ -86,15 +86,35 @@ create ReplicaSets, roll out, scale and report status that clients evaluate them
 
 ## <img src="docs/brand/png/emoji-128/kwoi-wink.png" width="32" align="top" alt=""> How it works
 
-```text
-kubectl / client-go / Argo CD ──HTTPS──> https://<host>:6443/clusters/<name>/api/...
-                                          │ one listener, per-cluster bearer token
-                              shared API server (discovery, OpenAPI, CRUD, PATCH, WATCH)
-                                          │
-                   per-cluster in-memory stores (isolated RVs, objects, watches)
-                                          │ change hooks
-                   one simulation engine (scheduler, pods, ReplicaSets, Deployments, GC)
+```mermaid
+flowchart TB
+    clients["kubectl · client-go · Argo CD · Sveltos"]
+
+    subgraph kwoi["KWOI process"]
+        direction TB
+        api["<b>Shared API server</b><br/>one HTTPS listener<br/>discovery · OpenAPI · CRUD · PATCH · WATCH"]
+
+        subgraph stores["Per-cluster in-memory stores"]
+            direction LR
+            a["cluster-a<br/>objects · RVs · watches"]
+            b["cluster-b<br/>objects · RVs · watches"]
+            n["cluster-n<br/>objects · RVs · watches"]
+        end
+
+        engine["<b>One shared simulation engine</b><br/>scheduler · pods · ReplicaSets · Deployments · GC"]
+    end
+
+    clients -- "HTTPS /clusters/&lt;name&gt;/api/...<br/>per-cluster bearer token" --> api
+    api -- "routes by cluster" --> stores
+    stores -- "change hooks" --> engine
+    engine -- "status updates" --> stores
+    stores -. "watch events" .-> api
+    api -. "watch streams" .-> clients
 ```
+
+Each cluster gets its own endpoint, credentials, resource versions and watch streams. All
+clusters share one API server and one simulation engine, so cost follows objects, watches and
+activity rather than the number of clusters.
 
 | Read more | |
 |---|---|
