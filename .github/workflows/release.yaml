@@ -3,7 +3,9 @@ on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write   # create the GitHub release and commit Casks/kwoi.rb to main
+  contents: write      # create the GitHub release and commit Casks/kwoi.rb to main
+  id-token: write      # OIDC token for signing the build provenance (Sigstore)
+  attestations: write  # store the attestations
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
@@ -23,3 +25,8 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Signed SLSA build provenance for every archive listed in checksums.txt.
+      # Verify: gh attestation verify kwoi_<version>_<os>_<arch>.tar.gz -R la-agentic-projects/kwoi
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/checksums.txt

@@ -112,6 +112,9 @@ brew install --cask kwoi
 curl -fsSL https://raw.githubusercontent.com/la-agentic-projects/kwoi/main/scripts/install.sh | sh
 ```
 
+Release archives from v0.1.1 on carry signed build provenance (GitHub artifact attestations).
+For a downloaded archive: `gh attestation verify kwoi_<version>_<os>_<arch>.tar.gz -R la-agentic-projects/kwoi`.
+
 Or build from source (Go ≥ 1.26). The examples below use `bin/kwoi`; with an installed binary
 use `kwoi`. `kubectl` is needed for step 3.
 
