@@ -48,6 +48,8 @@ type ClusterSpec struct {
 	Annotations       map[string]string `json:"annotations,omitempty"`
 	Nodes             *int              `json:"nodes,omitempty"`
 	Available         *bool             `json:"available,omitempty"`
+	// Faults replaces the fault profile; an empty profile ({}) removes it.
+	Faults *cluster.Faults `json:"faults,omitempty"`
 }
 
 // BulkCreate creates Count clusters named fmt.Sprintf("%s-%05d", Prefix, Start+i).
@@ -108,6 +110,9 @@ func (spec *ClusterSpec) apply(cfg *cluster.Config) {
 	}
 	if spec.Available != nil {
 		cfg.Available = *spec.Available
+	}
+	if spec.Faults != nil {
+		cfg.Faults = spec.Faults
 	}
 }
 

@@ -33,6 +33,9 @@ var (
 	WatchTerminated = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "kwoi_watch_terminated_total", Help: "Watches terminated by the server."},
 		[]string{"reason"})
+	InjectedFaults = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "kwoi_injected_faults_total", Help: "Faults injected by cluster fault profiles, by type (latency, error_<code>, timeout)."},
+		[]string{"type"})
 	TCPConnections = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "kwoi_tcp_connections", Help: "Open client TCP connections to the API server."})
 	WatchDeliveryLatency = prometheus.NewHistogram(prometheus.HistogramOpts{
@@ -75,7 +78,7 @@ func init() {
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		Clusters, Resources, StorageOps, APIRequests, APIRequestDuration,
-		WatchConnections, WatchEvents, WatchTerminated, TCPConnections, WatchDeliveryLatency,
+		WatchConnections, WatchEvents, WatchTerminated, InjectedFaults, TCPConnections, WatchDeliveryLatency,
 		SimQueueDepth, SimEvents, SimDuration, watchQueued,
 	)
 }

@@ -114,6 +114,29 @@ Validation covers object names, label syntax, pod containers, workload selectors
 labels, immutable Deployment selector, immutable ConfigMaps and Service ClusterIP. Full
 kube-apiserver validation is not reproduced.
 
+## Fault injection (task 14)
+
+Per-cluster fault profiles make a simulated cluster's API slow or unreliable. Set them with
+`kwoi update cluster NAME ...` (or `faults` in the admin API `ClusterSpec`). Fault flags
+replace the whole profile, and `--clear-faults` removes it.
+
+| Setting | CLI flag | Behavior |
+|---|---|---|
+| Latency, jitter | `--latency 200ms --jitter 50ms` | Added before each request is served (uniform within ±jitter, never negative); watches are delayed before the stream starts |
+| Errors | `--error-rate 0.1 --error-code 429\|500\|503` | Request answered with a `Status` (reason TooManyRequests / InternalError / ServiceUnavailable); 429 and 503 carry `Retry-After: 1` |
+| Timeouts | `--timeout-rate 0.05 --timeout-after 30s` | Request hangs until the client gives up or `timeout-after` (default 60 s) passes, then the stream is reset without a response (client-go: `stream error ... INTERNAL_ERROR`) |
+| Verb filter | `--fault-verbs list,watch` | Only these verbs are affected; discovery, OpenAPI and `/version` count as `get` |
+| Seed | `--fault-seed 42` | Per-cluster PRNG; 0 derives the seed from the cluster name. A sequential request sequence gets the same faults on every run |
+
+- Order: availability (`--available=false`: 503 for everything) → authentication → fault
+  profile.
+- Clusters without a profile pay one atomic load per request (0.4 ns, no allocation); delays
+  run on the request goroutine, there are no per-cluster timers.
+- Metrics: `kwoi_injected_faults_total{type=latency|error_<code>|timeout}`. Aborted requests
+  are counted as `504` in `kwoi_api_requests_total`, but nothing is sent to the client.
+- Concurrent requests draw from the same PRNG in arrival order, so only sequential request
+  sequences are exactly reproducible.
+
 ## Security
 
 Bearer token per cluster; no RBAC, no admission webhooks, no audit. Test environments only.

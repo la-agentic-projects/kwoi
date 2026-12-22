@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"runtime"
@@ -80,6 +81,9 @@ func (s *Server) serveCluster(w http.ResponseWriter, r *http.Request, name, path
 		writeError(rec, apierrors.NewUnauthorized("Unauthorized"))
 		return
 	}
+	if c.HasFaults() && s.injectFault(rec, r, c, faultVerb(r, path)) {
+		return
+	}
 	switch {
 	case isPublicPath(path):
 		if path == "/version" {
@@ -151,4 +155,68 @@ func splitVersion(v string) (string, string, bool) {
 		return "", "", false
 	}
 	return parts[0], parts[1], true
+}
+
+// faultVerb is the request verb used to match fault profiles (discovery, OpenAPI and health
+// endpoints count as get).
+func faultVerb(r *http.Request, path string) string {
+	if isPublicPath(path) || strings.HasPrefix(path, "/openapi/") || isDiscoveryPath(path) {
+		return "get"
+	}
+	q := r.URL.Query()
+	return parseRequestInfo(r.Method, path, q.Get("watch") == "true" || q.Get("watch") == "1").Verb
+}
+
+// injectFault applies the cluster's fault profile (task 14). It returns true when the request
+// was answered (error) or aborted (timeout, client gone). The delay runs on the request
+// goroutine; no timers or goroutines exist for clusters without a profile.
+func (s *Server) injectFault(w http.ResponseWriter, r *http.Request, c *cluster.Cluster, verb string) bool {
+	d, ok := c.DecideFault(verb)
+	if !ok {
+		return false
+	}
+	if d.Delay > 0 {
+		metrics.InjectedFaults.WithLabelValues("latency").Inc()
+		if !sleepCtx(r, d.Delay) {
+			return true
+		}
+	}
+	switch {
+	case d.Timeout:
+		metrics.InjectedFaults.WithLabelValues("timeout").Inc()
+		sleepCtx(r, d.TimeoutAfter)
+		// Recorded as 504 in kwoi_api_requests_total; nothing is sent to the client.
+		if sr, ok := w.(*statusRecorder); ok && sr.code == 0 {
+			sr.code = http.StatusGatewayTimeout
+		}
+		// Abort without a response, as a hung or dropped upstream would (closes the stream).
+		panic(http.ErrAbortHandler)
+	case d.ErrorCode != 0:
+		metrics.InjectedFaults.WithLabelValues("error_" + strconv.Itoa(d.ErrorCode)).Inc()
+		msg := fmt.Sprintf("simulated fault injected by cluster %q fault profile", c.Name)
+		switch d.ErrorCode {
+		case http.StatusTooManyRequests:
+			w.Header().Set("Retry-After", "1")
+			writeError(w, apierrors.NewTooManyRequests(msg, 1))
+		case http.StatusInternalServerError:
+			writeError(w, apierrors.NewInternalError(errors.New(msg)))
+		default:
+			w.Header().Set("Retry-After", "1")
+			writeError(w, apierrors.NewServiceUnavailable(msg))
+		}
+		return true
+	}
+	return false
+}
+
+// sleepCtx waits for d or until the client disconnects; false means the client is gone.
+func sleepCtx(r *http.Request, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return true
+	case <-r.Context().Done():
+		return false
+	}
 }

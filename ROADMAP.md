@@ -47,7 +47,7 @@ pull mode. Order of the remaining tasks (status in PROGRESS.md):
 |---|---|---|---|
 | 1 | 18 Sveltos policyRefs conflict vs. real cluster | 11 | closes the Sveltos topic |
 | 2 | 19 Flux CD integration | 07 | second GitOps reference integration |
-| 3 | 14 API fault injection (errors, latency, timeouts) | 02, 04 | §25 part 1 |
+| 3 | 14 API fault injection (errors, latency, timeouts) — done | 02, 04 | §25 part 1 |
 | 4 | 15 Watch disruption | 05, 14 | §25 part 2 |
 | 5 | 16 Scenario CLI `kwoi simulate` | 14, 15 | §25 part 3 |
 | 6 | 17 Node and workload failures | 06, 16 | §25 part 4 |

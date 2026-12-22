@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"reflect"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -31,6 +32,31 @@ type Config struct {
 	Nodes             int               `json:"nodes"`
 	// Available=false makes the cluster API answer 503 (simulated outage).
 	Available bool `json:"available"`
+	// Faults injects API latency, errors and timeouts (nil: none).
+	Faults *Faults `json:"faults,omitempty"`
+}
+
+// normalize validates the configuration and drops an empty fault profile.
+func (cfg *Config) normalize() error {
+	if cfg.Nodes < 0 {
+		return errors.New("nodes must be >= 0")
+	}
+	if err := cfg.Faults.Validate(); err != nil {
+		return err
+	}
+	if cfg.Faults.IsZero() {
+		cfg.Faults = nil
+	}
+	return nil
+}
+
+func copyFaults(f *Faults) *Faults {
+	if f == nil {
+		return nil
+	}
+	p := *f
+	p.Verbs = append([]string(nil), f.Verbs...)
+	return &p
 }
 
 // Cluster is one simulated cluster.
@@ -52,6 +78,10 @@ type Cluster struct {
 	customMu  sync.Mutex
 	customIDs map[schema.GroupResource]resources.ID
 	nextID    resources.ID
+
+	// faults is the active fault profile with its PRNG (nil: no faults); faultMu guards the PRNG.
+	faults  atomic.Pointer[faultState]
+	faultMu sync.Mutex
 }
 
 // Resources returns the cluster's current resource view (base + custom resources).
@@ -95,6 +125,7 @@ func (c *Cluster) Config() Config {
 	cfg := c.config
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
+	cfg.Faults = copyFaults(cfg.Faults)
 	return cfg
 }
 
@@ -172,6 +203,7 @@ func (r *Registry) Defaults() Config {
 	d := r.defaultCfg
 	d.Labels = copyMap(d.Labels)
 	d.Annotations = copyMap(d.Annotations)
+	d.Faults = copyFaults(d.Faults)
 	return d
 }
 
@@ -196,12 +228,14 @@ func (r *Registry) Create(name string, cfg Config) (*Cluster, error) {
 	if err := ValidateName(name); err != nil {
 		return nil, err
 	}
-	if cfg.Nodes < 0 {
-		return nil, errors.New("nodes must be >= 0")
+	if err := cfg.normalize(); err != nil {
+		return nil, err
 	}
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
+	cfg.Faults = copyFaults(cfg.Faults)
 	c := &Cluster{Name: name, UID: string(uuid.NewUUID()), CreatedAt: time.Now(), token: newToken(), config: cfg}
+	c.setFaultsLocked(cfg.Faults)
 	c.view.Store(r.base.BaseView())
 	c.Store = memory.NewClusterStore(r.base.Len(), r.storeOpts, r.hooks.StoreHook, c)
 	r.mu.Lock()
@@ -256,13 +290,17 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 	cfg := c.config
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
+	cfg.Faults = copyFaults(cfg.Faults)
 	if err := fn(&cfg); err != nil {
 		c.mu.Unlock()
 		return nil, err
 	}
-	if cfg.Nodes < 0 {
+	if err := cfg.normalize(); err != nil {
 		c.mu.Unlock()
-		return nil, errors.New("nodes must be >= 0")
+		return nil, err
+	}
+	if !reflect.DeepEqual(old.Faults, cfg.Faults) {
+		c.setFaultsLocked(cfg.Faults)
 	}
 	c.config = cfg
 	c.mu.Unlock()

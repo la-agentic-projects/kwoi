@@ -21,6 +21,7 @@ import (
 	"kwoi.dev/kwoi/internal/adminclient"
 	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/app"
+	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/config"
 )
 
@@ -182,8 +183,32 @@ func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, 
 	c.Flags().StringVar(&ver, "kubernetes-version", "", "reported Kubernetes version (e.g. v1.34.0)")
 	c.Flags().StringSliceVar(labels, "label", nil, "cluster label key=value (repeatable)")
 	c.Flags().BoolVar(&avail, "available", true, "whether the cluster API is reachable")
+	var f cluster.Faults
+	var latency, jitter, timeoutAfter time.Duration
+	var clearFaults bool
+	c.Flags().DurationVar(&latency, "latency", 0, "fault profile: latency added to every API request")
+	c.Flags().DurationVar(&jitter, "jitter", 0, "fault profile: uniform latency variation (±)")
+	c.Flags().Float64Var(&f.ErrorRate, "error-rate", 0, "fault profile: probability (0-1) that a request fails")
+	c.Flags().IntVar(&f.ErrorCode, "error-code", 503, "fault profile: status of failed requests (429, 500, 503)")
+	c.Flags().Float64Var(&f.TimeoutRate, "timeout-rate", 0, "fault profile: probability (0-1) that a request hangs and is aborted")
+	c.Flags().DurationVar(&timeoutAfter, "timeout-after", cluster.DefaultTimeoutAfter, "fault profile: how long a timed-out request hangs at most")
+	c.Flags().StringSliceVar(&f.Verbs, "fault-verbs", nil, "fault profile: only these verbs (get,list,watch,create,update,patch,delete,deletecollection)")
+	c.Flags().Int64Var(&f.Seed, "fault-seed", 0, "fault profile: PRNG seed (0: derived from the cluster name)")
+	c.Flags().BoolVar(&clearFaults, "clear-faults", false, "remove the fault profile")
+	faultFlags := []string{"latency", "jitter", "error-rate", "error-code", "timeout-rate", "timeout-after", "fault-verbs", "fault-seed"}
 	// Only explicitly set flags are sent; the server applies its defaults otherwise.
 	return func() {
+		for _, n := range faultFlags {
+			if c.Flags().Changed(n) {
+				// Fault flags replace the whole profile.
+				f.Latency.Duration, f.Jitter.Duration, f.TimeoutAfter.Duration = latency, jitter, timeoutAfter
+				spec.Faults = &f
+				break
+			}
+		}
+		if clearFaults {
+			spec.Faults = &cluster.Faults{}
+		}
 		if c.Flags().Changed(nodesFlag) {
 			spec.Nodes = &nodes
 		}
@@ -393,7 +418,7 @@ func updateClusterCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("cluster/%s updated (nodes=%d available=%v)\n", info.Name, info.Config.Nodes, info.Config.Available)
+		fmt.Printf("cluster/%s updated (nodes=%d available=%v%s)\n", info.Name, info.Config.Nodes, info.Config.Available, faultSummary(info.Config.Faults))
 		return nil
 	}
 	return c
@@ -456,4 +481,25 @@ func applyCmd() *cobra.Command {
 	c.Flags().StringVarP(&file, "filename", "f", "", "Simulation file")
 	_ = c.MarkFlagRequired("filename")
 	return c
+}
+
+func faultSummary(f *cluster.Faults) string {
+	if f == nil {
+		return ""
+	}
+	out := fmt.Sprintf(" faults: latency=%s jitter=%s", f.Latency.Duration, f.Jitter.Duration)
+	if f.ErrorRate > 0 {
+		code := f.ErrorCode
+		if code == 0 {
+			code = 503
+		}
+		out += fmt.Sprintf(" errors=%g×%d", f.ErrorRate, code)
+	}
+	if f.TimeoutRate > 0 {
+		out += fmt.Sprintf(" timeouts=%g", f.TimeoutRate)
+	}
+	if len(f.Verbs) > 0 {
+		out += " verbs=" + strings.Join(f.Verbs, ",")
+	}
+	return out
 }
