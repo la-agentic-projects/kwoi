@@ -38,6 +38,8 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 - CRUD, LIST (selectors, pagination), WATCH, PATCH (json/merge/strategic), dry-run, status and
   scale subresources, finalizers, propagation policies, namespace finalization.
 - Pod/ReplicaSet/Deployment simulation, scheduling, rolling updates, GC.
+- CLI `kwoi kubeconfig`: one kubeconfig for many clusters (`--all`, `--prefix`) and `--merge` into
+  `$KUBECONFIG`/`~/.kube/config` with one atomic write (5,000 clusters in 0.14 s).
 - Real Argo CD v3.6.4: registration, sync, health, self-heal, drift, scaling, rollout, pruning,
   app deletion, API failure + recovery, cluster deletion.
 

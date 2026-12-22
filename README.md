@@ -212,7 +212,8 @@ activity rather than the number of clusters.
 | `kwoi update cluster NAME --latency 200ms --jitter 50ms --error-rate 0.1 --error-code 429` | Inject API latency, errors and timeouts ([fault injection](docs/compatibility.md#fault-injection-tasks-14-15)); `--clear-faults` removes them |
 | `kwoi simulate watch-reset --prefix p`, `simulate expire-history --clusters a,b` | Close open watches / force clients to relist (410 Gone); profile flags `--watch-disconnect-after`, `--watch-drop-rate` |
 | `kwoi reset cluster NAME`, `delete cluster NAME`, `delete clusters --all` | Reset / delete |
-| `kwoi kubeconfig NAME` | Kubeconfig for a cluster |
+| `kwoi kubeconfig NAME...` | Kubeconfig for one or more clusters (`--all`, `--prefix` select many) |
+| `kwoi kubeconfig --all --merge` | Merge all clusters into `~/.kube/config` (or `$KUBECONFIG`, `--file`); `--context-prefix kwoi-` avoids name clashes |
 | `kwoi apply -f examples/simulation.yaml` | Create clusters declared in a Simulation file |
 | `kwoi bench --scenario initial` | Simulator-only load generator / benchmark |
 | `kwoi argocd clusters` / `argocd apps --repo URL` | Generate Argo CD cluster Secrets / Applications |

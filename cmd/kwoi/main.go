@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -17,12 +18,14 @@ import (
 
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/client-go/tools/clientcmd"
 
 	"kwoi.dev/kwoi/internal/adminclient"
 	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/app"
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/config"
+	"kwoi.dev/kwoi/internal/kubeconfig"
 )
 
 var version = "dev"
@@ -446,18 +449,80 @@ func resetClusterCmd() *cobra.Command {
 }
 
 func kubeconfigCmd() *cobra.Command {
-	return &cobra.Command{Use: "kubeconfig NAME", Short: "Print a kubeconfig for a cluster", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-		cl, err := client()
-		if err != nil {
-			return err
-		}
-		b, err := cl.Kubeconfig(args[0])
-		if err != nil {
-			return err
-		}
-		_, err = os.Stdout.Write(b)
-		return err
-	}}
+	var all, merge bool
+	var prefix, file string
+	var o kubeconfig.Options
+	c := &cobra.Command{
+		Use:   "kubeconfig [NAME...]",
+		Short: "Print a kubeconfig for one or more clusters, or merge them into your kubeconfig",
+		Long: `Prints one kubeconfig with a cluster, user and context per simulated cluster.
+
+With --merge the entries are merged into the kubeconfig kubectl uses (first file in
+$KUBECONFIG, else ~/.kube/config) or into --file. Entries with the same name are replaced,
+all other entries and the current context are kept.`,
+		Example: `  kwoi kubeconfig demo > demo.kubeconfig        # one cluster
+  kwoi kubeconfig --all > all.kubeconfig         # all clusters in one file
+  kwoi kubeconfig --all --merge                  # all clusters into ~/.kube/config
+  kwoi kubeconfig --prefix team- --merge --context-prefix kwoi-
+  kwoi kubeconfig --all --server-url https://127.0.0.1:16444   # in-cluster KWOI via port-forward`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			selectMany := all || prefix != ""
+			switch {
+			case len(args) == 0 && !selectMany:
+				return errors.New("give cluster names, --all or --prefix")
+			case len(args) > 0 && selectMany:
+				return errors.New("give either cluster names or --all/--prefix, not both")
+			case file != "" && !merge:
+				return errors.New("--file needs --merge")
+			}
+			cl, err := client()
+			if err != nil {
+				return err
+			}
+			var creds []apiserver.Credentials
+			if selectMany {
+				if creds, err = cl.AllCredentials(prefix); err != nil {
+					return err
+				}
+				if len(creds) == 0 {
+					return errors.New("no clusters match")
+				}
+			} else {
+				for _, name := range args {
+					cr, err := cl.Credentials(name)
+					if err != nil {
+						return err
+					}
+					creds = append(creds, *cr)
+				}
+			}
+			cfg := kubeconfig.Build(creds, o)
+			if !merge {
+				b, err := clientcmd.Write(*cfg)
+				if err != nil {
+					return err
+				}
+				_, err = os.Stdout.Write(b)
+				return err
+			}
+			if file == "" {
+				file = kubeconfig.DefaultFile()
+			}
+			if err := kubeconfig.MergeIntoFile(file, cfg); err != nil {
+				return err
+			}
+			fmt.Printf("merged %d cluster(s) into %s\n", len(creds), file)
+			return nil
+		},
+	}
+	f := c.Flags()
+	f.BoolVar(&all, "all", false, "all clusters")
+	f.StringVar(&prefix, "prefix", "", "all clusters with this name prefix")
+	f.BoolVar(&merge, "merge", false, "merge into a kubeconfig file instead of printing")
+	f.StringVar(&file, "file", "", "kubeconfig file for --merge (default: first file in $KUBECONFIG, else ~/.kube/config)")
+	f.StringVar(&o.ContextPrefix, "context-prefix", "", "prefix for cluster, user and context names, e.g. kwoi-")
+	f.StringVar(&o.ServerURL, "server-url", "", "base URL clients use to reach KWOI (default: the server's external URL)")
+	return c
 }
 
 func applyCmd() *cobra.Command {
