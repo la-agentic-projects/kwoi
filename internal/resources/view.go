@@ -52,7 +52,7 @@ func NewView(base *Catalog, custom []*Resource, storage map[ID]*Resource, groups
 		h := sha256.New()
 		enc := json.NewEncoder(h)
 		for _, r := range custom {
-			_ = enc.Encode([]any{r.GVR, r.API, r.Subresources, r.PrinterColumns})
+			_ = enc.Encode([]any{r.GVR, r.API, r.Subresources, r.PrinterColumns, r.SchemaHash})
 		}
 		_ = enc.Encode(groups)
 		v.Fingerprint = hex.EncodeToString(h.Sum(nil))

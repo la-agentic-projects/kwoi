@@ -251,25 +251,25 @@ func (oa *openAPI) v3Schemas() (map[string]*spec.Schema, error) {
 }
 
 // serveOpenAPI handles /openapi/v2 and /openapi/v3[/...].
-func (s *Server) serveOpenAPI(w http.ResponseWriter, r *http.Request, path string) bool {
+func (s *Server) serveOpenAPI(w http.ResponseWriter, r *http.Request, path string, oa *openAPI) bool {
 	switch {
 	case path == "/openapi/v2":
 		for _, mt := range parseAccept(r.Header.Get("Accept")) {
 			if strings.Contains(mt.typ, "protobuf") {
-				writeRaw(w, http.StatusOK, mimeOpenAPIV2Proto, s.openapi.v2Proto)
+				writeRaw(w, http.StatusOK, mimeOpenAPIV2Proto, oa.v2Proto)
 				return true
 			}
 			if mt.typ == mimeJSON || mt.typ == "*/*" {
 				break
 			}
 		}
-		writeRaw(w, http.StatusOK, mimeJSON, s.openapi.v2JSON)
+		writeRaw(w, http.StatusOK, mimeJSON, oa.v2JSON)
 		return true
 	case path == "/openapi/v3":
-		writeRaw(w, http.StatusOK, mimeJSON, s.openapi.v3Root)
+		writeRaw(w, http.StatusOK, mimeJSON, oa.v3Root)
 		return true
 	case strings.HasPrefix(path, "/openapi/v3/"):
-		if b, ok := s.openapi.v3[strings.TrimPrefix(path, "/openapi/v3/")]; ok {
+		if b, ok := oa.v3[strings.TrimPrefix(path, "/openapi/v3/")]; ok {
 			if r.URL.Query().Get("hash") != "" {
 				w.Header().Set("Cache-Control", "public, immutable")
 			}

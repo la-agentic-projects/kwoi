@@ -95,7 +95,7 @@ func (s *Server) serveCluster(w http.ResponseWriter, r *http.Request, name, path
 		return
 	case strings.HasPrefix(path, "/openapi/"):
 		verb = "get"
-		if s.serveOpenAPI(rec, r, path) {
+		if s.serveOpenAPI(rec, r, path, s.openapiFor(c)) {
 			return
 		}
 	case isDiscoveryPath(path):

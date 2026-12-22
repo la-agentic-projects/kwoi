@@ -44,6 +44,9 @@ type Resource struct {
 	Unstructured bool
 	// Custom is true for resources defined by a CustomResourceDefinition.
 	Custom bool
+	// SchemaHash identifies the CRD version's openAPIV3Schema (empty: none). The schema itself
+	// is read from the CRD object when OpenAPI documents are built, not kept per cluster.
+	SchemaHash string
 	// PrinterColumns are CRD additionalPrinterColumns (Table output).
 	PrinterColumns []PrinterColumn
 	// objectPrefix is `{"kind":"<Kind>","apiVersion":"<gv>",` used to add TypeMeta to stored

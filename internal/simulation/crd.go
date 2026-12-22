@@ -3,8 +3,11 @@ package simulation
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -83,6 +86,42 @@ func (e *Engine) syncCRDs(k key) error {
 	return nil
 }
 
+// schemaHashes caches openAPIV3Schema hashes by CRD UID, resourceVersion and version, so view
+// rebuilds (one per CRD change) do not re-serialize every schema. Bounded: reset when full.
+var (
+	schemaHashMu sync.Mutex
+	schemaHashes = map[string]string{}
+)
+
+const maxSchemaHashes = 100000
+
+func schemaHash(u *unstructured.Unstructured, version string, vm map[string]any) string {
+	sch, ok, _ := unstructured.NestedMap(vm, "schema", "openAPIV3Schema")
+	if !ok {
+		return ""
+	}
+	key := string(u.GetUID()) + "/" + u.GetResourceVersion() + "/" + version
+	schemaHashMu.Lock()
+	h, hit := schemaHashes[key]
+	schemaHashMu.Unlock()
+	if hit {
+		return h
+	}
+	b, err := json.Marshal(sch) // map keys are sorted: deterministic
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	h = hex.EncodeToString(sum[:16])
+	schemaHashMu.Lock()
+	if len(schemaHashes) >= maxSchemaHashes {
+		schemaHashes = map[string]string{}
+	}
+	schemaHashes[key] = h
+	schemaHashMu.Unlock()
+	return h
+}
+
 func storageVersionHash(group, version, kind string) string {
 	h := sha256.Sum256([]byte(group + "/" + version + "/" + kind))
 	return base64.StdEncoding.EncodeToString(h[:8])
@@ -145,6 +184,7 @@ func (e *Engine) buildView(c *cluster.Cluster, crds []crdInfo) *resources.View {
 				}
 				r.PrinterColumns = append(r.PrinterColumns, pc)
 			}
+			r.SchemaHash = schemaHash(ci.u, name, vm)
 			r.SetObjectPrefix()
 			if isStorage {
 				storage[id] = r

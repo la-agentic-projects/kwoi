@@ -69,10 +69,13 @@ type Server struct {
 	// discShared caches discovery documents of clusters with identical CRD sets.
 	discMu     sync.Mutex
 	discShared map[string]*discoveryDocs
-	log        *slog.Logger
-	http       *http.Server
-	ln         net.Listener
-	url        string
+	// oaShared caches OpenAPI documents (with CRD schemas) by view fingerprint.
+	oaMu     sync.Mutex
+	oaShared map[string]*openAPI
+	log      *slog.Logger
+	http     *http.Server
+	ln       net.Listener
+	url      string
 }
 
 // New creates a server. Call Start to listen.
@@ -106,6 +109,7 @@ func New(opts Options, catalog *resources.Catalog, reg *registry.Registry, clust
 	reg.EnableServerSideApply(oa.v3Schemas)
 	s.disc = buildDiscovery(sourceFor(catalog.BaseView()))
 	s.discShared = map[string]*discoveryDocs{}
+	s.oaShared = map[string]*openAPI{}
 	return s, nil
 }
 

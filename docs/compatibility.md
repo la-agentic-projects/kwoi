@@ -20,7 +20,7 @@ invalid propagationPolicy, unknown resource, server-side apply create/conflict/f
 | `/version`, `/healthz`, `/livez`, `/readyz` | Supported, tested. Version is configurable per cluster. |
 | `/api`, `/apis`, `/api/v1`, `/apis/<g>`, `/apis/<g>/<v>` | Supported, tested (client-go discovery). |
 | Aggregated discovery (`apidiscovery.k8s.io/v2`) | Supported (client-go default path). |
-| `/openapi/v2` JSON + protobuf | Supported, tested (`OpenAPISchema()`). Captured v1.37 spec filtered to served resources. |
+| `/openapi/v2` JSON + protobuf | Supported, tested (`OpenAPISchema()`). Captured v1.37 spec filtered to served resources, plus CRD schemas per cluster. |
 | `/openapi/v3`, `/openapi/v3/<gv>` | Supported, tested through the path prefix. |
 | SelfSubjectAccessReview / SelfSubjectRulesReview | Always allowed (no RBAC). Not in discovery. |
 | `/metrics` (server-wide) | Prometheus, aggregate only. |
@@ -87,7 +87,8 @@ HPA).
 | additionalPrinterColumns (Table) | Supported (JSONPath; `date` shown as age) |
 | Patch: JSON / merge / apply | Supported; strategic merge → 415 (as kube-apiserver) |
 | Server-side apply | Supported with a deduced type converter (lists atomic, no schema) |
-| OpenAPI schemas, validation, pruning, defaulting from `openAPIV3Schema` | **Not supported**: custom resources are stored as sent; not published in /openapi (kubectl explain unavailable) |
+| Publishing `openAPIV3Schema` in /openapi | Supported: definitions in `/openapi/v2` (v2 form: nullable, oneOf/anyOf/not and CEL rules dropped) and one `/openapi/v3/apis/<group>/<version>` document per custom group version (schemas, ObjectMeta, item GET path). Argo CD's server-side diff and `kubectl explain` resolve custom types. Documents are built per CRD set and shared by clusters with identical CRDs. Tested (`TestCustomResourceOpenAPI`, kube-prometheus-stack/ESO/cert-manager CRDs). |
+| Validation, pruning, defaulting from `openAPIV3Schema` | **Not supported**: custom resources are stored as sent. |
 | CRD deletion | Adds `customresourcecleanup` finalizer, deletes all instances, then the CRD; tested |
 | Garbage collection and namespace deletion with custom resources | Supported, tested |
 | Real Argo CD syncing an app with a CRD + custom resource, incl. self-heal | Tested (tests/e2e `custom-resources`) |
