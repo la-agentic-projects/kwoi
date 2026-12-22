@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -227,6 +228,16 @@ func printerFor(res *resources.Resource) ([]column, rowFunc) {
 		return []column{nameCol, {"Type", "string", "", 0}, {"Data", "integer", "", 0}, ageCol}, func(obj runtime.Object, now time.Time) []any {
 			c := obj.(*corev1.Secret)
 			return []any{c.Name, string(c.Type), int64(len(c.Data)), age(obj, now)}
+		}
+	case "validatingwebhookconfigurations":
+		return []column{nameCol, {"Webhooks", "integer", "", 0}, ageCol}, func(obj runtime.Object, now time.Time) []any {
+			c := obj.(*admissionregistrationv1.ValidatingWebhookConfiguration)
+			return []any{c.Name, int64(len(c.Webhooks)), age(obj, now)}
+		}
+	case "mutatingwebhookconfigurations":
+		return []column{nameCol, {"Webhooks", "integer", "", 0}, ageCol}, func(obj runtime.Object, now time.Time) []any {
+			c := obj.(*admissionregistrationv1.MutatingWebhookConfiguration)
+			return []any{c.Name, int64(len(c.Webhooks)), age(obj, now)}
 		}
 	}
 	return []column{nameCol, ageCol}, func(obj runtime.Object, now time.Time) []any {

@@ -64,7 +64,8 @@ controllerrevisions; batch/v1 jobs, cronjobs; networking.k8s.io/v1 ingresses, in
 networkpolicies; discovery.k8s.io/v1 endpointslices; rbac.authorization.k8s.io/v1 (4 types);
 coordination.k8s.io/v1 leases; policy/v1 poddisruptionbudgets; autoscaling/v2
 horizontalpodautoscalers; storage.k8s.io/v1 storageclasses; scheduling.k8s.io/v1
-priorityclasses.
+priorityclasses; admissionregistration.k8s.io/v1 mutatingwebhookconfigurations,
+validatingwebhookconfigurations (with kube-apiserver's webhook defaults; reference-tested).
 
 Also served: `apiextensions.k8s.io/v1` CustomResourceDefinitions and the custom resources they
 define (per cluster; see below).
@@ -104,6 +105,7 @@ HPA).
 | Garbage collection | ownerReferences with background, foreground and orphan propagation. |
 | Service | ClusterIP/NodePort allocated synthetically (collisions not checked). No Endpoints/EndpointSlices generated. |
 | StatefulSet, DaemonSet, Job, CronJob, HPA, PDB, Ingress, PVC/PV | Stored only (no controller): their status is not populated. |
+| Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
 | Events (core/v1 Event) | Stored; the simulator does not emit Events. |
 
 ## Defaulting and validation

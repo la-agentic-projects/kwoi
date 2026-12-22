@@ -247,6 +247,20 @@ func TestCompatibility(t *testing.T) {
 			r.Fields = map[string]any{"listAfter": g.Code}
 			return r
 		}, []string{"listAfter"}},
+		{"create validating webhook configuration", func(tg *target) result {
+			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations", jsonCT,
+				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"ValidatingWebhookConfiguration","metadata":{"name":"`+tg.ns+`"},"webhooks":[{"name":"v.kwoi.dev","admissionReviewVersions":["v1"],"sideEffects":"None","clientConfig":{"url":"https://example.invalid/v"},"rules":[{"operations":["CREATE"],"apiGroups":[""],"apiVersions":["v1"],"resources":["configmaps"]}],"namespaceSelector":{"matchLabels":{"never":"match"}}}]}`)
+		}, []string{"kind", "metadata.generation", "webhooks.0.timeoutSeconds", "webhooks.0.failurePolicy", "webhooks.0.matchPolicy", "webhooks.0.objectSelector", "webhooks.0.rules.0.scope"}},
+		{"create mutating webhook configuration", func(tg *target) result {
+			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/mutatingwebhookconfigurations", jsonCT,
+				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"MutatingWebhookConfiguration","metadata":{"name":"`+tg.ns+`"},"webhooks":[{"name":"m.kwoi.dev","admissionReviewVersions":["v1"],"sideEffects":"None","clientConfig":{"url":"https://example.invalid/m"},"rules":[{"operations":["CREATE"],"apiGroups":[""],"apiVersions":["v1"],"resources":["configmaps"]}],"namespaceSelector":{"matchLabels":{"never":"match"}}}]}`)
+		}, []string{"kind", "metadata.generation", "webhooks.0.timeoutSeconds", "webhooks.0.reinvocationPolicy", "webhooks.0.matchPolicy"}},
+		{"delete webhook configurations", func(tg *target) result {
+			r := tg.do("DELETE", "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations/"+tg.ns, "", "")
+			m := tg.do("DELETE", "/apis/admissionregistration.k8s.io/v1/mutatingwebhookconfigurations/"+tg.ns, "", "")
+			r.Fields = map[string]any{"mutatingDelete": m.Code}
+			return r
+		}, []string{"mutatingDelete"}},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
 		}, []string{"message"}},

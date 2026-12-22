@@ -1,10 +1,12 @@
 package resources
 
 import (
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
@@ -135,6 +137,19 @@ func Default(obj runtime.Object) {
 			o.Spec.JobTemplate.Spec.Template.Spec.RestartPolicy = corev1.RestartPolicyNever
 		}
 		defaultPodSpec(&o.Spec.JobTemplate.Spec.Template.Spec)
+	case *admissionregistrationv1.ValidatingWebhookConfiguration:
+		for i := range o.Webhooks {
+			w := &o.Webhooks[i]
+			defaultWebhook(&w.FailurePolicy, &w.MatchPolicy, &w.TimeoutSeconds, &w.NamespaceSelector, &w.ObjectSelector, w.Rules)
+		}
+	case *admissionregistrationv1.MutatingWebhookConfiguration:
+		for i := range o.Webhooks {
+			w := &o.Webhooks[i]
+			defaultWebhook(&w.FailurePolicy, &w.MatchPolicy, &w.TimeoutSeconds, &w.NamespaceSelector, &w.ObjectSelector, w.Rules)
+			if w.ReinvocationPolicy == nil {
+				w.ReinvocationPolicy = ptr(admissionregistrationv1.NeverReinvocationPolicy)
+			}
+		}
 	case *rbacv1.RoleBinding:
 		if o.RoleRef.APIGroup == "" {
 			o.RoleRef.APIGroup = rbacv1.GroupName
@@ -286,3 +301,28 @@ func qosClass(s *corev1.PodSpec) corev1.PodQOSClass {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// defaultWebhook mirrors kube-apiserver's admissionregistration/v1 webhook defaults.
+func defaultWebhook(fp **admissionregistrationv1.FailurePolicyType, mp **admissionregistrationv1.MatchPolicyType, timeout **int32,
+	nsSel, objSel **metav1.LabelSelector, rules []admissionregistrationv1.RuleWithOperations) {
+	if *fp == nil {
+		*fp = ptr(admissionregistrationv1.Fail)
+	}
+	if *mp == nil {
+		*mp = ptr(admissionregistrationv1.Equivalent)
+	}
+	if *timeout == nil {
+		*timeout = ptr(int32(10))
+	}
+	if *nsSel == nil {
+		*nsSel = &metav1.LabelSelector{}
+	}
+	if *objSel == nil {
+		*objSel = &metav1.LabelSelector{}
+	}
+	for i := range rules {
+		if rules[i].Scope == nil {
+			rules[i].Scope = ptr(admissionregistrationv1.AllScopes)
+		}
+	}
+}

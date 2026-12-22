@@ -121,6 +121,9 @@ var supported = []struct {
 	{gv("storage.k8s.io", "v1", "storageclasses"), false},
 	{gv("scheduling.k8s.io", "v1", "priorityclasses"), false},
 	{gv("apiextensions.k8s.io", "v1", "customresourcedefinitions"), true},
+	// Stored only: KWOI never calls admission webhooks (charts install these alongside CRDs).
+	{gv("admissionregistration.k8s.io", "v1", "mutatingwebhookconfigurations"), true},
+	{gv("admissionregistration.k8s.io", "v1", "validatingwebhookconfigurations"), true},
 }
 
 // unstructuredGroups are served without typed client-go structs.
