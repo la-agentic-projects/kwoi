@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/clientcmd"
 
 	"kwoi.dev/kwoi/internal/adminclient"
@@ -26,6 +28,7 @@ import (
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/config"
 	"kwoi.dev/kwoi/internal/kubeconfig"
+	"kwoi.dev/kwoi/internal/scenario"
 	"kwoi.dev/kwoi/internal/update"
 )
 
@@ -641,9 +644,167 @@ func simulateCmd() *cobra.Command {
 		c.Flags().StringVar(&prefix, "prefix", "", "all clusters whose name starts with this prefix")
 		return c
 	}
+	sim.Short = "Run failure and latency scenarios, or inject one-shot disruptions"
 	sim.AddCommand(
 		action("watch-reset", "Close all open watches immediately (clients rewatch)", "watch-reset", "watches closed"),
 		action("expire-history", "Drop watch history: resuming from an older resourceVersion gets 410 Gone (clients relist)", "expire-history", "history expired"),
+		scenarioStartCmd("failure"), scenarioStartCmd("latency"), scenarioListCmd(), scenarioDescribeCmd(), scenarioStopCmd(),
 	)
 	return sim
+}
+
+// scenarioStartCmd builds "simulate failure" and "simulate latency" (task 16).
+func scenarioStartCmd(kind string) *cobra.Command {
+	var spec scenario.Spec
+	var clusters string
+	var duration, latency, jitter time.Duration
+	c := &cobra.Command{Args: cobra.NoArgs}
+	if kind == "failure" {
+		c.Use = "failure --type TYPE [--clusters N|all|NAMES] [--duration D]"
+		c.Short = "Start a time-limited failure scenario on many clusters"
+		c.Long = `Start a failure scenario. Types:
+  api-unreachable   cluster API answers 503, open watches end
+  http-429|500|503  requests fail with this status (429/503 with Retry-After) at --rate
+  timeout           requests hang and the connection is aborted, at --rate
+  watch-disconnect  open and new watches are cut abruptly, at --rate
+  cluster-removal   clusters are deleted; --recover recreates them (same name, UID and token,
+                    fresh state) when the duration ends
+
+The scenario is reverted when --duration ends or by "kwoi simulate stop ID". Scenarios live in
+the server's memory: a KWOI restart ends them (faults are gone, removed clusters stay removed).
+Overlapping scenarios on the same cluster are rejected.`
+		c.Example = `  kwoi simulate failure --type http-503 --clusters 100 --duration 2m --seed 1
+  kwoi simulate failure --type api-unreachable --selector env=prod --duration 5m
+  kwoi simulate failure --type cluster-removal --clusters sim-00001,sim-00002 --duration 1m --recover`
+		c.Flags().StringVar(&spec.Type, "type", "", "failure type (see above)")
+		c.Flags().Float64Var(&spec.Rate, "rate", 0, "share of affected requests or watches for http-*, timeout, watch-disconnect (0-1, default 1)")
+		c.Flags().BoolVar(&spec.Recover, "recover", false, "cluster-removal: recreate the clusters when the duration ends")
+		_ = c.MarkFlagRequired("type")
+	} else {
+		c.Use = "latency --latency D [--jitter D] [--clusters N|all|NAMES] [--duration D]"
+		c.Short = "Start a time-limited latency scenario (every request delayed by latency ± jitter)"
+		c.Example = `  kwoi simulate latency --clusters all --latency 200ms --jitter 50ms --duration 10m`
+		c.Flags().DurationVar(&latency, "latency", 0, "added to every request")
+		c.Flags().DurationVar(&jitter, "jitter", 0, "varies the latency uniformly within ±jitter")
+	}
+	c.Flags().StringVar(&clusters, "clusters", "all", `"all", a number N (chosen from the seed) or comma-separated cluster names`)
+	c.Flags().StringVar(&spec.Prefix, "prefix", "", "only clusters whose name starts with this prefix")
+	c.Flags().StringVarP(&spec.Selector, "selector", "l", "", "only clusters with matching labels (e.g. env=sim,team!=a)")
+	c.Flags().DurationVar(&duration, "duration", 0, "revert after this time (0: until stopped)")
+	c.Flags().Int64Var(&spec.Seed, "seed", 0, "seed for cluster choice and fault decisions (0: random, printed)")
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		if kind == "latency" {
+			spec.Type = scenario.Latency
+		}
+		if _, err := strconv.Atoi(clusters); err == nil || clusters == "all" {
+			spec.Clusters = clusters
+		} else {
+			spec.Names = strings.Split(clusters, ",")
+		}
+		spec.Duration = metav1.Duration{Duration: duration}
+		spec.Latency, spec.Jitter = metav1.Duration{Duration: latency}, metav1.Duration{Duration: jitter}
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		sc, err := cl.StartScenario(spec)
+		if err != nil {
+			return err
+		}
+		ends := "until stopped"
+		if !sc.EndsAt.IsZero() {
+			ends = "ends " + sc.EndsAt.Local().Format(time.TimeOnly)
+		}
+		fmt.Printf("scenario %s started: %s on %d cluster(s), seed %d, %s\n", sc.ID, sc.Spec.Type, sc.Count, sc.Spec.Seed, ends)
+		fmt.Printf("stop it with: kwoi simulate stop %s\n", sc.ID)
+		return nil
+	}
+	return c
+}
+
+func scenarioListCmd() *cobra.Command {
+	return &cobra.Command{Use: "list", Short: "List active scenarios", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		list, err := cl.ListScenarios()
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			fmt.Println("no active scenarios")
+			return nil
+		}
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+		fmt.Fprintln(w, "ID\tTYPE\tCLUSTERS\tSEED\tSTARTED\tENDS")
+		for _, sc := range list {
+			ends := "-"
+			if !sc.EndsAt.IsZero() {
+				ends = time.Until(sc.EndsAt).Round(time.Second).String()
+			}
+			fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%s\t%s\n", sc.ID, scenarioLabel(sc.Spec), sc.Count, sc.Spec.Seed,
+				sc.StartedAt.Local().Format(time.TimeOnly), ends)
+		}
+		return w.Flush()
+	}}
+}
+
+// scenarioLabel is the type plus its parameters, e.g. "http-503 (rate 0.5)".
+func scenarioLabel(s scenario.Spec) string {
+	switch {
+	case s.Type == scenario.Latency:
+		return fmt.Sprintf("latency (%v±%v)", s.Latency.Duration, s.Jitter.Duration)
+	case s.Rate > 0 && s.Rate < 1:
+		return fmt.Sprintf("%s (rate %g)", s.Type, s.Rate)
+	case s.Recover:
+		return s.Type + " (recover)"
+	}
+	return s.Type
+}
+
+func scenarioDescribeCmd() *cobra.Command {
+	return &cobra.Command{Use: "describe ID", Short: "Show a scenario and its clusters", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		sc, err := cl.GetScenario(args[0])
+		if err != nil {
+			return err
+		}
+		return printJSON(sc)
+	}}
+}
+
+func scenarioStopCmd() *cobra.Command {
+	var all bool
+	c := &cobra.Command{Use: "stop ID... | --all", Short: "Stop scenarios and revert their clusters", RunE: func(cmd *cobra.Command, args []string) error {
+		if all == (len(args) > 0) {
+			return errors.New("give scenario IDs or --all")
+		}
+		cl, err := client()
+		if err != nil {
+			return err
+		}
+		ids := args
+		if all {
+			list, err := cl.ListScenarios()
+			if err != nil {
+				return err
+			}
+			for _, sc := range list {
+				ids = append(ids, sc.ID)
+			}
+		}
+		for _, id := range ids {
+			if err := cl.StopScenario(id); err != nil {
+				return err
+			}
+			fmt.Printf("scenario %s stopped\n", id)
+		}
+		return nil
+	}}
+	c.Flags().BoolVar(&all, "all", false, "stop all active scenarios")
+	return c
 }

@@ -225,6 +225,20 @@ func newToken() string {
 
 // Create registers a new cluster with a fully specified configuration (start from Defaults()).
 func (r *Registry) Create(name string, cfg Config) (*Cluster, error) {
+	return r.create(name, cfg, "", "")
+}
+
+// Recreate registers a cluster again with a previous identity (UID and token), e.g. when a
+// removed cluster recovers: clients keep working with their old kubeconfig. Its objects are
+// gone, it starts bootstrapped like a new cluster.
+func (r *Registry) Recreate(name string, cfg Config, uid, token string) (*Cluster, error) {
+	if uid == "" || token == "" {
+		return nil, errors.New("recreate needs the previous UID and token")
+	}
+	return r.create(name, cfg, uid, token)
+}
+
+func (r *Registry) create(name string, cfg Config, uid, token string) (*Cluster, error) {
 	if err := ValidateName(name); err != nil {
 		return nil, err
 	}
@@ -234,7 +248,10 @@ func (r *Registry) Create(name string, cfg Config) (*Cluster, error) {
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
 	cfg.Faults = copyFaults(cfg.Faults)
-	c := &Cluster{Name: name, UID: string(uuid.NewUUID()), CreatedAt: time.Now(), token: newToken(), config: cfg}
+	if uid == "" {
+		uid, token = string(uuid.NewUUID()), newToken()
+	}
+	c := &Cluster{Name: name, UID: uid, CreatedAt: time.Now(), token: token, config: cfg}
 	c.setFaultsLocked(cfg.Faults)
 	c.view.Store(r.base.BaseView())
 	c.Store = memory.NewClusterStore(r.base.Len(), r.storeOpts, r.hooks.StoreHook, c)

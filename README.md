@@ -215,6 +215,8 @@ activity rather than the number of clusters.
 | `kwoi get clusters`, `describe cluster NAME`, `get stats` | Inspect |
 | `kwoi update cluster NAME --nodes 5 --available=false` | Reconfigure (availability simulates an outage) |
 | `kwoi update cluster NAME --latency 200ms --jitter 50ms --error-rate 0.1 --error-code 429` | Inject API latency, errors and timeouts ([fault injection](docs/compatibility.md#fault-injection-tasks-14-15)); `--clear-faults` removes them |
+| `kwoi simulate failure --type http-503 --clusters 100 --duration 5m --seed 1` | Time-limited failure scenario on many clusters: `api-unreachable`, `http-429\|500\|503`, `timeout`, `watch-disconnect`, `cluster-removal [--recover]` ([scenarios](docs/compatibility.md#scenarios-task-16)) |
+| `kwoi simulate latency --clusters all --latency 200ms --jitter 50ms --duration 10m` | Time-limited latency scenario; `simulate list`, `describe ID`, `stop ID\|--all` |
 | `kwoi simulate watch-reset --prefix p`, `simulate expire-history --clusters a,b` | Close open watches / force clients to relist (410 Gone); profile flags `--watch-disconnect-after`, `--watch-drop-rate` |
 | `kwoi reset cluster NAME`, `delete cluster NAME`, `delete clusters --all` | Reset / delete |
 | `kwoi kubeconfig NAME...` | Kubeconfig for one or more clusters (`--all`, `--prefix` select many) |
@@ -224,6 +226,27 @@ activity rather than the number of clusters.
 | `kwoi argocd clusters` / `argocd apps --repo URL` | Generate Argo CD cluster Secrets / Applications |
 
 Declarative configuration: [examples/simulation.yaml](examples/simulation.yaml).
+
+### <img src="docs/brand/classic/emoji-128/kwoi-classic-shock.png#gh-light-mode-only" width="24" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-shock.png#gh-dark-mode-only" width="24" align="top" alt=""> Failure scenarios
+
+A scenario breaks many clusters at once for a limited time and then reverts them, for example
+to see how a GitOps engine reports and recovers from failing clusters:
+
+```bash
+# 100 clusters, chosen by seed 1, answer 503 for 5 minutes
+kwoi simulate failure --type http-503 --clusters 100 --duration 5m --seed 1
+# clusters labeled env=prod are unreachable for 2 minutes
+kwoi simulate failure --type api-unreachable --selector env=prod --duration 2m
+# two clusters disappear and come back empty, with their old credentials, after 1 minute
+kwoi simulate failure --type cluster-removal --clusters sim-00001,sim-00002 --duration 1m --recover
+# slow API everywhere until stopped
+kwoi simulate latency --clusters all --latency 200ms --jitter 50ms
+
+kwoi simulate list            # active scenarios, remaining time
+kwoi simulate stop --all      # revert now
+```
+
+Types, selection and semantics: [docs/compatibility.md](docs/compatibility.md#scenarios-task-16).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
 

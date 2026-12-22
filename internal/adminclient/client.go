@@ -14,8 +14,12 @@ import (
 	"path/filepath"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/app"
+	"kwoi.dev/kwoi/internal/scenario"
 )
 
 // Client talks to the admin API.
@@ -85,11 +89,15 @@ func (c *Client) do(method, path string, in, out any) error {
 		return err
 	}
 	if resp.StatusCode >= 300 {
-		var st struct {
-			Message string `json:"message"`
-		}
+		// The admin API answers errors as metav1.Status: return them as typed API errors
+		// (apierrors.IsNotFound, IsConflict, ...) with the HTTP status in the message.
+		var st metav1.Status
 		if json.Unmarshal(b, &st) == nil && st.Message != "" {
-			return fmt.Errorf("%s (HTTP %d)", st.Message, resp.StatusCode)
+			st.Message = fmt.Sprintf("%s (HTTP %d)", st.Message, resp.StatusCode)
+			if st.Code == 0 {
+				st.Code = int32(resp.StatusCode)
+			}
+			return &apierrors.StatusError{ErrStatus: st}
 		}
 		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, b)
 	}
@@ -149,6 +157,29 @@ func (c *Client) ResetCluster(name string) error {
 }
 
 // ClusterAction runs a one-shot admin action (watch-reset, expire-history) on a cluster.
+// StartScenario starts a failure or latency scenario (task 16).
+func (c *Client) StartScenario(spec scenario.Spec) (*scenario.Scenario, error) {
+	out := &scenario.Scenario{}
+	return out, c.do(http.MethodPost, "/scenarios", spec, out)
+}
+
+// ListScenarios returns the active scenarios.
+func (c *Client) ListScenarios() ([]scenario.Scenario, error) {
+	var out []scenario.Scenario
+	return out, c.do(http.MethodGet, "/scenarios", nil, &out)
+}
+
+// GetScenario returns one scenario with its target clusters.
+func (c *Client) GetScenario(id string) (*scenario.Scenario, error) {
+	out := &scenario.Scenario{}
+	return out, c.do(http.MethodGet, "/scenarios/"+url.PathEscape(id), nil, out)
+}
+
+// StopScenario stops a scenario and reverts its clusters.
+func (c *Client) StopScenario(id string) error {
+	return c.do(http.MethodDelete, "/scenarios/"+url.PathEscape(id), nil, nil)
+}
+
 func (c *Client) ClusterAction(name, action string) error {
 	return c.do(http.MethodPost, "/clusters/"+url.PathEscape(name)+"/"+action, nil, nil)
 }

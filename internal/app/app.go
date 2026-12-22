@@ -16,6 +16,7 @@ import (
 	"kwoi.dev/kwoi/internal/metrics"
 	"kwoi.dev/kwoi/internal/registry"
 	"kwoi.dev/kwoi/internal/resources"
+	"kwoi.dev/kwoi/internal/scenario"
 	"kwoi.dev/kwoi/internal/simulation"
 	"kwoi.dev/kwoi/internal/storage/memory"
 )
@@ -77,9 +78,11 @@ type App struct {
 	Server   *apiserver.Server
 	Engine   *simulation.Engine
 	Clusters *cluster.Registry
-	Catalog  *resources.Catalog
-	cancel   context.CancelFunc
-	log      *slog.Logger
+	// Scenarios holds active failure/latency scenarios (in memory: a restart ends them).
+	Scenarios *scenario.Manager
+	Catalog   *resources.Catalog
+	cancel    context.CancelFunc
+	log       *slog.Logger
 }
 
 // Start builds and starts the simulator.
@@ -99,13 +102,15 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	}
 	simulation.RootCA = string(srv.CA.CertPEM)
 	srv.Engine = eng
+	scenarios := scenario.NewManager(clusters, log)
+	srv.Scenarios = scenarios
 	ctx, cancel := context.WithCancel(context.Background())
 	eng.Start(ctx)
 	if err := srv.Start(); err != nil {
 		cancel()
 		return nil, err
 	}
-	a := &App{Server: srv, Engine: eng, Clusters: clusters, Catalog: cat, cancel: cancel, log: log}
+	a := &App{Server: srv, Engine: eng, Clusters: clusters, Scenarios: scenarios, Catalog: cat, cancel: cancel, log: log}
 	metrics.WatchQueuedFunc = func() int {
 		n := 0
 		for _, c := range clusters.List() {
@@ -134,6 +139,7 @@ func (a *App) sweep(ctx context.Context, every time.Duration) {
 
 // Stop shuts the simulator down.
 func (a *App) Stop(ctx context.Context) error {
+	a.Scenarios.Close()
 	err := a.Server.Shutdown(ctx)
 	a.cancel()
 	a.Engine.Wait()

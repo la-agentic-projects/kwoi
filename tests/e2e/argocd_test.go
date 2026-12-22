@@ -34,6 +34,7 @@ import (
 	"kwoi.dev/kwoi/internal/adminclient"
 	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/argocd"
+	"kwoi.dev/kwoi/internal/scenario"
 )
 
 var (
@@ -224,6 +225,41 @@ func deleteAppsNoCascade(t *testing.T, selector string) {
 }
 
 // TestArgoCDScenarios covers the GitOps scenarios of SPECIFICATION §17 on one cluster.
+// syncedRevision returns the revision of the application's last sync operation.
+func syncedRevision(t *testing.T, app string) string {
+	t.Helper()
+	u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, app, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rev, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "operation", "sync", "revision")
+	return rev
+}
+
+// waitSyncFailure waits until Argo CD runs a sync operation for a revision newer than
+// before and that operation reports the simulated API failure (not yet succeeded, retried or
+// failed with a 503/unavailable message). State left over from earlier operations does not
+// count.
+func waitSyncFailure(t *testing.T, app, before, what string) {
+	t.Helper()
+	var seen string
+	eventually(t, 3*time.Minute, "sync failure observed by Argo CD during "+what, func() (bool, string) {
+		u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, app, metav1.GetOptions{})
+		if err != nil {
+			return false, err.Error()
+		}
+		rev, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "operation", "sync", "revision")
+		phase, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "phase")
+		msg, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "message")
+		retries, _, _ := unstructured.NestedInt64(u.Object, "status", "operationState", "retryCount")
+		seen = fmt.Sprintf("revision=%.8s (before %.8s) phase=%s retries=%d msg=%q", rev, before, phase, retries, msg)
+		lower := strings.ToLower(msg)
+		apiFailure := strings.Contains(lower, "unavailable") || strings.Contains(msg, "503")
+		return rev != "" && rev != before && phase != "Succeeded" && (retries > 0 || apiFailure), seen
+	})
+	t.Logf("observed: %s", seen)
+}
+
 func TestArgoCDScenarios(t *testing.T) {
 	setup(t)
 	gitReset(t)
@@ -379,19 +415,10 @@ func TestArgoCDScenarios(t *testing.T) {
 		if _, err := admin.UpdateCluster(cl, apiserver.ClusterSpec{Available: &f}); err != nil {
 			t.Fatal(err)
 		}
+		before := syncedRevision(t, apps(0))
 		gitCommit(t, "scale app-0 to 4 during outage", `sed -i 's/replicas: 3/replicas: 4/' apps/app-0/deployment.yaml`)
 		refresh(t, apps(0))
-		eventually(t, 3*time.Minute, "sync failure observed by Argo CD during outage", func() (bool, string) {
-			u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, apps(0), metav1.GetOptions{})
-			if err != nil {
-				return false, err.Error()
-			}
-			msg, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "message")
-			retries, _, _ := unstructured.NestedInt64(u.Object, "status", "operationState", "retryCount")
-			s, _ := getApp(t, apps(0))
-			failed := retries > 0 || s.conditions != "" || strings.Contains(msg, "unavailable") || strings.Contains(msg, "503")
-			return failed, fmt.Sprintf("retries=%d msg=%q %+v", retries, msg, s)
-		})
+		waitSyncFailure(t, apps(0), before, "outage")
 		tr := true
 		if _, err := admin.UpdateCluster(cl, apiserver.ClusterSpec{Available: &tr}); err != nil {
 			t.Fatal(err)
@@ -401,6 +428,27 @@ func TestArgoCDScenarios(t *testing.T) {
 			return available(d, 4), fmt.Sprintf("%+v", d)
 		})
 		waitApp(t, apps(0), 3*time.Minute, func(s appStatus) bool { return synced(s) && s.conditions == "" }, "Synced+Healthy after recovery")
+	})
+
+	t.Run("http-503-scenario-and-recovery", func(t *testing.T) {
+		// Task 16: a scenario (as "kwoi simulate failure --type http-503") makes every request
+		// fail with 503; Argo CD cannot apply a change, and applies it after the scenario ends.
+		sc, err := admin.StartScenario(scenario.Spec{Type: scenario.HTTP503, Names: []string{cl}, Seed: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := syncedRevision(t, apps(0))
+		gitCommit(t, "scale app-0 to 5 during 503 scenario", `sed -i 's/replicas: 4/replicas: 5/' apps/app-0/deployment.yaml`)
+		refresh(t, apps(0))
+		waitSyncFailure(t, apps(0), before, "503 scenario")
+		if err := admin.StopScenario(sc.ID); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, 5*time.Minute, "change applied after the scenario", func() (bool, string) {
+			d := deployment(t, sim, "app-0")
+			return available(d, 5), fmt.Sprintf("%+v", d)
+		})
+		waitApp(t, apps(0), 3*time.Minute, func(s appStatus) bool { return synced(s) && s.conditions == "" }, "Synced+Healthy after the scenario")
 	})
 
 	t.Run("cluster-deletion", func(t *testing.T) {

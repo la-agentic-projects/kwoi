@@ -180,6 +180,32 @@ replace the whole profile, and `--clear-faults` removes it.
 - Concurrent requests draw from the same PRNG in arrival order, so only sequential request
   sequences are exactly reproducible.
 
+### Scenarios (task 16)
+
+`kwoi simulate failure|latency` applies one of the faults above to many clusters for a limited
+time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012).
+
+| `--type` | Effect on each selected cluster |
+|---|---|
+| `api-unreachable` | `available=false`: every request gets 503, open watches end (`cluster_unavailable`) |
+| `http-429`, `http-500`, `http-503` | Error profile with `--rate` (default 1) and that code |
+| `timeout` | Timeout profile with `--rate` (default 1), default `timeout-after` 60 s |
+| `watch-disconnect` | Drop profile with `--rate` (default 1): open watches restart at once (`fault_profile`), new watches are cut within 60 s |
+| `cluster-removal` | Cluster deleted (404 for every path); `--recover` recreates it at the end with the same name, UID, token and configuration, but empty (bootstrapped again) |
+| `latency` (`simulate latency`) | Latency profile `--latency ± --jitter` |
+
+- Selection: `--prefix`, `--selector` (labels) and cluster names (`--clusters a,b`) filter;
+  `--clusters N` then takes N of the matching clusters, chosen by `--seed`. The same seed and
+  cluster set give the same clusters, and each cluster's fault sequence is seeded from the
+  scenario seed and its name. Without `--seed` a random seed is chosen and printed.
+- A cluster belongs to at most one scenario at a time: a scenario that selects a cluster of
+  another active scenario is rejected (409 Conflict) without changing anything.
+- Reverting restores what the cluster had before (its manual fault profile or availability).
+  A removed cluster that someone recreated meanwhile is left as it is.
+- At most 100 scenarios are active at once. One timer per scenario; no per-cluster work while
+  a scenario runs. 1,000 clusters: apply 4–19 ms, revert 2–6 ms (unit test, macOS arm64).
+- Scenarios are in memory: a KWOI restart ends them (and loses all clusters anyway).
+
 ## Security
 
 Bearer token per cluster; no RBAC, no admission webhooks, no audit. Test environments only.

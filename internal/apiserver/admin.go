@@ -12,12 +12,14 @@ import (
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/metrics"
+	"kwoi.dev/kwoi/internal/scenario"
 )
 
 // ClusterInfo is the admin API representation of a cluster.
@@ -146,6 +148,17 @@ func adminErr(err error, name string) error {
 	return apierrors.NewBadRequest(err.Error())
 }
 
+func scenarioErr(err error, id string) error {
+	switch {
+	case errors.Is(err, scenario.ErrNotFound):
+		return apierrors.NewNotFound(schema.GroupResource{Resource: "scenarios"}, id)
+	case errors.Is(err, scenario.ErrConflict):
+		return &apierrors.StatusError{ErrStatus: metav1.Status{Status: metav1.StatusFailure, Code: http.StatusConflict,
+			Reason: metav1.StatusReasonConflict, Message: err.Error()}}
+	}
+	return apierrors.NewBadRequest(err.Error())
+}
+
 func readJSON(r *http.Request, v any) error {
 	b, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes))
 	if err != nil {
@@ -177,6 +190,10 @@ func readJSON(r *http.Request, v any) error {
 //	GET    /clusters/{name}/credentials
 //	GET    /credentials?prefix=p        credentials of many clusters
 //	GET    /stats
+//	GET    /scenarios                   active scenarios (task 16)
+//	POST   /scenarios                   start (scenario.Spec)
+//	GET    /scenarios/{id}              describe, with target clusters
+//	DELETE /scenarios/{id}              stop and revert
 func (s *Server) serveAdmin(w http.ResponseWriter, r *http.Request, path string) {
 	if err := s.admin(w, r, strings.Trim(path, "/")); err != nil {
 		writeError(w, err)
@@ -276,6 +293,31 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 		}
 		res.Seconds = time.Since(start).Seconds()
 		writeJSON(w, http.StatusOK, res)
+	case parts[0] == "scenarios" && s.Scenarios == nil:
+		return notFoundPath()
+	case path == "scenarios" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, s.Scenarios.List())
+	case path == "scenarios" && r.Method == http.MethodPost:
+		var spec scenario.Spec
+		if err := readJSON(r, &spec); err != nil {
+			return err
+		}
+		sc, err := s.Scenarios.Start(spec)
+		if err != nil {
+			return scenarioErr(err, "")
+		}
+		writeJSON(w, http.StatusCreated, sc)
+	case len(parts) == 2 && parts[0] == "scenarios" && r.Method == http.MethodGet:
+		sc, err := s.Scenarios.Get(parts[1])
+		if err != nil {
+			return scenarioErr(err, parts[1])
+		}
+		writeJSON(w, http.StatusOK, sc)
+	case len(parts) == 2 && parts[0] == "scenarios" && r.Method == http.MethodDelete:
+		if err := s.Scenarios.Stop(parts[1]); err != nil {
+			return scenarioErr(err, parts[1])
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"stopped": parts[1]})
 	case len(parts) >= 2 && parts[0] == "clusters":
 		name := parts[1]
 		c, ok := s.Clusters.Get(name)

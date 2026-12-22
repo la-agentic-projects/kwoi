@@ -28,6 +28,7 @@ import (
 	"kwoi.dev/kwoi/internal/pki"
 	"kwoi.dev/kwoi/internal/registry"
 	"kwoi.dev/kwoi/internal/resources"
+	"kwoi.dev/kwoi/internal/scenario"
 )
 
 // ClusterPathPrefix prefixes every cluster's API (ADR 0002).
@@ -64,9 +65,11 @@ type Server struct {
 	Clusters *cluster.Registry
 	CA       *pki.CA
 	// Engine, when set, contributes simulation statistics to /kwoi/v1/stats.
-	Engine  EngineStats
-	openapi *openAPI
-	disc    *discoveryDocs
+	Engine EngineStats
+	// Scenarios, when set, serves /kwoi/v1/scenarios (task 16).
+	Scenarios *scenario.Manager
+	openapi   *openAPI
+	disc      *discoveryDocs
 	// discShared caches discovery documents of clusters with identical CRD sets.
 	discMu     sync.Mutex
 	discShared map[string]*discoveryDocs

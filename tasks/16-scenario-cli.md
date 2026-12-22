@@ -5,7 +5,7 @@ Run failure and latency scenarios against many clusters with one command, time-l
 reproducible, as described in SPECIFICATION §25.
 
 ## Scope
-- `kwoi simulate failure --clusters <N|all|prefix|label selector> --type <api-unreachable|
+- `kwoi simulate failure --clusters <N|all|names> [--prefix P] [--selector L] --type <api-unreachable|
   http-429|http-500|http-503|timeout|watch-disconnect|cluster-removal> [--rate R]
   --duration 5m [--seed S]`
 - `kwoi simulate latency --clusters ... --latency 200ms --jitter 50ms --duration ...`
