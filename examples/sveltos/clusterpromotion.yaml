@@ -1,0 +1,30 @@
+# Progressive rollout across simulated clusters with a Sveltos ClusterPromotion (free tier: up to
+# 2 instances). Label SveltosClusters with kwoi.dev/stage=canary or kwoi.dev/stage=prod.
+# The canary stage tolerates one cluster whose deployment fails; clusters that are paused or have
+# never been reachable are waited for. Requires the policy ConfigMap from policy-configmap.yaml.
+# Validated by tests/e2e/sveltos_rollout_test.go (TestSveltosRollouts), see docs/sveltos.md.
+apiVersion: config.projectsveltos.io/v1beta1
+kind: ClusterPromotion
+metadata:
+  name: kwoi-canary-to-prod
+spec:
+  profileSpec:
+    syncMode: Continuous
+    policyRefs:
+      - kind: ConfigMap
+        name: web-policy
+        namespace: default
+  stages:
+    - name: canary
+      clusterSelector:
+        matchLabels:
+          kwoi.dev/stage: canary
+      maxFailedClusters: 1
+      waitForPausedClusters: true
+      trigger:
+        auto:
+          delay: 5s
+    - name: prod
+      clusterSelector:
+        matchLabels:
+          kwoi.dev/stage: prod

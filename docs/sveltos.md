@@ -81,8 +81,8 @@ Observations:
 - **maxUpdate at 1,000 clusters**: the new ConfigMap content reached all 1,000 simulated
   clusters after 74 s (420 after 31 s, while `updatingClusters` was still empty). After that,
   `updatingClusters` stayed at 100 entries and the update completed in Sveltos' status only after
-  369 s. So for ConfigMap content changes, `maxUpdate` limited the status bookkeeping more than
-  delivery to clusters. This is a measured observation, not yet compared with real clusters.
+  369 s. `maxUpdate` limits ClusterProfile spec changes, not content changes of referenced
+  ConfigMaps (see rollouts below).
 - **Sharding** (`SVELTOS_SHARDS=2`, annotation `sharding.projectsveltos.io/key`): the
   shard-controller started one addon-controller, classifier-manager and sc-manager per shard
   (13 pods). Clusters were split 50/50 and all were provisioned. At 100 clusters this costs
@@ -102,8 +102,42 @@ for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run 'TestSvel
 SVELTOS_SHARDS=2 KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run 'TestSveltosScale$'
 ```
 
+## Rollouts under cluster failures (measured, task 12)
+
+`TestSveltosRollouts` (`tests/e2e/sveltos_rollout_test.go`, Sveltos v1.19.1 addon-only, 2026-12-22):
+**3/3 pass.** Failures are produced by KWOI, never mocked:
+- unavailable cluster: `kwoi update cluster <name> --available=false`, so every API request
+  returns 503;
+- failed deployment: the add-on namespace is held in `Terminating` by a finalizer, so the
+  simulated cluster rejects the add-on with 403 "is being terminated", as a real cluster would.
+
+Example pipeline: `examples/sveltos/clusterpromotion.yaml`.
+
+| Scenario | Result |
+|---|---|
+| `maxUpdate: 3`, 12 clusters, 2 become unavailable right before a ClusterProfile spec change (second add-on) | Limit never exceeded: at most 1 cluster in `status.updatingClusters`, Sveltos updated the clusters one by one, ~10 s each. The 10 available clusters were updated in 91 s. After recovery, the 2 clusters got the add-on within 19 s |
+| ClusterPromotion canary (4) → prod (4), `maxFailedClusters: 1`: 1 failed deployment, 1 paused cluster, 1 cluster never reachable | Canary reports `failed=1 [srb-00000]` and waits for the paused cluster (`provisioning`) and the never-ready cluster (not counted in `matching` until ready) for 45 s each. After unpause and recovery: promoted, prod 4/4 provisioned, canary still lists the failed cluster |
+| ClusterPromotion, `maxFailedClusters: 1`: 1 failed deployment + 1 cluster that becomes unavailable after registration | Stage reports `2 failed (maxFailedClusters: 1)`, the pipeline stays at canary (held 60 s) and prod receives nothing |
+
+Sveltos behavior these runs showed:
+- **`ready` vs. `connectionStatus`:** an unavailable cluster becomes
+  `connectionStatus: Down` after `connectionCheckInterval × consecutiveFailureThreshold`, but
+  `status.ready` stays `true` once it was reachable. "Clusters which are not ready are always
+  waited for" (ClusterPromotion) therefore applies only to clusters that never connected. A
+  cluster lost mid-rollout counts as a **failed deployment** and uses up `maxFailedClusters`.
+- **Detection time matters for `maxUpdate`:** with default checks (every minute) a rolling
+  update with an unavailable cluster in its batch stood still: 1/10 available clusters updated
+  after 3 min. With `connectionCheckInterval: 10s`, `consecutiveFailureThreshold: 2` the clusters
+  were marked Down after ~20 s and the rollout continued past them.
+- **`maxUpdate` limits profile spec changes only.** Changing the content of an already
+  referenced ConfigMap reached all clusters without limit (10 clusters in 2 s; 1,000 clusters in
+  74 s at stage 4). This matches the field documentation ("when list of add-ons/applications in
+  ClusterProfile changes").
+
+Reproduction: `scripts/e2e-argocd.sh test -run 'TestSveltosRollouts$'` (~10 min).
+
 ## Limitations relevant to Sveltos users
 
 - Features that require code running *inside* managed clusters need centralized agent mode.
 - Custom resources are not schema-validated (ADR 0008); Sveltos' report CRs are stored as sent.
-- Sveltos pull mode and Sveltos Enterprise features were not evaluated.
+- Sveltos pull mode (task 13) and Sveltos Enterprise features were not evaluated.
