@@ -78,6 +78,10 @@ Clean matrix run 2026-12-17 (kind clusters paused), all 12 scenarios succeeded:
   2 GiB controller limit OOMKilled at 8 clusters; 3 × 6 GiB round-robin shards: 45 ok, 60
   OOMKilled; legacy hash sharding OOMKilled at 45. KWOK on the same machine: ~950 MiB per
   cluster, emergency stop at 34. Details: docs/benchmarks/kwok-comparison.md.
+- Argo CD vs Flux vs Sveltos on KWOI (`TestGitOpsStack`, same charts): podinfo only – Argo CD
+  3,000 clusters (26 GiB controller; 4,000 VM full), Flux and Sveltos 6,000 without limit
+  (1.3 / 1.2 GiB); four apps at 100 clusters – Argo CD 22 GiB, Flux 1.2 GiB, Sveltos 0.4 GiB;
+  KWOI ~7 MiB heap per cluster in every run. Details: docs/benchmarks/gitops-comparison.md.
 
 ## Known defects / limitations
 

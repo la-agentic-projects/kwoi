@@ -52,3 +52,8 @@ podinfo, kube-prometheus-stack, external-secrets and cert-manager per cluster th
 ApplicationSets; controller memory limits, sharding and OOMKilled points; side by side
 with a KWOK run on the same machine: [kwok-comparison.md](kwok-comparison.md). Results:
 `results/*-argocd-stack-*.json`.
+
+## Argo CD, Flux and Sveltos on the same clusters (`TestGitOpsStack`)
+
+One app up to the limit and four apps from 10 to 100 clusters, resources per component:
+[gitops-comparison.md](gitops-comparison.md). Results: `results/*-gitops-*.json`.

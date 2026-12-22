@@ -1,0 +1,432 @@
+{
+  "tool": "sveltos",
+  "version": "docker.io/projectsveltos/addon-controller:v1.19.1",
+  "namespace": "projectsveltos",
+  "apps": [
+    "podinfo"
+  ],
+  "charts": "podinfo 7.1.0, kube-prometheus-stack 96.9.1, external-secrets 3.0.0, cert-manager v1.22.0",
+  "started": "2026-12-22T08:13:05.420419Z",
+  "steps": [
+    {
+      "clusters": 500,
+      "applications": 500,
+      "ready": 500,
+      "started": "2026-12-22T08:13:05.423609Z",
+      "allReadySeconds": 139.711814,
+      "componentPeaks": {
+        "access-manager": {
+          "cpuCores": 0.009088918,
+          "workingSetMiB": 79.671875
+        },
+        "addon-controller": {
+          "cpuCores": 0.524153123,
+          "workingSetMiB": 148.09375
+        },
+        "classifier-manager": {
+          "cpuCores": 0.251575019,
+          "workingSetMiB": 93.36328125
+        },
+        "mcp-server": {
+          "cpuCores": 0.000370716,
+          "workingSetMiB": 21.56640625
+        },
+        "sc-manager": {
+          "cpuCores": 0.015539597,
+          "workingSetMiB": 32.80859375
+        },
+        "shard-controller": {
+          "cpuCores": 0.011638785,
+          "workingSetMiB": 71.09765625
+        },
+        "techsupport-controller": {
+          "cpuCores": 0.000619706,
+          "workingSetMiB": 21.26953125
+        }
+      },
+      "toolPeakMiB": 433.40625,
+      "toolPeakCores": 0.8022619610000001,
+      "kwoiPeakMiB": 221.0703125,
+      "kwoiPeakCores": 0.057138167,
+      "nodeAvailableMinMiB": 39839.57421875,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 500,
+        "objects": 12000,
+        "goroutines": 32,
+        "heapAllocBytes": 70571816,
+        "heapInuseBytes": 103849984,
+        "sysBytes": 233859384,
+        "totalAllocBytes": 1836429552,
+        "numGC": 52,
+        "gcPauseTotalNs": 38481440,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 0,
+        "tcpConnections": 4
+      },
+      "success": true
+    },
+    {
+      "clusters": 1000,
+      "applications": 1000,
+      "ready": 1000,
+      "started": "2026-12-22T08:17:26.098682Z",
+      "allReadySeconds": 185.205932,
+      "componentPeaks": {
+        "access-manager": {
+          "cpuCores": 0.006537272,
+          "workingSetMiB": 78.15234375
+        },
+        "addon-controller": {
+          "cpuCores": 0.485958065,
+          "workingSetMiB": 189.66015625
+        },
+        "classifier-manager": {
+          "cpuCores": 0.032023302,
+          "workingSetMiB": 111.07421875
+        },
+        "mcp-server": {
+          "cpuCores": 0.000741357,
+          "workingSetMiB": 15.44140625
+        },
+        "sc-manager": {
+          "cpuCores": 0.021987454,
+          "workingSetMiB": 40.890625
+        },
+        "shard-controller": {
+          "cpuCores": 0.006621976,
+          "workingSetMiB": 49.30859375
+        },
+        "techsupport-controller": {
+          "cpuCores": 0.000685829,
+          "workingSetMiB": 17.20703125
+        }
+      },
+      "toolPeakMiB": 485.03515625,
+      "toolPeakCores": 0.544464877,
+      "kwoiPeakMiB": 350.78125,
+      "kwoiPeakCores": 0.049929588,
+      "nodeAvailableMinMiB": 39526.140625,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 1000,
+        "objects": 24000,
+        "goroutines": 32,
+        "heapAllocBytes": 129225008,
+        "heapInuseBytes": 179404800,
+        "sysBytes": 354044248,
+        "totalAllocBytes": 3511563720,
+        "numGC": 69,
+        "gcPauseTotalNs": 55339031,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 0,
+        "tcpConnections": 4
+      },
+      "success": true
+    },
+    {
+      "clusters": 2000,
+      "applications": 2000,
+      "ready": 2000,
+      "started": "2026-12-22T08:22:32.296889Z",
+      "allReadySeconds": 389.119506,
+      "componentPeaks": {
+        "access-manager": {
+          "cpuCores": 0.012532611,
+          "workingSetMiB": 97.45703125
+        },
+        "addon-controller": {
+          "cpuCores": 0.440185331,
+          "workingSetMiB": 279.97265625
+        },
+        "classifier-manager": {
+          "cpuCores": 0.437523239,
+          "workingSetMiB": 159.29296875
+        },
+        "mcp-server": {
+          "cpuCores": 0.00140298,
+          "workingSetMiB": 15.44140625
+        },
+        "sc-manager": {
+          "cpuCores": 0.04742705,
+          "workingSetMiB": 66.32421875
+        },
+        "shard-controller": {
+          "cpuCores": 0.012712918,
+          "workingSetMiB": 56.90625
+        },
+        "techsupport-controller": {
+          "cpuCores": 0.000725257,
+          "workingSetMiB": 16.96484375
+        }
+      },
+      "toolPeakMiB": 673.2421875,
+      "toolPeakCores": 0.8389215839999999,
+      "kwoiPeakMiB": 593.86328125,
+      "kwoiPeakCores": 0.049895063,
+      "nodeAvailableMinMiB": 39091.515625,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 2000,
+        "objects": 48000,
+        "goroutines": 30,
+        "heapAllocBytes": 246855808,
+        "heapInuseBytes": 331210752,
+        "sysBytes": 592525720,
+        "totalAllocBytes": 6915742736,
+        "numGC": 87,
+        "gcPauseTotalNs": 74634629,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 0,
+        "tcpConnections": 3
+      },
+      "success": true
+    },
+    {
+      "clusters": 3000,
+      "applications": 3000,
+      "ready": 3000,
+      "started": "2026-12-22T08:31:02.312281Z",
+      "allReadySeconds": 468.025713,
+      "componentPeaks": {
+        "access-manager": {
+          "cpuCores": 0.016260931,
+          "workingSetMiB": 111.078125
+        },
+        "addon-controller": {
+          "cpuCores": 0.47790806,
+          "workingSetMiB": 360.69921875
+        },
+        "classifier-manager": {
+          "cpuCores": 0.498376723,
+          "workingSetMiB": 198.21875
+        },
+        "mcp-server": {
+          "cpuCores": 0.000695553,
+          "workingSetMiB": 15.26953125
+        },
+        "sc-manager": {
+          "cpuCores": 0.08179637,
+          "workingSetMiB": 78.6640625
+        },
+        "shard-controller": {
+          "cpuCores": 0.011158948,
+          "workingSetMiB": 67.69921875
+        },
+        "techsupport-controller": {
+          "cpuCores": 0.000883105,
+          "workingSetMiB": 15.39453125
+        }
+      },
+      "toolPeakMiB": 804.9375,
+      "toolPeakCores": 0.567929017,
+      "kwoiPeakMiB": 833.68359375,
+      "kwoiPeakCores": 0.055243434,
+      "nodeAvailableMinMiB": 38241.125,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 3000,
+        "objects": 72000,
+        "goroutines": 32,
+        "heapAllocBytes": 363907928,
+        "heapInuseBytes": 474357760,
+        "sysBytes": 827544008,
+        "totalAllocBytes": 10404119232,
+        "numGC": 100,
+        "gcPauseTotalNs": 89188867,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 0,
+        "tcpConnections": 4
+      },
+      "success": true
+    },
+    {
+      "clusters": 4000,
+      "applications": 4000,
+      "ready": 4000,
+      "started": "2026-12-22T08:40:51.070308Z",
+      "allReadySeconds": 548.828712,
+      "componentPeaks": {
+        "access-manager": {
+          "cpuCores": 0.020213582,
+          "workingSetMiB": 124.32421875
+        },
+        "addon-controller": {
+          "cpuCores": 0.611555956,
+          "workingSetMiB": 459.01953125
+        },
+        "classifier-manager": {
+          "cpuCores": 0.490233414,
+          "workingSetMiB": 246.1328125
+        },
+        "mcp-server": {
+          "cpuCores": 0.000607611,
+          "workingSetMiB": 16.25
+        },
+        "sc-manager": {
+          "cpuCores": 0.147168092,
+          "workingSetMiB": 101.85546875
+        },
+        "shard-controller": {
+          "cpuCores": 0.014602132,
+          "workingSetMiB": 69.93359375
+        },
+        "techsupport-controller": {
+          "cpuCores": 0.000917264,
+          "workingSetMiB": 13.265625
+        }
+      },
+      "toolPeakMiB": 1008.6484375,
+      "toolPeakCores": 0.748982388,
+      "kwoiPeakMiB": 1045.0078125,
+      "kwoiPeakCores": 0.065394387,
+      "nodeAvailableMinMiB": 37519.43359375,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 4000,
+        "objects": 96000,
+        "goroutines": 28,
+        "heapAllocBytes": 481158048,
+        "heapInuseBytes": 605691904,
+        "sysBytes": 1019748856,
+        "totalAllocBytes": 13969779936,
+        "numGC": 110,
+        "gcPauseTotalNs": 98175683,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 0,
+        "tcpConnections": 2
+      },
+      "success": true
+    },
+    {
+      "clusters": 5000,
+      "applications": 5000,
+      "ready": 5000,
+      "started": "2026-12-22T08:52:01.157832Z",
+      "allReadySeconds": 504.87645,
+      "componentPeaks": {
+        "access-manager": {
+          "cpuCores": 0.019519425,
+          "workingSetMiB": 131.5625
+        },
+        "addon-controller": {
+          "cpuCores": 0.625827444,
+          "workingSetMiB": 495.609375
+        },
+        "classifier-manager": {
+          "cpuCores": 0.499022594,
+          "workingSetMiB": 292.29296875
+        },
+        "mcp-server": {
+          "cpuCores": 0.000533427,
+          "workingSetMiB": 15.3515625
+        },
+        "sc-manager": {
+          "cpuCores": 0.270586585,
+          "workingSetMiB": 111.67578125
+        },
+        "shard-controller": {
+          "cpuCores": 0.0103555,
+          "workingSetMiB": 80.37109375
+        },
+        "techsupport-controller": {
+          "cpuCores": 0.001261594,
+          "workingSetMiB": 14.54296875
+        }
+      },
+      "toolPeakMiB": 1100.2578125,
+      "toolPeakCores": 0.805137504,
+      "kwoiPeakMiB": 1315.54296875,
+      "kwoiPeakCores": 0.088441045,
+      "nodeAvailableMinMiB": 37038.59375,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 5000,
+        "objects": 120000,
+        "goroutines": 28,
+        "heapAllocBytes": 598732248,
+        "heapInuseBytes": 755040256,
+        "sysBytes": 1283624504,
+        "totalAllocBytes": 17571429336,
+        "numGC": 119,
+        "gcPauseTotalNs": 105231162,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 0,
+        "tcpConnections": 2
+      },
+      "success": true
+    },
+    {
+      "clusters": 6000,
+      "applications": 6000,
+      "ready": 6000,
+      "started": "2026-12-22T09:02:26.941215Z",
+      "allReadySeconds": 569.277289,
+      "componentPeaks": {
+        "access-manager": {
+          "cpuCores": 0.013548731,
+          "workingSetMiB": 143.54296875
+        },
+        "addon-controller": {
+          "cpuCores": 0.586844889,
+          "workingSetMiB": 577.10546875
+        },
+        "classifier-manager": {
+          "cpuCores": 0.497816415,
+          "workingSetMiB": 327.76953125
+        },
+        "mcp-server": {
+          "cpuCores": 0.000938792,
+          "workingSetMiB": 15.1171875
+        },
+        "sc-manager": {
+          "cpuCores": 0.266504743,
+          "workingSetMiB": 128.4375
+        },
+        "shard-controller": {
+          "cpuCores": 0.005043684,
+          "workingSetMiB": 85.4765625
+        },
+        "techsupport-controller": {
+          "cpuCores": 0.000664433,
+          "workingSetMiB": 13.94921875
+        }
+      },
+      "toolPeakMiB": 1262.02734375,
+      "toolPeakCores": 0.8623636530000001,
+      "kwoiPeakMiB": 1585.3203125,
+      "kwoiPeakCores": 0.069872331,
+      "nodeAvailableMinMiB": 36254.3125,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 6000,
+        "objects": 144000,
+        "goroutines": 28,
+        "heapAllocBytes": 715600488,
+        "heapInuseBytes": 901029888,
+        "sysBytes": 1530068584,
+        "totalAllocBytes": 21264542640,
+        "numGC": 128,
+        "gcPauseTotalNs": 111419139,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 0,
+        "tcpConnections": 2
+      },
+      "success": true
+    }
+  ]
+}

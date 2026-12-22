@@ -1,0 +1,615 @@
+{
+  "tool": "argocd",
+  "version": "quay.io/argoproj/argocd:v3.6.4",
+  "namespace": "argocd",
+  "apps": [
+    "podinfo",
+    "kps",
+    "eso",
+    "cert-manager"
+  ],
+  "charts": "podinfo 7.1.0, kube-prometheus-stack 96.9.1, external-secrets 3.0.0, cert-manager v1.22.0",
+  "started": "2026-12-22T09:18:12.831027Z",
+  "steps": [
+    {
+      "clusters": 10,
+      "applications": 40,
+      "ready": 40,
+      "started": "2026-12-22T09:18:12.834609Z",
+      "allReadySeconds": 45.648541,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 6.515772795,
+          "workingSetMiB": 4061.4375
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.018854214,
+          "workingSetMiB": 59.51171875
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.000707549,
+          "workingSetMiB": 31.14453125
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.011805857,
+          "workingSetMiB": 53.81640625
+        },
+        "argocd-redis": {
+          "cpuCores": 0.004790282,
+          "workingSetMiB": 561.83984375
+        },
+        "argocd-repo-server": {
+          "cpuCores": 0.961282006,
+          "workingSetMiB": 135.76953125
+        },
+        "argocd-server": {
+          "cpuCores": 0.026504199,
+          "workingSetMiB": 112.69140625
+        }
+      },
+      "toolPeakMiB": 4998.2265625,
+      "toolPeakCores": 7.187553509,
+      "kwoiPeakMiB": 427.171875,
+      "kwoiPeakCores": 1.259335591,
+      "nodeAvailableMinMiB": 34139.77734375,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 10,
+        "objects": 2670,
+        "goroutines": 970,
+        "heapAllocBytes": 106125920,
+        "heapInuseBytes": 163127296,
+        "sysBytes": 584509832,
+        "totalAllocBytes": 16451663128,
+        "numGC": 193,
+        "gcPauseTotalNs": 380238298,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 720,
+        "tcpConnections": 113
+      },
+      "success": true
+    },
+    {
+      "clusters": 20,
+      "applications": 80,
+      "ready": 80,
+      "started": "2026-12-22T09:20:59.482903Z",
+      "allReadySeconds": 45.895647,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 7.353888255,
+          "workingSetMiB": 5594.671875
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.026582776,
+          "workingSetMiB": 65.3828125
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.00062004,
+          "workingSetMiB": 30.56640625
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.007944314,
+          "workingSetMiB": 62.125
+        },
+        "argocd-redis": {
+          "cpuCores": 0.004109891,
+          "workingSetMiB": 596.0859375
+        },
+        "argocd-repo-server": {
+          "cpuCores": 1.184183418,
+          "workingSetMiB": 190.1328125
+        },
+        "argocd-server": {
+          "cpuCores": 0.023570669,
+          "workingSetMiB": 117.9140625
+        }
+      },
+      "toolPeakMiB": 6544.78125,
+      "toolPeakCores": 7.640592956,
+      "kwoiPeakMiB": 628.38671875,
+      "kwoiPeakCores": 0.964086875,
+      "nodeAvailableMinMiB": 31834.26171875,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 20,
+        "objects": 5340,
+        "goroutines": 1738,
+        "heapAllocBytes": 180486528,
+        "heapInuseBytes": 269524992,
+        "sysBytes": 918725080,
+        "totalAllocBytes": 33004252616,
+        "numGC": 278,
+        "gcPauseTotalNs": 594863435,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 1440,
+        "tcpConnections": 137
+      },
+      "success": true
+    },
+    {
+      "clusters": 30,
+      "applications": 120,
+      "ready": 120,
+      "started": "2026-12-22T09:23:46.553191Z",
+      "allReadySeconds": 45.859178,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 7.653300131,
+          "workingSetMiB": 7367.8203125
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.032830171,
+          "workingSetMiB": 65.0390625
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.003203914,
+          "workingSetMiB": 31.30859375
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.009842049,
+          "workingSetMiB": 65.87890625
+        },
+        "argocd-redis": {
+          "cpuCores": 0.004967116,
+          "workingSetMiB": 625.80859375
+        },
+        "argocd-repo-server": {
+          "cpuCores": 1.348291387,
+          "workingSetMiB": 289.23046875
+        },
+        "argocd-server": {
+          "cpuCores": 0.024720929,
+          "workingSetMiB": 118.0625
+        }
+      },
+      "toolPeakMiB": 8557.9921875,
+      "toolPeakCores": 8.135486287000003,
+      "kwoiPeakMiB": 823.6796875,
+      "kwoiPeakCores": 1.118049317,
+      "nodeAvailableMinMiB": 32871.30859375,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 30,
+        "objects": 8010,
+        "goroutines": 2476,
+        "heapAllocBytes": 258328736,
+        "heapInuseBytes": 374644736,
+        "sysBytes": 1236958760,
+        "totalAllocBytes": 49222907888,
+        "numGC": 339,
+        "gcPauseTotalNs": 792502940,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 2160,
+        "tcpConnections": 146
+      },
+      "success": true
+    },
+    {
+      "clusters": 40,
+      "applications": 160,
+      "ready": 160,
+      "started": "2026-12-22T09:26:33.275843Z",
+      "allReadySeconds": 45.994004,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 7.635277601,
+          "workingSetMiB": 10004.78125
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.030030644,
+          "workingSetMiB": 69.37109375
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.00054662,
+          "workingSetMiB": 32.20703125
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.013571368,
+          "workingSetMiB": 73.4375
+        },
+        "argocd-redis": {
+          "cpuCores": 0.007167021,
+          "workingSetMiB": 664.99609375
+        },
+        "argocd-repo-server": {
+          "cpuCores": 0.434465325,
+          "workingSetMiB": 151.40234375
+        },
+        "argocd-server": {
+          "cpuCores": 0.043594729,
+          "workingSetMiB": 124.8203125
+        }
+      },
+      "toolPeakMiB": 11066.5390625,
+      "toolPeakCores": 8.047873228,
+      "kwoiPeakMiB": 1026.18359375,
+      "kwoiPeakCores": 0.840867744,
+      "nodeAvailableMinMiB": 28974.79296875,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 40,
+        "objects": 10680,
+        "goroutines": 3206,
+        "heapAllocBytes": 324524144,
+        "heapInuseBytes": 467517440,
+        "sysBytes": 1398185544,
+        "totalAllocBytes": 65298646520,
+        "numGC": 387,
+        "gcPauseTotalNs": 908472455,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 2880,
+        "tcpConnections": 151
+      },
+      "success": true
+    },
+    {
+      "clusters": 50,
+      "applications": 200,
+      "ready": 200,
+      "started": "2026-12-22T09:29:19.917558Z",
+      "allReadySeconds": 46.052746,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 7.278379357,
+          "workingSetMiB": 10140.7890625
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.100354692,
+          "workingSetMiB": 73.79296875
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.00057193,
+          "workingSetMiB": 32.28515625
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.011019515,
+          "workingSetMiB": 81.078125
+        },
+        "argocd-redis": {
+          "cpuCores": 0.005223077,
+          "workingSetMiB": 692.99609375
+        },
+        "argocd-repo-server": {
+          "cpuCores": 1.036341291,
+          "workingSetMiB": 165.88671875
+        },
+        "argocd-server": {
+          "cpuCores": 0.032448783,
+          "workingSetMiB": 124.21875
+        }
+      },
+      "toolPeakMiB": 11300.37890625,
+      "toolPeakCores": 8.374701053,
+      "kwoiPeakMiB": 1163.390625,
+      "kwoiPeakCores": 1.237906426,
+      "nodeAvailableMinMiB": 27968.2734375,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 50,
+        "objects": 13350,
+        "goroutines": 3970,
+        "heapAllocBytes": 397377000,
+        "heapInuseBytes": 559570944,
+        "sysBytes": 1521696360,
+        "totalAllocBytes": 82615926776,
+        "numGC": 430,
+        "gcPauseTotalNs": 1035765764,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 3600,
+        "tcpConnections": 173
+      },
+      "success": true
+    },
+    {
+      "clusters": 60,
+      "applications": 240,
+      "ready": 240,
+      "started": "2026-12-22T09:32:06.660437Z",
+      "allReadySeconds": 45.915855,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 8.144463606,
+          "workingSetMiB": 13677.8671875
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.015738997,
+          "workingSetMiB": 75.5
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.000752248,
+          "workingSetMiB": 26.0859375
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.012076164,
+          "workingSetMiB": 88.3125
+        },
+        "argocd-redis": {
+          "cpuCores": 0.007077055,
+          "workingSetMiB": 718.5859375
+        },
+        "argocd-repo-server": {
+          "cpuCores": 0.538773497,
+          "workingSetMiB": 186.953125
+        },
+        "argocd-server": {
+          "cpuCores": 0.027042444,
+          "workingSetMiB": 127.9375
+        }
+      },
+      "toolPeakMiB": 14820.65625,
+      "toolPeakCores": 8.559896608999999,
+      "kwoiPeakMiB": 1433.25,
+      "kwoiPeakCores": 1.101416272,
+      "nodeAvailableMinMiB": 26702.57421875,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 60,
+        "objects": 16020,
+        "goroutines": 4676,
+        "heapAllocBytes": 467220208,
+        "heapInuseBytes": 648413184,
+        "sysBytes": 1893679288,
+        "totalAllocBytes": 100435322504,
+        "numGC": 467,
+        "gcPauseTotalNs": 1125243425,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 4320,
+        "tcpConnections": 166
+      },
+      "success": true
+    },
+    {
+      "clusters": 70,
+      "applications": 280,
+      "ready": 280,
+      "started": "2026-12-22T09:34:53.434427Z",
+      "allReadySeconds": 46.240357,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 8.180964219,
+          "workingSetMiB": 14494.93359375
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.096667797,
+          "workingSetMiB": 78.125
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.000936405,
+          "workingSetMiB": 31.9921875
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.023557956,
+          "workingSetMiB": 95.7890625
+        },
+        "argocd-redis": {
+          "cpuCores": 0.00716744,
+          "workingSetMiB": 755.47265625
+        },
+        "argocd-repo-server": {
+          "cpuCores": 0.448685515,
+          "workingSetMiB": 239.046875
+        },
+        "argocd-server": {
+          "cpuCores": 0.039885284,
+          "workingSetMiB": 131.9765625
+        }
+      },
+      "toolPeakMiB": 15707.32421875,
+      "toolPeakCores": 8.691344467999999,
+      "kwoiPeakMiB": 1625.171875,
+      "kwoiPeakCores": 1.206925995,
+      "nodeAvailableMinMiB": 23692.6796875,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 70,
+        "objects": 18690,
+        "goroutines": 5424,
+        "heapAllocBytes": 534102160,
+        "heapInuseBytes": 740974592,
+        "sysBytes": 2335445288,
+        "totalAllocBytes": 117928543288,
+        "numGC": 499,
+        "gcPauseTotalNs": 1193182967,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 5040,
+        "tcpConnections": 180
+      },
+      "success": true
+    },
+    {
+      "clusters": 80,
+      "applications": 320,
+      "ready": 320,
+      "started": "2026-12-22T09:37:40.726423Z",
+      "allReadySeconds": 62.712166,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 7.911784044,
+          "workingSetMiB": 16943.375
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.142255838,
+          "workingSetMiB": 98.26953125
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.004682355,
+          "workingSetMiB": 32.7265625
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.025343441,
+          "workingSetMiB": 102.23046875
+        },
+        "argocd-redis": {
+          "cpuCores": 0.017811996,
+          "workingSetMiB": 782.63671875
+        },
+        "argocd-repo-server": {
+          "cpuCores": 0.660042988,
+          "workingSetMiB": 217.07421875
+        },
+        "argocd-server": {
+          "cpuCores": 0.056427025,
+          "workingSetMiB": 140.62890625
+        }
+      },
+      "toolPeakMiB": 18214.91796875,
+      "toolPeakCores": 8.324384710999999,
+      "kwoiPeakMiB": 1811.80859375,
+      "kwoiPeakCores": 0.965253392,
+      "nodeAvailableMinMiB": 20626.60546875,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 80,
+        "objects": 21360,
+        "goroutines": 6164,
+        "heapAllocBytes": 602554304,
+        "heapInuseBytes": 823058432,
+        "sysBytes": 2336231720,
+        "totalAllocBytes": 134472295656,
+        "numGC": 528,
+        "gcPauseTotalNs": 1254241166,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 5760,
+        "tcpConnections": 190
+      },
+      "success": true
+    },
+    {
+      "clusters": 90,
+      "applications": 360,
+      "ready": 360,
+      "started": "2026-12-22T09:40:44.70351Z",
+      "allReadySeconds": 78.523009,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 8.193944687,
+          "workingSetMiB": 18897.56640625
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.159289692,
+          "workingSetMiB": 106.62109375
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.003054943,
+          "workingSetMiB": 33.52734375
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.081278912,
+          "workingSetMiB": 109.07421875
+        },
+        "argocd-redis": {
+          "cpuCores": 0.017367337,
+          "workingSetMiB": 813.67578125
+        },
+        "argocd-repo-server": {
+          "cpuCores": 0.927023253,
+          "workingSetMiB": 253.50390625
+        },
+        "argocd-server": {
+          "cpuCores": 0.072175751,
+          "workingSetMiB": 129.625
+        }
+      },
+      "toolPeakMiB": 20155.8203125,
+      "toolPeakCores": 8.678698541,
+      "kwoiPeakMiB": 1915.34765625,
+      "kwoiPeakCores": 0.98393009,
+      "nodeAvailableMinMiB": 17997.87890625,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 90,
+        "objects": 24030,
+        "goroutines": 6880,
+        "heapAllocBytes": 667079536,
+        "heapInuseBytes": 908369920,
+        "sysBytes": 2336248104,
+        "totalAllocBytes": 151624770832,
+        "numGC": 555,
+        "gcPauseTotalNs": 1323904544,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 6480,
+        "tcpConnections": 188
+      },
+      "success": true
+    },
+    {
+      "clusters": 100,
+      "applications": 400,
+      "ready": 400,
+      "started": "2026-12-22T09:44:06.368378Z",
+      "allReadySeconds": 313.029388,
+      "componentPeaks": {
+        "argocd-application-controller": {
+          "cpuCores": 8.777738988,
+          "workingSetMiB": 21204.0625
+        },
+        "argocd-applicationset-controller": {
+          "cpuCores": 0.23786337,
+          "workingSetMiB": 108.87109375
+        },
+        "argocd-dex-server": {
+          "cpuCores": 0.064194312,
+          "workingSetMiB": 32.5390625
+        },
+        "argocd-notifications-controller": {
+          "cpuCores": 0.062084978,
+          "workingSetMiB": 119.8984375
+        },
+        "argocd-redis": {
+          "cpuCores": 0.02130375,
+          "workingSetMiB": 839.609375
+        },
+        "argocd-repo-server": {
+          "cpuCores": 1.324239075,
+          "workingSetMiB": 263.94140625
+        },
+        "argocd-server": {
+          "cpuCores": 0.097150326,
+          "workingSetMiB": 137.61328125
+        }
+      },
+      "toolPeakMiB": 22539.375,
+      "toolPeakCores": 9.388347716,
+      "kwoiPeakMiB": 2130.25,
+      "kwoiPeakCores": 0.907293082,
+      "nodeAvailableMinMiB": 16381.76171875,
+      "restarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 100,
+        "objects": 26700,
+        "goroutines": 7458,
+        "heapAllocBytes": 715609000,
+        "heapInuseBytes": 961118208,
+        "sysBytes": 2458476856,
+        "totalAllocBytes": 167362936040,
+        "numGC": 579,
+        "gcPauseTotalNs": 1470090390,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 7200,
+        "tcpConnections": 117
+      },
+      "success": true
+    }
+  ]
+}

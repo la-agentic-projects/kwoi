@@ -72,10 +72,13 @@ Measured on one MacBook (47 GiB container VM) with kube-prometheus-stack, Extern
 | | KWOK | KWOI |
 |---|---|---|
 | Memory per spoke cluster | ~950 MiB | ~7 MiB live heap |
-| Clusters reached | emergency stop at 34 | 100, all 400 Applications Synced |
+| Clusters reached, 1 app (podinfo) | 50 measured, ~95 projected | 3,000 measured (4,000: VM full) |
+| Clusters reached, 4 apps | emergency stop at 34 | 100, all 400 Applications Synced |
 | First limit | spoke API servers | the Argo CD controller (18.7 GiB at 100 clusters) |
 
-Details, Argo CD sizing (OOMKilled points, sharding) and deviations: [docs/benchmarks/kwok-comparison.md](docs/benchmarks/kwok-comparison.md).
+![Most clusters on one MacBook by applications per cluster, KWOK vs KWOI](docs/benchmarks/kwok-vs-kwoi.svg)
+
+Details, Argo CD sizing (OOMKilled points, sharding) and deviations: [docs/benchmarks/kwok-comparison.md](docs/benchmarks/kwok-comparison.md). The same clusters managed by Argo CD, Flux and Sveltos, with resources per 10 clusters: [docs/benchmarks/gitops-comparison.md](docs/benchmarks/gitops-comparison.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-lol.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-lol.png#gh-dark-mode-only" width="32" align="top" alt=""> When to use KWOI
 

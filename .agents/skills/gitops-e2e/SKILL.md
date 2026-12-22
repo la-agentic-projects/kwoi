@@ -50,6 +50,12 @@ KWOI_STACK_MEMORY_LIMIT=6Gi KWOI_STACK_SHARDS=3 KWOI_STACK_SHARDING=round-robin 
 
 Results `results/*-argocd-stack-*.json`, write-up docs/benchmarks/kwok-comparison.md.
 
+Tool comparison on the same charts (`KWOI_GITOPS_TOOL=argocd|flux|sveltos`, needs Flux and
+Sveltos addon-only installed; restart KWOI and controllers between runs for a clean baseline):
+`KWOI_GITOPS_TOOL=flux KWOI_STACK_LABEL=stack-10-100 scripts/e2e-argocd.sh test -run TestGitOpsStack -v -timeout 10h`,
+tables with `scripts/gitops-compare.py`, chart with `scripts/kwok-chart.py`
+(docs/benchmarks/gitops-comparison.md, kwok-vs-kwoi.svg).
+
 ## Pitfalls (seen in practice)
 
 - `tune` sets `resource.inclusions` (6 built-in kinds) for 1,000+ clusters; this **hides CRDs**
