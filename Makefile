@@ -6,7 +6,7 @@ VERSION   ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 LDFLAGS   := -s -w -X main.version=$(VERSION)
 
 .PHONY: all build test test-race test-unit test-integration test-compatibility test-e2e \
-        fmt vet lint benchmark benchmark-go benchmark-scale docker-build clean
+        fmt vet lint benchmark benchmark-go benchmark-scale docker-build release-snapshot clean
 
 all: fmt vet build test
 
@@ -56,5 +56,9 @@ benchmark-scale: build
 docker-build:
 	docker build -t $(IMAGE) --build-arg VERSION=$(VERSION) .
 
+# Local dry run of the tag-triggered release (.goreleaser.yaml); artifacts in dist/.
+release-snapshot:
+	goreleaser release --snapshot --clean
+
 clean:
-	rm -f $(BIN) .kwoi-ref.kubeconfig
+	rm -rf $(BIN) .kwoi-ref.kubeconfig dist

@@ -1,0 +1,72 @@
+# Release build for the kwoi binary. Run by .github/workflows/release.yaml on tags v*.
+# Local dry run: goreleaser release --snapshot --clean
+version: 2
+
+project_name: kwoi
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: kwoi
+    main: ./cmd/kwoi
+    binary: kwoi
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: kwoi
+    formats: [tar.gz]
+    # kwoi_<version>_<os>_<arch>.tar.gz; scripts/install.sh relies on this name.
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+
+release:
+  github:
+    owner: la-agentic-projects
+    name: kwoi
+
+# Cask in this repository (Casks/kwoi.rb), so no separate tap repository is needed:
+#   brew tap la-agentic-projects/kwoi https://github.com/la-agentic-projects/kwoi
+#   brew install --cask kwoi
+homebrew_casks:
+  - name: kwoi
+    directory: Casks
+    homepage: https://github.com/la-agentic-projects/kwoi
+    description: Kubernetes Without Infrastructure - simulate thousands of Kubernetes clusters in one process
+    license: Apache-2.0
+    binaries: [kwoi]
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    commit_msg_template: "Homebrew cask for kwoi {{ .Tag }}"
+    # The binaries are not notarized; drop the quarantine flag so macOS runs them.
+    hooks:
+      post:
+        install_steps: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/kwoi"]
+          end
+    repository:
+      owner: la-agentic-projects
+      name: kwoi
+      branch: main
+      token: "{{ .Env.GITHUB_TOKEN }}"

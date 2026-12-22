@@ -40,6 +40,24 @@ jobs:
         run: |
           kind get kubeconfig --name kwoi-ref > ref.kubeconfig
           KWOI_REFERENCE_KUBECONFIG=$PWD/ref.kubeconfig go test -count=1 -v ./tests/compatibility/
+  release-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: install.sh against the snapshot archive
+        run: |
+          KWOI_ARCHIVE=$(ls dist/kwoi_*_linux_amd64.tar.gz) KWOI_INSTALL_DIR=$RUNNER_TEMP/bin sh scripts/install.sh
+          $RUNNER_TEMP/bin/kwoi --version
   docker:
     runs-on: ubuntu-latest
     steps:

@@ -6,3 +6,4 @@ bin/
 .kwoi-ref.kubeconfig
 .e2e/
 .DS_Store
+/dist/

@@ -99,7 +99,20 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-cool.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cool.png#gh-dark-mode-only" width="32" align="top" alt=""> Quick start
 
-Requirements: Go ≥ 1.26 and `kubectl`.
+Install a release binary (Linux and macOS, amd64/arm64) with one of:
+
+```bash
+# Homebrew (tap = this repository)
+brew tap la-agentic-projects/kwoi https://github.com/la-agentic-projects/kwoi
+brew install --cask kwoi
+
+# install script: verifies the SHA-256 checksum; KWOI_VERSION=v0.1.0 pins a release,
+# KWOI_INSTALL_DIR overrides the target (default /usr/local/bin, else ~/.local/bin)
+curl -fsSL https://raw.githubusercontent.com/la-agentic-projects/kwoi/main/scripts/install.sh | sh
+```
+
+Or build from source (Go ≥ 1.26). The examples below use `bin/kwoi`; with an installed binary
+use `kwoi`. `kubectl` is needed for step 3.
 
 ```bash
 make build                                    # -> bin/kwoi
@@ -237,7 +250,12 @@ make test-race
 make test-compatibility   # compare against a kind cluster
 make benchmark            # simulator-only scenarios -> docs/benchmarks/results
 make docker-build
+make release-snapshot     # local dry run of the release (GoReleaser) -> dist/
 ```
+
+Releases: pushing a tag `v*` runs `.github/workflows/release.yaml`. GoReleaser builds
+Linux/macOS binaries for amd64 and arm64, publishes a GitHub release with `checksums.txt` and
+commits the Homebrew cask `Casks/kwoi.rb` to `main`.
 
 Project process and status: [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md),
 [PROGRESS.md](PROGRESS.md).
