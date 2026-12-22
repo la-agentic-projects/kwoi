@@ -1,0 +1,76 @@
+# Infrastructure stack for the Argo CD capacity test (tests/e2e/argocd_stack_test.go):
+# four ApplicationSets (cluster generator) deploy upstream Helm charts to every Argo CD
+# cluster labelled kwoi.dev/stack=true: podinfo, kube-prometheus-stack, external-secrets
+# and cert-manager (41 CRDs, ~230 objects per cluster).
+#
+# Deviations from chart defaults, because Helm hook Jobs never complete in KWOI (Jobs are
+# stored, not run) and Argo CD would wait for them forever:
+#   - kube-prometheus-stack: admission webhooks and operator TLS off (they need the certgen
+#     hook Job).
+#   - cert-manager: startupapicheck (post-install hook Job) off.
+# ServerSideApply is required: the CRDs exceed the client-side apply annotation limit.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: {name: stack-podinfo, namespace: argocd}
+spec:
+  goTemplate: true
+  generators: [{clusters: {selector: {matchLabels: {kwoi.dev/stack: "true"}}}}]
+  template:
+    metadata: {name: 'podinfo-{{.name}}', labels: {kwoi.dev/stack: "true"}}
+    spec:
+      project: default
+      source: {repoURL: https://stefanprodan.github.io/podinfo, chart: podinfo, targetRevision: 7.1.0}
+      destination: {server: '{{.server}}', namespace: podinfo}
+      syncPolicy: {automated: {prune: true, selfHeal: true}, syncOptions: [CreateNamespace=true, ServerSideApply=true], retry: {limit: 5}}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: {name: stack-kps, namespace: argocd}
+spec:
+  goTemplate: true
+  generators: [{clusters: {selector: {matchLabels: {kwoi.dev/stack: "true"}}}}]
+  template:
+    metadata: {name: 'kps-{{.name}}', labels: {kwoi.dev/stack: "true"}}
+    spec:
+      project: default
+      source:
+        repoURL: https://prometheus-community.github.io/helm-charts
+        chart: kube-prometheus-stack
+        targetRevision: 96.9.1
+        helm:
+          valuesObject:
+            prometheusOperator: {admissionWebhooks: {enabled: false, patch: {enabled: false}}, tls: {enabled: false}}
+      destination: {server: '{{.server}}', namespace: monitoring}
+      syncPolicy: {automated: {prune: true, selfHeal: true}, syncOptions: [CreateNamespace=true, ServerSideApply=true], retry: {limit: 5}}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: {name: stack-eso, namespace: argocd}
+spec:
+  goTemplate: true
+  generators: [{clusters: {selector: {matchLabels: {kwoi.dev/stack: "true"}}}}]
+  template:
+    metadata: {name: 'eso-{{.name}}', labels: {kwoi.dev/stack: "true"}}
+    spec:
+      project: default
+      source: {repoURL: https://charts.external-secrets.io, chart: external-secrets, targetRevision: 3.0.0}
+      destination: {server: '{{.server}}', namespace: external-secrets}
+      syncPolicy: {automated: {prune: true, selfHeal: true}, syncOptions: [CreateNamespace=true, ServerSideApply=true], retry: {limit: 5}}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: {name: stack-cert-manager, namespace: argocd}
+spec:
+  goTemplate: true
+  generators: [{clusters: {selector: {matchLabels: {kwoi.dev/stack: "true"}}}}]
+  template:
+    metadata: {name: 'cm-{{.name}}', labels: {kwoi.dev/stack: "true"}}
+    spec:
+      project: default
+      source:
+        repoURL: https://charts.jetstack.io
+        chart: cert-manager
+        targetRevision: v1.22.0
+        helm: {valuesObject: {crds: {enabled: true}, startupapicheck: {enabled: false}}}
+      destination: {server: '{{.server}}', namespace: cert-manager}
+      syncPolicy: {automated: {prune: true, selfHeal: true}, syncOptions: [CreateNamespace=true, ServerSideApply=true], retry: {limit: 5}}
