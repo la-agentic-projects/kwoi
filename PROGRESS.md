@@ -76,12 +76,13 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
   `kwoi-ref` for compatibility tests).
 - Argo CD at ≥1,000 clusters needs `examples/argocd/scale-tuning.yaml` (resource.inclusions).
 
-## Next eligible tasks (M6, see ROADMAP.md)
+## Next eligible tasks (M6, order and dependencies in ROADMAP.md)
 
-1. Open: verify the Sveltos `policyRefs` switch conflict (`SVELTOS_UPDATE=spec`) against a real cluster.
-2. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
-3. Optional stored-JSON compression if memory at 15k clusters must drop further.
-4. Declarative LifecycleRule format (KWOK-Stage-like).
+1. Task 18: verify the Sveltos policyRefs conflict against the real reference cluster.
+2. Task 19: Flux CD integration.
+3. Tasks 14–17: failure and latency scenarios (§25), in this order.
+4. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
+   future: 23 etcd profile, 24 hybrid profiles.
 
 ## Reproduction
 
