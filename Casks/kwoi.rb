@@ -34,8 +34,9 @@ cask "kwoi" do
   binary "kwoi"
 
   postflight_steps do
-    if OS.mac?
-      system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/kwoi"]
+    on_macos do
+      run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{staged_path}}/kwoi"],
+          writable_paths: ["{{staged_path}}"]
     end
   end
 

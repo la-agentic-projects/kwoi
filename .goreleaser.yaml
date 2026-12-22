@@ -46,6 +46,7 @@ release:
 
 # Cask in this repository (Casks/kwoi.rb), so no separate tap repository is needed:
 #   brew tap la-agentic-projects/kwoi https://github.com/la-agentic-projects/kwoi
+#   brew trust la-agentic-projects/kwoi
 #   brew install --cask kwoi
 homebrew_casks:
   - name: kwoi
@@ -59,11 +60,13 @@ homebrew_casks:
       email: 41898282+github-actions[bot]@users.noreply.github.com
     commit_msg_template: "Homebrew cask for kwoi {{ .Tag }}"
     # The binaries are not notarized; drop the quarantine flag so macOS runs them.
+    # install_steps use Homebrew's declarative InstallSteps DSL (no Ruby, no #{staged_path}).
     hooks:
       post:
         install_steps: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/kwoi"]
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/kwoi"],
+                writable_paths: ["{{ "{{" }}staged_path{{ "}}" }}"]
           end
     repository:
       owner: la-agentic-projects

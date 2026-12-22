@@ -104,6 +104,7 @@ Install a release binary (Linux and macOS, amd64/arm64) with one of:
 ```bash
 # Homebrew (tap = this repository)
 brew tap la-agentic-projects/kwoi https://github.com/la-agentic-projects/kwoi
+brew trust la-agentic-projects/kwoi            # Homebrew ≥ 7 only loads casks from trusted taps
 brew install --cask kwoi
 
 # install script: verifies the SHA-256 checksum; KWOI_VERSION=v0.1.0 pins a release,
