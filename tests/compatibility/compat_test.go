@@ -261,6 +261,72 @@ func TestCompatibility(t *testing.T) {
 			r.Fields = map[string]any{"mutatingDelete": m.Code}
 			return r
 		}, []string{"mutatingDelete"}},
+		{"pod default tolerations", func(tg *target) result {
+			// DefaultTolerationSeconds admission: only the missing not-ready toleration is added.
+			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/pods", jsonCT, `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"tol"},
+"spec":{"tolerations":[{"key":"node.kubernetes.io/unreachable","operator":"Exists","effect":"NoExecute","tolerationSeconds":30}],
+"containers":[{"name":"c","image":"registry.k8s.io/pause:3.10"}]}}`)
+		}, []string{"spec.tolerations"}},
+		{"image pull failure and progress deadline", func(tg *target) result {
+			// Task 17: pulls from a .invalid registry fail; the rollout exceeds its deadline.
+			r := tg.do("POST", "/apis/apps/v1/namespaces/"+tg.ns+"/deployments", jsonCT, `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"pull"},
+"spec":{"replicas":1,"progressDeadlineSeconds":10,"selector":{"matchLabels":{"app":"pull"}},"template":{"metadata":{"labels":{"app":"pull"}},
+"spec":{"containers":[{"name":"c","image":"kwoi.invalid/missing:1"}]}}}}`)
+			if r.Code != http.StatusCreated {
+				return r
+			}
+			var d result
+			cond := func(t string) map[string]any {
+				cs, _ := field(d.Fields, "status", "conditions").([]any)
+				for _, c := range cs {
+					if m, _ := c.(map[string]any); m["type"] == t {
+						return m
+					}
+				}
+				return nil
+			}
+			for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Second) {
+				d = tg.do("GET", "/apis/apps/v1/namespaces/"+tg.ns+"/deployments/pull", "", "")
+				if c := cond("Progressing"); c != nil && c["reason"] == "ProgressDeadlineExceeded" {
+					break
+				}
+			}
+			pods := tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/pods?labelSelector=app%3Dpull", "", "")
+			items, _ := pods.Fields["items"].([]any)
+			out := map[string]any{"pods": len(items)}
+			for k, c := range map[string]map[string]any{"progressing": cond("Progressing"), "available": cond("Available")} {
+				if c != nil {
+					msg, _ := c["message"].(string)
+					if i, j := strings.Index(msg, `"`), strings.LastIndex(msg, `"`); i >= 0 && j > i {
+						msg = msg[:i] + `"RS"` + msg[j+1:] // ReplicaSet name
+					}
+					out[k] = fmt.Sprintf("%v/%v/%s", c["status"], c["reason"], msg)
+				}
+			}
+			out["unavailableReplicas"] = field(d.Fields, "status", "unavailableReplicas")
+			if len(items) == 1 {
+				p, _ := items[0].(map[string]any)
+				out["phase"] = field(p, "status", "phase")
+				conds, _ := field(p, "status", "conditions").([]any)
+				for _, c := range conds {
+					m, _ := c.(map[string]any)
+					out["pod"+fmt.Sprint(m["type"])] = fmt.Sprintf("%v/%v/%v", m["status"], m["reason"], m["message"])
+				}
+				css, _ := field(p, "status", "containerStatuses").([]any)
+				if len(css) == 1 {
+					cs, _ := css[0].(map[string]any)
+					reason := fmt.Sprint(field(cs, "state", "waiting", "reason"))
+					if reason == "ErrImagePull" || reason == "ImagePullBackOff" {
+						reason = "ErrImagePull|ImagePullBackOff" // alternates over time in both
+					}
+					out["waiting"] = reason
+					out["container"] = fmt.Sprintf("ready=%v started=%v restarts=%v imageID=%q", cs["ready"], cs["started"], cs["restartCount"], cs["imageID"])
+				}
+			}
+			d.Fields = out
+			return d
+		}, []string{"pods", "progressing", "available", "unavailableReplicas", "phase", "podReady", "podContainersReady", "podPodScheduled",
+			"podInitialized", "podPodReadyToStartContainers", "waiting", "container"}},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
 		}, []string{"message"}},
@@ -283,6 +349,11 @@ func TestCompatibility(t *testing.T) {
 			mismatches++
 		}
 		t.Logf("%-5s %-32s reference=%d/%s kwoi=%d/%s %v", status, sc.name, ref.Code, ref.Reason, got.Code, got.Reason, diffs)
+		if os.Getenv("KWOI_COMPAT_VERBOSE") != "" {
+			for _, f := range sc.compare {
+				t.Logf("        %s = %v", f, lookup(got.Fields, strings.Split(f, ".")))
+			}
+		}
 		if !ok {
 			t.Errorf("%s: status differs: reference %d %s, kwoi %d %s", sc.name, ref.Code, ref.Reason, got.Code, got.Reason)
 		}

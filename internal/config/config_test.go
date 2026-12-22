@@ -36,10 +36,26 @@ func TestParseInvalid(t *testing.T) {
 		"unknown":  strings.Replace(valid, "seed: 42", "seed: 42\n  bogus: 1", 1),
 		"kind":     strings.Replace(valid, "kind: Simulation", "kind: Other", 1),
 		"duration": strings.Replace(valid, "schedulingDelay: 100ms", "schedulingDelay: soon", 1),
+		"workload": strings.Replace(valid, "kubernetesVersion: v1.34.0}", "kubernetesVersion: v1.34.0, workload: {imagePullFailureRate: 2}}", 1),
+		"tolerate": strings.Replace(valid, "readinessDelay: 200ms}", "readinessDelay: 200ms, defaultTolerationSeconds: -1}", 1),
 	}
 	for name, doc := range cases {
 		if _, err := Parse([]byte(doc)); err == nil {
 			t.Errorf("%s: expected validation error", name)
 		}
+	}
+}
+
+func TestParseWorkloadFaults(t *testing.T) {
+	doc := strings.Replace(valid, "kubernetesVersion: v1.34.0}",
+		"kubernetesVersion: v1.34.0, workload: {notReadyNodes: 1, failingImages: ['nginx:1.99']}}", 1)
+	doc = strings.Replace(doc, "readinessDelay: 200ms}", "readinessDelay: 200ms, defaultTolerationSeconds: 30}", 1)
+	s, err := Parse([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := s.Spec.Clusters.Workload
+	if w == nil || w.NotReadyNodes != 1 || !w.ImageFails("nginx:1.99") || *s.Spec.Simulation.DefaultTolerationSeconds != 30 {
+		t.Fatalf("%+v %+v", w, s.Spec.Simulation)
 	}
 }

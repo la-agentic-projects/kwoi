@@ -8,6 +8,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/yaml"
+
+	"kwoi.dev/kwoi/internal/cluster"
 )
 
 const (
@@ -63,6 +65,9 @@ type ClustersSpec struct {
 	NamePrefix        string            `json:"namePrefix"`
 	KubernetesVersion string            `json:"kubernetesVersion,omitempty"`
 	Labels            map[string]string `json:"labels,omitempty"`
+	// Workload faults of every cluster (task 17): notReadyNodes, failingImages,
+	// imagePullFailureRate, seed.
+	Workload *cluster.WorkloadFaults `json:"workload,omitempty"`
 }
 
 type TopologySpec struct {
@@ -80,6 +85,9 @@ type SimulationSpec struct {
 	ReadinessDelay   *Duration `json:"readinessDelay,omitempty"`
 	TerminationDelay *Duration `json:"terminationDelay,omitempty"`
 	PodFailureRate   float64   `json:"podFailureRate,omitempty"`
+	// DefaultTolerationSeconds is added to new pods for the not-ready/unreachable NoExecute
+	// taints (kube-apiserver default 300): how long pods stay on an unreachable node.
+	DefaultTolerationSeconds *int64 `json:"defaultTolerationSeconds,omitempty"`
 }
 
 type MetricsSpec struct {
@@ -143,6 +151,12 @@ func (s *Simulation) Validate() error {
 	}
 	if sim.Workers < 0 {
 		errs = append(errs, "spec.simulation.workers must be >= 0")
+	}
+	if t := sim.DefaultTolerationSeconds; t != nil && *t < 0 {
+		errs = append(errs, "spec.simulation.defaultTolerationSeconds must be >= 0")
+	}
+	if err := c.Workload.Validate(); err != nil {
+		errs = append(errs, "spec.clusters."+err.Error())
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("invalid simulation config: %v", errs)

@@ -97,8 +97,8 @@ HPA).
 
 | Resource | Behavior |
 |---|---|
-| Node | Created per cluster config; status (capacity, allocatable, conditions Ready, addresses, nodeInfo) set once. **No heartbeats/Leases.** |
-| Pod | Pending → scheduled (PodScheduled) → Running (containers running, IPs, startTime) → Ready, with configurable delays; deterministic failure probability → CrashLoopBackOff with exponential back-off (restartPolicy Always/OnFailure) or Failed (Never). Graceful deletion honoured with configurable termination delay. Init containers, probes, resource accounting not simulated. |
+| Node | Created per cluster config; status (capacity, allocatable, conditions Ready, addresses, nodeInfo) set once. **No heartbeats/Leases.** Unreachable nodes (workload faults, below): conditions Unknown, `unreachable` taints, pods NotReady and evicted. |
+| Pod | Pending → scheduled (PodScheduled) → Running (containers running, IPs, startTime) → Ready, with configurable delays; deterministic failure probability → CrashLoopBackOff with exponential back-off (restartPolicy Always/OnFailure) or Failed (Never); failing image pulls → ErrImagePull/ImagePullBackOff (below). Graceful deletion honoured with configurable termination delay. New pods get the default not-ready/unreachable NoExecute tolerations (300 s, `--default-toleration-seconds`), like kube-apiserver's DefaultTolerationSeconds admission. Init containers, probes, resource accounting not simulated. |
 | Scheduler | Ready + schedulable nodes, nodeSelector, NoSchedule/NoExecute taints vs tolerations; deterministic hash choice. Affinity, topology spread, resource requests/capacity are **not** evaluated. |
 | ReplicaSet | Creates/deletes pods to match replicas; status replicas/ready/available (minReadySeconds)/observedGeneration. |
 | Deployment | New ReplicaSet per template (pod-template-hash differs from kube-controller-manager's value), RollingUpdate (maxSurge/maxUnavailable) and Recreate, rollback detection, revision annotations, revisionHistoryLimit cleanup, conditions Available/Progressing incl. ProgressDeadlineExceeded, paused. Proportional scaling during rollouts is simplified. |
@@ -133,6 +133,25 @@ stateDiagram-v2
 
 Deleting a pod in any state sets it to terminating; it is removed after `terminationDelay`.
 Pods never reach `Succeeded`, because no container runs and Jobs have no controller.
+
+### Workload failures (task 17)
+
+Failures that show in resource state, not as API errors. Set per cluster with
+`kwoi update cluster NAME --not-ready-nodes 1 --failing-images 'nginx:1.99' --image-pull-failure-rate 0.1`
+(`--clear-workload-faults` removes them), `workload` in the admin `ClusterSpec` or
+`spec.clusters.workload` in the Simulation file, or for a limited time with the scenario types
+`node-not-ready` and `image-pull-failure`.
+
+| Failure | Behavior (compared with kind v1.37) |
+|---|---|
+| Unreachable node (`notReadyNodes: N`, highest node indexes first) | The node's kubelet stops. Node conditions Ready, MemoryPressure, DiskPressure, PIDPressure → `Unknown`, reason `NodeStatusUnknown`, message `Kubelet stopped posting node status.`, heartbeat unchanged; taint `node.kubernetes.io/unreachable:NoSchedule`. Pods on the node: `Ready=False` (no reason), ContainersReady and container statuses unchanged. Nothing on the node progresses (no starts, readiness or finished terminations). Recovery restores the kubelet conditions, removes the taints, pods become Ready and pending terminations finish. Observed identically on kind by stopping the kubelet, except that kind needs node-monitor-grace-period (~40 s) first; KWOI applies it at once |
+| Eviction | While the cluster is not disrupted, the node also gets `unreachable:NoExecute`; pods are evicted after the shortest matching `tolerationSeconds` (no toleration: at once, none with seconds: never): condition `DisruptionTarget` (`DeletionByTaintManager`), graceful deletion. Without a kubelet they stay Terminating until the node is back; ReplicaSets replace them on healthy nodes. With all nodes unreachable (full disruption, also seen on single-node kind) or ≥ 55 % of more than 2 nodes in a cluster of at most 50 nodes (partial disruption) no NoExecute taint is set and nothing is evicted. Simplifications: the whole cluster is one zone, no eviction rate limits (kube-controller-manager taints 0.1 nodes/s, 0.01/s in partially disrupted large clusters) |
+| Image pull failure (`failingImages` patterns, `imagePullFailureRate`, registry hosts ending in `.invalid`) | Container waits with `ErrImagePull`, after 1 s `ImagePullBackOff` (`Back-off pulling image ...`); retried with a growing back-off (10 s to 5 min); pod `Pending` (Running if other containers run), Ready/ContainersReady `False` `ContainersNotReady` `containers with unready status: [c]`, no imageID/containerID. Matches kind in the reference comparison, including the Deployment's `ProgressDeadlineExceeded` |
+| Rollout failure | Deployments respect `progressDeadlineSeconds`: Progressing `False`/`ProgressDeadlineExceeded` when new pods do not become available (image pull failures, CrashLoopBackOff, unreachable nodes) |
+
+Not simulated: `CreateContainerConfigError` for missing ConfigMap/Secret references (would break
+charts that expect Secrets from Jobs, which do not run), memory/disk pressure evictions, kubelet
+heartbeats and Leases.
 
 ## Defaulting and validation
 
@@ -193,6 +212,8 @@ time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012).
 | `watch-disconnect` | Drop profile with `--rate` (default 1): open watches restart at once (`fault_profile`), new watches are cut within 60 s |
 | `cluster-removal` | Cluster deleted (404 for every path); `--recover` recreates it at the end with the same name, UID, token and configuration, but empty (bootstrapped again) |
 | `latency` (`simulate latency`) | Latency profile `--latency ± --jitter` |
+| `node-not-ready` | `--nodes N` (default 1) unreachable nodes per cluster ([workload failures](#workload-failures-task-17)) |
+| `image-pull-failure` | Pulls of `--images` patterns fail, or `--rate` (default 1) of all pulls |
 
 - Selection: `--prefix`, `--selector` (labels) and cluster names (`--clusters a,b`) filter;
   `--clusters N` then takes N of the matching clusters, chosen by `--seed`. The same seed and

@@ -34,6 +34,8 @@ type Config struct {
 	Available bool `json:"available"`
 	// Faults injects API latency, errors and timeouts (nil: none).
 	Faults *Faults `json:"faults,omitempty"`
+	// Workload injects unreachable nodes and image pull failures (nil: none).
+	Workload *WorkloadFaults `json:"workload,omitempty"`
 }
 
 // normalize validates the configuration and drops an empty fault profile.
@@ -46,6 +48,12 @@ func (cfg *Config) normalize() error {
 	}
 	if cfg.Faults.IsZero() {
 		cfg.Faults = nil
+	}
+	if err := cfg.Workload.Validate(); err != nil {
+		return err
+	}
+	if cfg.Workload.IsZero() {
+		cfg.Workload = nil
 	}
 	return nil
 }
@@ -82,6 +90,9 @@ type Cluster struct {
 	// faults is the active fault profile with its PRNG (nil: no faults); faultMu guards the PRNG.
 	faults  atomic.Pointer[faultState]
 	faultMu sync.Mutex
+
+	// workload is an immutable copy of config.Workload for lock-free reads by the engine.
+	workload atomic.Pointer[WorkloadFaults]
 }
 
 // Resources returns the cluster's current resource view (base + custom resources).
@@ -126,6 +137,7 @@ func (c *Cluster) Config() Config {
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
 	cfg.Faults = copyFaults(cfg.Faults)
+	cfg.Workload = copyWorkload(cfg.Workload)
 	return cfg
 }
 
@@ -204,6 +216,7 @@ func (r *Registry) Defaults() Config {
 	d.Labels = copyMap(d.Labels)
 	d.Annotations = copyMap(d.Annotations)
 	d.Faults = copyFaults(d.Faults)
+	d.Workload = copyWorkload(d.Workload)
 	return d
 }
 
@@ -248,11 +261,13 @@ func (r *Registry) create(name string, cfg Config, uid, token string) (*Cluster,
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
 	cfg.Faults = copyFaults(cfg.Faults)
+	cfg.Workload = copyWorkload(cfg.Workload)
 	if uid == "" {
 		uid, token = string(uuid.NewUUID()), newToken()
 	}
 	c := &Cluster{Name: name, UID: uid, CreatedAt: time.Now(), token: token, config: cfg}
 	c.setFaultsLocked(cfg.Faults)
+	c.workload.Store(copyWorkload(cfg.Workload))
 	c.view.Store(r.base.BaseView())
 	c.Store = memory.NewClusterStore(r.base.Len(), r.storeOpts, r.hooks.StoreHook, c)
 	r.mu.Lock()
@@ -308,6 +323,7 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
 	cfg.Faults = copyFaults(cfg.Faults)
+	cfg.Workload = copyWorkload(cfg.Workload)
 	if err := fn(&cfg); err != nil {
 		c.mu.Unlock()
 		return nil, err
@@ -320,6 +336,7 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 		c.setFaultsLocked(cfg.Faults)
 	}
 	c.config = cfg
+	c.workload.Store(copyWorkload(cfg.Workload))
 	c.mu.Unlock()
 	if old.Available && !cfg.Available {
 		c.Store.TerminateWatches("cluster_unavailable")

@@ -3,6 +3,7 @@ package simulation
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -25,7 +26,23 @@ const (
 	stepCrashLoop
 	stepTerminating
 	stepDone
+	stepImagePull // waiting on ErrImagePull / ImagePullBackOff (task 17)
 )
+
+// Image pull failure reasons, as reported by the kubelet.
+const (
+	reasonErrImagePull     = "ErrImagePull"
+	reasonImagePullBackOff = "ImagePullBackOff"
+)
+
+func pullWaiting(p *corev1.Pod) string {
+	for _, cs := range p.Status.ContainerStatuses {
+		if w := cs.State.Waiting; w != nil && (w.Reason == reasonErrImagePull || w.Reason == reasonImagePullBackOff) {
+			return w.Reason
+		}
+	}
+	return ""
+}
 
 func podStep(p *corev1.Pod) int {
 	switch {
@@ -35,6 +52,8 @@ func podStep(p *corev1.Pod) int {
 		return stepDone
 	case p.Spec.NodeName == "":
 		return stepUnscheduled
+	case pullWaiting(p) != "":
+		return stepImagePull
 	case p.Status.Phase == corev1.PodPending:
 		return stepScheduled
 	}
@@ -72,8 +91,16 @@ func (e *Engine) syncPod(k key) error {
 	}
 	pod := obj.(*corev1.Pod)
 	step := podStep(pod)
+	if step != stepUnscheduled && step != stepDone && k.c.NodeUnreachable(e.cfg.NodeNamePrefix, pod.Spec.NodeName) {
+		// The node's kubelet is stopped: nothing progresses until it is back (the node
+		// lifecycle controller re-enqueues the pod).
+		e.steps.forget(k)
+		return nil
+	}
 	var delay time.Duration
 	switch step {
+	case stepImagePull:
+		delay = pullBackoff(pod)
 	case stepUnscheduled:
 		delay = e.cfg.SchedulingDelay
 	case stepScheduled:
@@ -113,6 +140,38 @@ func (e *Engine) syncPod(k key) error {
 		return p, nil
 	})
 	return err
+}
+
+// pullBackoff is the wait before the next pull state change: ErrImagePull turns into
+// ImagePullBackOff after a second; pulls are retried with a back-off that grows with the
+// time since the pod started (10 s up to 5 min, like the kubelet's image back-off).
+func pullBackoff(p *corev1.Pod) time.Duration {
+	if pullWaiting(p) == reasonErrImagePull {
+		return time.Second
+	}
+	since := time.Duration(0)
+	if p.Status.StartTime != nil {
+		since = time.Since(p.Status.StartTime.Time)
+	}
+	return min(max(10*time.Second, since/2), 5*time.Minute)
+}
+
+// pullFails decides whether the image pull of container c fails (pattern, .invalid registry
+// or seeded rate). Deterministic per cluster, pod and container.
+func (e *Engine) pullFails(k key, p *corev1.Pod, c corev1.Container) bool {
+	w := k.c.Workload()
+	if w.ImageFails(c.Image) {
+		return true
+	}
+	if w == nil || w.ImagePullFailureRate <= 0 {
+		return false
+	}
+	seed := w.Seed
+	if seed == 0 {
+		seed = e.cfg.Seed
+	}
+	h := registry.Hash64(seed, k.c.Name, p.Namespace, p.Name, "pull", c.Name)
+	return float64(h%1_000_000)/1_000_000 < w.ImagePullFailureRate
 }
 
 func crashBackoff(p *corev1.Pod) time.Duration {
@@ -157,8 +216,21 @@ func (e *Engine) podIP(k key, _ *corev1.Pod) string {
 // advance mutates the pod status for the transition out of step.
 func (e *Engine) advance(k key, p *corev1.Pod, step int) {
 	now := metav1.NewTime(time.Now().Truncate(time.Second))
+	if step == stepImagePull && pullWaiting(p) == reasonErrImagePull {
+		for i := range p.Status.ContainerStatuses {
+			cs := &p.Status.ContainerStatuses[i]
+			if w := cs.State.Waiting; w != nil && w.Reason == reasonErrImagePull {
+				w.Reason = reasonImagePullBackOff
+				w.Message = fmt.Sprintf("Back-off pulling image %q: ErrImagePull: %s", cs.Image, pullErrorMessage(cs.Image))
+			}
+		}
+		return
+	}
+	if (step == stepScheduled || step == stepImagePull) && e.failPulls(k, p, now) {
+		return
+	}
 	switch step {
-	case stepScheduled, stepCrashLoop:
+	case stepScheduled, stepCrashLoop, stepImagePull:
 		restarts := int32(0)
 		for _, cs := range p.Status.ContainerStatuses {
 			restarts = max(restarts, cs.RestartCount)
@@ -212,6 +284,65 @@ func (e *Engine) advance(k key, p *corev1.Pod, step int) {
 		setCondition(p, corev1.ContainersReady, corev1.ConditionTrue, "", now)
 		setCondition(p, corev1.PodReady, corev1.ConditionTrue, "", now)
 	}
+}
+
+func pullErrorMessage(image string) string {
+	return fmt.Sprintf("rpc error: code = NotFound desc = failed to pull and unpack image %q: simulated image pull failure (kwoi)", image)
+}
+
+// failPulls reports image pull failures at container start: failing containers wait with
+// ErrImagePull, the others run; the pod stays Pending while no container runs.
+func (e *Engine) failPulls(k key, p *corev1.Pod, now metav1.Time) bool {
+	failing := map[string]bool{}
+	for _, c := range p.Spec.Containers {
+		if e.pullFails(k, p, c) {
+			failing[c.Name] = true
+		}
+	}
+	if len(failing) == 0 {
+		return false
+	}
+	if p.Status.StartTime == nil {
+		p.Status.StartTime = &now
+	}
+	p.Status.HostIP = e.nodeIP(k, p.Spec.NodeName)
+	p.Status.HostIPs = []corev1.HostIP{{IP: p.Status.HostIP}}
+	if p.Status.PodIP == "" {
+		p.Status.PodIP = e.podIP(k, p)
+		p.Status.PodIPs = []corev1.PodIP{{IP: p.Status.PodIP}}
+	}
+	setCondition(p, corev1.PodReadyToStartContainers, corev1.ConditionTrue, "", now)
+	setCondition(p, corev1.PodInitialized, corev1.ConditionTrue, "", now)
+	var unready []string
+	p.Status.ContainerStatuses = containerStatuses(p, func(c corev1.Container) corev1.ContainerState {
+		if failing[c.Name] {
+			return corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reasonErrImagePull, Message: pullErrorMessage(c.Image)}}
+		}
+		return corev1.ContainerState{Running: &corev1.ContainerStateRunning{StartedAt: now}}
+	}, false, 0)
+	running := false
+	for i := range p.Status.ContainerStatuses {
+		cs := &p.Status.ContainerStatuses[i]
+		if failing[cs.Name] {
+			cs.ImageID, cs.ContainerID = "", ""
+		} else {
+			running = true
+		}
+		unready = append(unready, cs.Name)
+	}
+	p.Status.Phase = corev1.PodPending
+	if running {
+		p.Status.Phase = corev1.PodRunning
+	}
+	msg := fmt.Sprintf("containers with unready status: [%s]", strings.Join(unready, " "))
+	setCondition(p, corev1.ContainersReady, corev1.ConditionFalse, "ContainersNotReady", now)
+	setCondition(p, corev1.PodReady, corev1.ConditionFalse, "ContainersNotReady", now)
+	for i := range p.Status.Conditions {
+		if t := p.Status.Conditions[i].Type; t == corev1.ContainersReady || t == corev1.PodReady {
+			p.Status.Conditions[i].Message = msg
+		}
+	}
+	return true
 }
 
 func containerStatuses(p *corev1.Pod, state func(corev1.Container) corev1.ContainerState, ready bool, restarts int32) []corev1.ContainerStatus {

@@ -80,6 +80,9 @@ func (e *Engine) syncNodePool(k key) error {
 	for n := range have {
 		extra = append(extra, n)
 	}
+	if err := e.reconcileManagedNodes(k, lr.Items, want); err != nil {
+		return err
+	}
 	sort.Strings(extra)
 	for _, n := range extra {
 		if _, _, err := e.reg.Delete(cs, e.nodes, "", n, registry.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
@@ -131,12 +134,7 @@ func (e *Engine) syncNode(k key) error {
 		}
 		n.Status = corev1.NodeStatus{
 			Capacity: capacity, Allocatable: capacity.DeepCopy(), Phase: corev1.NodeRunning,
-			Conditions: []corev1.NodeCondition{
-				{Type: corev1.NodeMemoryPressure, Status: corev1.ConditionFalse, Reason: "KubeletHasSufficientMemory", Message: "kubelet has sufficient memory available", LastHeartbeatTime: now, LastTransitionTime: now},
-				{Type: corev1.NodeDiskPressure, Status: corev1.ConditionFalse, Reason: "KubeletHasNoDiskPressure", Message: "kubelet has no disk pressure", LastHeartbeatTime: now, LastTransitionTime: now},
-				{Type: corev1.NodePIDPressure, Status: corev1.ConditionFalse, Reason: "KubeletHasSufficientPID", Message: "kubelet has sufficient PID available", LastHeartbeatTime: now, LastTransitionTime: now},
-				{Type: corev1.NodeReady, Status: corev1.ConditionTrue, Reason: "KubeletReady", Message: "kubelet is posting ready status (simulated by kwoi)", LastHeartbeatTime: now, LastTransitionTime: now},
-			},
+			Conditions: kubeletConditions(now),
 			Addresses: []corev1.NodeAddress{
 				{Type: corev1.NodeInternalIP, Address: fmt.Sprintf("172.18.%d.%d", (idx/250)%256, idx%250+2)},
 				{Type: corev1.NodeHostName, Address: n.Name},
@@ -150,6 +148,9 @@ func (e *Engine) syncNode(k key) error {
 		}
 		return n, nil
 	})
+	if err == nil && k.c.NodeUnreachable(e.cfg.NodeNamePrefix, k.name) {
+		e.add(key{c: k.c, kind: ctrlNodePool}) // initialized: now apply the stopped kubelet
+	}
 	return err
 }
 

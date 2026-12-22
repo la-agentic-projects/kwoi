@@ -34,10 +34,14 @@ const (
 	WatchDisconnect = "watch-disconnect" // open and new watches are cut abruptly at Rate
 	ClusterRemoval  = "cluster-removal"  // clusters are deleted; with Recover recreated at the end
 	Latency         = "latency"          // every request is delayed by Latency ± Jitter
+	// Workload failures (task 17): visible in resource state, not as API errors.
+	NodeNotReady     = "node-not-ready"     // Nodes nodes per cluster lose their kubelet
+	ImagePullFailure = "image-pull-failure" // pulls of Images (or a Rate of all pulls) fail
 )
 
 // Types lists all scenario types.
-var Types = []string{APIUnreachable, HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect, ClusterRemoval, Latency}
+var Types = []string{APIUnreachable, HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect, ClusterRemoval, Latency,
+	NodeNotReady, ImagePullFailure}
 
 // DefaultMaxActive bounds the number of concurrently active scenarios.
 const DefaultMaxActive = 100
@@ -63,6 +67,11 @@ type Spec struct {
 	Jitter  metav1.Duration `json:"jitter,omitzero"`
 	// Recover recreates removed clusters (same name, UID and token, fresh state) at the end.
 	Recover bool `json:"recover,omitempty"`
+	// Nodes is the number of unreachable nodes per cluster for node-not-ready (default 1).
+	Nodes int `json:"nodes,omitempty"`
+	// Images are image patterns (path.Match) whose pulls fail for image-pull-failure; without
+	// Images, Rate (default 1) of all pulls fail.
+	Images []string `json:"images,omitempty"`
 }
 
 // Scenario is an active scenario.
@@ -123,11 +132,11 @@ func invalid(format string, a ...any) error {
 // validate checks the spec and returns the per-type fault to apply.
 func (s *Spec) validate() error {
 	switch s.Type {
-	case HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect:
+	case HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect, ImagePullFailure:
 		if s.Rate < 0 || s.Rate > 1 {
 			return invalid("rate must be between 0 and 1")
 		}
-	case APIUnreachable, ClusterRemoval, Latency:
+	case APIUnreachable, ClusterRemoval, Latency, NodeNotReady:
 		if s.Rate != 0 {
 			return invalid("rate does not apply to %s", s.Type)
 		}
@@ -144,6 +153,18 @@ func (s *Spec) validate() error {
 	if s.Latency.Duration < 0 || s.Jitter.Duration < 0 || s.Duration.Duration < 0 {
 		return invalid("durations must not be negative")
 	}
+	if s.Nodes < 0 || (s.Nodes != 0 && s.Type != NodeNotReady) {
+		return invalid("nodes applies only to node-not-ready and must be > 0")
+	}
+	if len(s.Images) > 0 && s.Type != ImagePullFailure {
+		return invalid("images applies only to image-pull-failure")
+	}
+	if s.Type == ImagePullFailure && len(s.Images) > 0 && s.Rate != 0 {
+		return invalid("give images or rate, not both")
+	}
+	if err := (&cluster.WorkloadFaults{FailingImages: s.Images}).Validate(); err != nil {
+		return invalid("%v", err)
+	}
 	if s.Recover && s.Type != ClusterRemoval {
 		return invalid("recover applies only to cluster-removal")
 	}
@@ -156,6 +177,29 @@ func (s *Spec) validate() error {
 		}
 	}
 	return nil
+}
+
+// workload returns the workload faults for one cluster, keeping unrelated settings of prev.
+func (s *Spec) workload(name string, prev *cluster.WorkloadFaults) *cluster.WorkloadFaults {
+	w := &cluster.WorkloadFaults{}
+	if prev != nil {
+		*w = *prev
+		w.FailingImages = append([]string(nil), prev.FailingImages...)
+	}
+	switch s.Type {
+	case NodeNotReady:
+		w.NotReadyNodes = max(s.Nodes, 1)
+	case ImagePullFailure:
+		w.Seed = clusterSeed(s.Seed, name)
+		if len(s.Images) > 0 {
+			w.FailingImages = append(w.FailingImages, s.Images...)
+		} else if s.Rate > 0 {
+			w.ImagePullFailureRate = s.Rate
+		} else {
+			w.ImagePullFailureRate = 1
+		}
+	}
+	return w
 }
 
 // faults returns the fault profile for one cluster (nil for outage and removal).
@@ -337,6 +381,10 @@ func (m *Manager) apply(a *active, name string) error {
 		if _, err := m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Available = false; return nil }); err != nil {
 			return err
 		}
+	case NodeNotReady, ImagePullFailure:
+		if _, err := m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Workload = a.Spec.workload(name, cfg.Workload); return nil }); err != nil {
+			return err
+		}
 	default:
 		f := a.Spec.faults(name)
 		if _, err := m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Faults = f; return nil }); err != nil {
@@ -378,6 +426,8 @@ func (m *Manager) revertLocked(a *active) {
 			}
 		case APIUnreachable:
 			_, _ = m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Available = sv.cfg.Available; return nil })
+		case NodeNotReady, ImagePullFailure:
+			_, _ = m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Workload = sv.cfg.Workload; return nil })
 		default:
 			_, _ = m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Faults = sv.cfg.Faults; return nil })
 		}

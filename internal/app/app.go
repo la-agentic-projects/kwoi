@@ -54,6 +54,9 @@ func (c *Config) ApplySimulation(s *config.Simulation) {
 	if s.Spec.Clusters.Labels != nil {
 		c.ClusterDefaults.Labels = s.Spec.Clusters.Labels
 	}
+	if s.Spec.Clusters.Workload != nil {
+		c.ClusterDefaults.Workload = s.Spec.Clusters.Workload
+	}
 	sim := s.Spec.Simulation
 	if sim.Workers > 0 {
 		c.Simulation.Workers = sim.Workers
@@ -71,6 +74,9 @@ func (c *Config) ApplySimulation(s *config.Simulation) {
 		c.Simulation.TerminationDelay = sim.TerminationDelay.Duration
 	}
 	c.Simulation.PodFailureRate = sim.PodFailureRate
+	if sim.DefaultTolerationSeconds != nil {
+		c.Simulation.DefaultTolerationSeconds = *sim.DefaultTolerationSeconds
+	}
 }
 
 // App is a running simulator.
@@ -93,6 +99,8 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	cat := resources.DefaultCatalog()
 	reg := registry.New(cat)
 	reg.Seed = cfg.Simulation.Seed
+	reg.NotReadyTolerationSeconds = cfg.Simulation.DefaultTolerationSeconds
+	reg.UnreachableTolerationSeconds = cfg.Simulation.DefaultTolerationSeconds
 	eng := simulation.New(cfg.Simulation, reg, log)
 	clusters := cluster.NewRegistry(cat, cfg.Store, cfg.ClusterDefaults, eng.ClusterHooks())
 	cfg.API.Logger = log

@@ -40,13 +40,16 @@ type Config struct {
 	NodeNamePrefix     string
 	ContainerRuntime   string
 	DefaultNodeVersion string
+	// DefaultTolerationSeconds is added to new pods as not-ready/unreachable NoExecute
+	// tolerations (kube-apiserver's DefaultTolerationSeconds admission, default 300).
+	DefaultTolerationSeconds int64
 }
 
 // DefaultConfig returns defaults suitable for interactive use.
 func DefaultConfig() Config {
 	return Config{Seed: 1, Workers: 8, SchedulingDelay: 100 * time.Millisecond, PodStartupDelay: 500 * time.Millisecond,
 		ReadinessDelay: 200 * time.Millisecond, NodeCPU: "8", NodeMemory: "32Gi", NodePods: "110",
-		NodeNamePrefix: "kwoi-node", ContainerRuntime: "kwoi://simulated"}
+		NodeNamePrefix: "kwoi-node", ContainerRuntime: "kwoi://simulated", DefaultTolerationSeconds: 300}
 }
 
 type ctrl uint8
@@ -58,13 +61,14 @@ const (
 	ctrlNode
 	ctrlNodePool
 	ctrlNamespace
-	ctrlGC         // object deleted: handle dependents of UID
-	ctrlOwnerFinal // terminating owner with orphan/foreground finalizers
-	ctrlCRD        // per-cluster CustomResourceDefinition controller
+	ctrlGC            // object deleted: handle dependents of UID
+	ctrlOwnerFinal    // terminating owner with orphan/foreground finalizers
+	ctrlCRD           // per-cluster CustomResourceDefinition controller
+	ctrlNodeLifecycle // pods of a node whose kubelet stopped or came back (task 17)
 	numCtrls
 )
 
-var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd"}
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle"}
 
 // key identifies a unit of work. Keys are de-duplicated by the queue.
 type key struct {
@@ -250,6 +254,8 @@ func (e *Engine) process(k key) error {
 		return e.syncOwnerFinalizers(k)
 	case ctrlCRD:
 		return e.syncCRDs(k)
+	case ctrlNodeLifecycle:
+		return e.syncNodeLifecycle(k)
 	}
 	return nil
 }

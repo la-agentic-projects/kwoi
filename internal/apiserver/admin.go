@@ -52,6 +52,8 @@ type ClusterSpec struct {
 	Available         *bool             `json:"available,omitempty"`
 	// Faults replaces the fault profile; an empty profile ({}) removes it.
 	Faults *cluster.Faults `json:"faults,omitempty"`
+	// Workload replaces the workload faults (task 17); an empty value ({}) removes them.
+	Workload *cluster.WorkloadFaults `json:"workload,omitempty"`
 }
 
 // BulkCreate creates Count clusters named fmt.Sprintf("%s-%05d", Prefix, Start+i).
@@ -115,6 +117,9 @@ func (spec *ClusterSpec) apply(cfg *cluster.Config) {
 	}
 	if spec.Faults != nil {
 		cfg.Faults = spec.Faults
+	}
+	if spec.Workload != nil {
+		cfg.Workload = spec.Workload
 	}
 }
 

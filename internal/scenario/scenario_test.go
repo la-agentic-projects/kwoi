@@ -286,3 +286,62 @@ func TestThousandClusterScenarioTiming(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkloadScenarios(t *testing.T) {
+	r := newRegistry(t, 4)
+	if _, err := r.Update("c-0000", func(cfg *cluster.Config) error {
+		cfg.Workload = &cluster.WorkloadFaults{FailingImages: []string{"keep:*"}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m := newManager(r)
+	nn, err := m.Start(Spec{Type: NodeNotReady, Names: []string{"c-0000", "c-0001"}, Nodes: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c0, _ := r.Get("c-0000")
+	if w := c0.Workload(); w == nil || w.NotReadyNodes != 2 || len(w.FailingImages) != 1 {
+		t.Fatalf("node-not-ready must keep other workload settings: %+v", w)
+	}
+	ip, err := m.Start(Spec{Type: ImagePullFailure, Names: []string{"c-0002"}, Images: []string{"bad:*"}, Seed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, _ := r.Get("c-0002")
+	if w := c2.Workload(); w == nil || !w.ImageFails("bad:1") || w.ImageFails("good:1") || w.Seed == 0 {
+		t.Fatalf("image-pull-failure: %+v", w)
+	}
+	rate, err := m.Start(Spec{Type: ImagePullFailure, Names: []string{"c-0003"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c3, _ := r.Get("c-0003"); c3.Workload().ImagePullFailureRate != 1 {
+		t.Fatal("image-pull-failure without images must fail all pulls")
+	}
+	for _, id := range []string{nn.ID, ip.ID, rate.ID} {
+		if err := m.Stop(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w := c0.Workload(); w == nil || w.NotReadyNodes != 0 || len(w.FailingImages) != 1 {
+		t.Fatalf("revert must restore the manual workload settings: %+v", w)
+	}
+	for _, n := range []string{"c-0001", "c-0002", "c-0003"} {
+		if c, _ := r.Get(n); c.Workload() != nil {
+			t.Fatalf("%s not reverted: %+v", n, c.Workload())
+		}
+	}
+	for name, s := range map[string]Spec{
+		"nodes on 503":     {Type: HTTP503, Nodes: 1},
+		"images on 503":    {Type: HTTP503, Images: []string{"x"}},
+		"images and rate":  {Type: ImagePullFailure, Images: []string{"x"}, Rate: 0.5},
+		"bad pattern":      {Type: ImagePullFailure, Images: []string{"["}},
+		"negative nodes":   {Type: NodeNotReady, Nodes: -1},
+		"rate on notready": {Type: NodeNotReady, Rate: 0.5},
+	} {
+		if _, err := m.Start(s); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: want ErrInvalid, got %v", name, err)
+		}
+	}
+}

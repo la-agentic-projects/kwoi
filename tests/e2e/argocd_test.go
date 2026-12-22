@@ -451,6 +451,41 @@ func TestArgoCDScenarios(t *testing.T) {
 		waitApp(t, apps(0), 3*time.Minute, func(s appStatus) bool { return synced(s) && s.conditions == "" }, "Synced+Healthy after the scenario")
 	})
 
+	t.Run("workload-failures", func(t *testing.T) {
+		// Task 17. (1) A rollout to an image whose pull fails: Argo CD reports the Application
+		// Progressing, then Degraded once the Deployment exceeds its progress deadline.
+		sc, err := admin.StartScenario(scenario.Spec{Type: scenario.ImagePullFailure, Names: []string{cl}, Images: []string{"nginx:1.99"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gitCommit(t, "app-1: unpullable image, 10s progress deadline",
+			`sed -i -e 's/nginx:1.27/nginx:1.99/' -e 's/^  replicas: 3$/  replicas: 3\n  progressDeadlineSeconds: 10/' apps/app-1/deployment.yaml`)
+		refresh(t, apps(1))
+		waitApp(t, apps(1), 3*time.Minute, func(s appStatus) bool { return s.sync == "Synced" && s.health == "Degraded" }, "Synced+Degraded (ProgressDeadlineExceeded)")
+		if err := admin.StopScenario(sc.ID); err != nil {
+			t.Fatal(err)
+		}
+		gitCommit(t, "app-1: pullable image", `sed -i 's/nginx:1.99/nginx:1.27/' apps/app-1/deployment.yaml`)
+		refresh(t, apps(1))
+		waitApp(t, apps(1), 3*time.Minute, synced, "Synced+Healthy after fixing the image")
+
+		// (2) All nodes lose their kubelet (full disruption: pods NotReady, no evictions): the
+		// Deployments lose availability and Argo CD reports Progressing; recovery -> Healthy.
+		sc, err = admin.StartScenario(scenario.Spec{Type: scenario.NodeNotReady, Names: []string{cl}, Nodes: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitApp(t, apps(2), 3*time.Minute, func(s appStatus) bool { return s.health == "Progressing" || s.health == "Degraded" },
+			"Progressing/Degraded while all nodes are NotReady")
+		if d := deployment(t, sim, "app-2"); d.Status.AvailableReplicas != 0 {
+			t.Fatalf("pods on unreachable nodes must not be available: %+v", d.Status)
+		}
+		if err := admin.StopScenario(sc.ID); err != nil {
+			t.Fatal(err)
+		}
+		waitApp(t, apps(2), 3*time.Minute, synced, "Synced+Healthy after node recovery")
+	})
+
 	t.Run("cluster-deletion", func(t *testing.T) {
 		// A deleted cluster answers 404 for every path; Argo CD must stop reporting the
 		// Application as Synced+Healthy (observed: OutOfSync/Missing).

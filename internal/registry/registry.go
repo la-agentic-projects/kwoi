@@ -40,13 +40,42 @@ type Registry struct {
 	Now func() time.Time
 	// Seed makes generated names and synthetic addresses reproducible.
 	Seed int64
+	// NotReadyTolerationSeconds and UnreachableTolerationSeconds are added to new pods as
+	// NoExecute tolerations, like kube-apiserver's DefaultTolerationSeconds admission plugin
+	// (--default-not-ready-toleration-seconds, --default-unreachable-toleration-seconds).
+	NotReadyTolerationSeconds, UnreachableTolerationSeconds int64
 
 	ssa *ssa
 }
 
+// DefaultTolerationSeconds is kube-apiserver's default for both toleration flags.
+const DefaultTolerationSeconds = 300
+
 // New creates a registry.
 func New(c *resources.Catalog) *Registry {
-	return &Registry{Catalog: c, Now: time.Now}
+	return &Registry{Catalog: c, Now: time.Now, NotReadyTolerationSeconds: DefaultTolerationSeconds,
+		UnreachableTolerationSeconds: DefaultTolerationSeconds}
+}
+
+// addDefaultTolerations mirrors the DefaultTolerationSeconds admission plugin: pods that do not
+// tolerate the not-ready/unreachable NoExecute taints get tolerations with a time limit.
+func (r *Registry) addDefaultTolerations(pod *corev1.Pod) {
+	notReady, unreachable := false, false
+	for _, t := range pod.Spec.Tolerations {
+		noExec := t.Effect == corev1.TaintEffectNoExecute || t.Effect == ""
+		notReady = notReady || (noExec && (t.Key == corev1.TaintNodeNotReady || t.Key == ""))
+		unreachable = unreachable || (noExec && (t.Key == corev1.TaintNodeUnreachable || t.Key == ""))
+	}
+	if !notReady {
+		s := r.NotReadyTolerationSeconds
+		pod.Spec.Tolerations = append(pod.Spec.Tolerations, corev1.Toleration{Key: corev1.TaintNodeNotReady,
+			Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoExecute, TolerationSeconds: &s})
+	}
+	if !unreachable {
+		s := r.UnreachableTolerationSeconds
+		pod.Spec.Tolerations = append(pod.Spec.Tolerations, corev1.Toleration{Key: corev1.TaintNodeUnreachable,
+			Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoExecute, TolerationSeconds: &s})
+	}
 }
 
 func (r *Registry) now() metav1.Time { return metav1.NewTime(r.Now().Truncate(time.Second)) }
@@ -135,6 +164,7 @@ func (r *Registry) Create(cs *memory.ClusterStore, res *resources.Resource, obj 
 			pod.Spec.ServiceAccountName = "default"
 		}
 		pod.Spec.DeprecatedServiceAccount = pod.Spec.ServiceAccountName
+		r.addDefaultTolerations(pod)
 	}
 	if svc, ok := obj.(*corev1.Service); ok {
 		allocateServiceIPs(svc, r.Seed, m.GetNamespace(), m.GetName())
