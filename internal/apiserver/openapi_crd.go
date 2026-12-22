@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"weak"
 
 	openapiv2 "github.com/google/gnostic-models/openapiv2"
 	"google.golang.org/protobuf/proto"
@@ -21,9 +22,9 @@ import (
 // Documents are built per CRD set and shared by all clusters with the same view fingerprint,
 // so 1,000 clusters with identical CRDs cost one copy.
 
-const maxSharedOpenAPI = 256
-
-// openapiFor returns the OpenAPI documents for a cluster.
+// openapiFor returns the OpenAPI documents for a cluster. The cluster's view holds the
+// document; the shared map only holds weak pointers, so documents of CRD sets no live view
+// uses (for example intermediate sets while CRDs are installed one by one) are collected.
 func (s *Server) openapiFor(c *cluster.Cluster) *openAPI {
 	v := c.Resources()
 	if !v.HasCustom() {
@@ -31,9 +32,11 @@ func (s *Server) openapiFor(c *cluster.Cluster) *openAPI {
 	}
 	return v.Memo("openapi", func() any {
 		s.oaMu.Lock()
-		if d, ok := s.oaShared[v.Fingerprint]; ok {
-			s.oaMu.Unlock()
-			return d
+		if p, ok := s.oaShared[v.Fingerprint]; ok {
+			if d := p.Value(); d != nil {
+				s.oaMu.Unlock()
+				return d
+			}
 		}
 		s.oaMu.Unlock()
 		d, err := s.buildCustomOpenAPI(c, v)
@@ -43,13 +46,14 @@ func (s *Server) openapiFor(c *cluster.Cluster) *openAPI {
 		}
 		s.oaMu.Lock()
 		defer s.oaMu.Unlock()
-		if len(s.oaShared) >= maxSharedOpenAPI {
-			for k := range s.oaShared {
-				delete(s.oaShared, k)
-				break
+		if len(s.oaShared) >= 1024 { // drop collected entries
+			for k, p := range s.oaShared {
+				if p.Value() == nil {
+					delete(s.oaShared, k)
+				}
 			}
 		}
-		s.oaShared[v.Fingerprint] = d
+		s.oaShared[v.Fingerprint] = weak.Make(d)
 		return d
 	}).(*openAPI)
 }

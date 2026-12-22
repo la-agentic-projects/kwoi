@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"weak"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"golang.org/x/net/http2"
@@ -69,9 +70,10 @@ type Server struct {
 	// discShared caches discovery documents of clusters with identical CRD sets.
 	discMu     sync.Mutex
 	discShared map[string]*discoveryDocs
-	// oaShared caches OpenAPI documents (with CRD schemas) by view fingerprint.
+	// oaShared deduplicates OpenAPI documents (with CRD schemas) by view fingerprint; weak
+	// pointers: the documents are owned by the views that use them.
 	oaMu     sync.Mutex
-	oaShared map[string]*openAPI
+	oaShared map[string]weak.Pointer[openAPI]
 	log      *slog.Logger
 	http     *http.Server
 	ln       net.Listener
@@ -109,7 +111,7 @@ func New(opts Options, catalog *resources.Catalog, reg *registry.Registry, clust
 	reg.EnableServerSideApply(oa.v3Schemas)
 	s.disc = buildDiscovery(sourceFor(catalog.BaseView()))
 	s.discShared = map[string]*discoveryDocs{}
-	s.oaShared = map[string]*openAPI{}
+	s.oaShared = map[string]weak.Pointer[openAPI]{}
 	return s, nil
 }
 

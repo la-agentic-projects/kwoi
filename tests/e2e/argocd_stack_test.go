@@ -32,6 +32,8 @@ import (
 //	KWOI_STACK_STEPS          cluster counts, default 10,20,30,50,75,100
 //	KWOI_STACK_MEMORY_LIMIT   controller memory limit (e.g. 2Gi), "none" = unlimited (default)
 //	KWOI_STACK_SHARDS         controller replicas (default 1)
+//	KWOI_STACK_SHARDING       controller sharding algorithm: legacy (default), round-robin,
+//	                          consistent-hashing
 //	KWOI_STACK_LABEL          result file label (default derived from limit and shards)
 //	KWOI_STACK_STEP_TIMEOUT   per step (default 30m); KWOI_STACK_SETTLE (default 3m)
 //	KWOI_STACK_MIN_FREE       emergency stop below this node available memory (default 4Gi)
@@ -44,16 +46,17 @@ func TestArgoCDStack(t *testing.T) {
 	stepTimeout := envDuration(t, "KWOI_STACK_STEP_TIMEOUT", 30*time.Minute)
 	settle := envDuration(t, "KWOI_STACK_SETTLE", 3*time.Minute)
 	minFree := parseMiB(envOr("KWOI_STACK_MIN_FREE", "4Gi"))
-	label := envOr("KWOI_STACK_LABEL", fmt.Sprintf("limit-%s-shards-%d", strings.ToLower(limit), shards))
+	label := envOr("KWOI_STACK_LABEL", fmt.Sprintf("limit-%s-shards-%d-%s", strings.ToLower(limit), shards, envOr("KWOI_STACK_SHARDING", "legacy")))
 
 	cleanupStack(t)
-	configureController(t, limit, shards)
+	sharding := envOr("KWOI_STACK_SHARDING", "legacy")
+	configureController(t, limit, shards, sharding)
 	kubectl(t, "apply", "-f", filepath.Join("..", "..", "examples", "argocd", "stack", "applicationsets.yaml"))
 	if os.Getenv("KWOI_STACK_KEEP") != "1" {
 		t.Cleanup(func() { cleanupStack(t) })
 	}
 
-	run := &StackRun{Label: label, MemoryLimit: limit, Shards: shards, ArgoCDVersion: argoVersion(t), Started: time.Now().UTC(),
+	run := &StackRun{Label: label, MemoryLimit: limit, Shards: shards, Sharding: sharding, ArgoCDVersion: argoVersion(t), Started: time.Now().UTC(),
 		Charts: "podinfo 7.1.0, kube-prometheus-stack 96.9.1, external-secrets 3.0.0, cert-manager v1.22.0"}
 	defer writeStackRun(t, run)
 	baseRestarts := controllerRestarts(t)
@@ -127,6 +130,7 @@ type StackRun struct {
 	Label         string       `json:"label"`
 	MemoryLimit   string       `json:"controllerMemoryLimit"`
 	Shards        int          `json:"controllerShards"`
+	Sharding      string       `json:"shardingAlgorithm"`
 	ArgoCDVersion string       `json:"argocdVersion"`
 	Charts        string       `json:"charts"`
 	Started       time.Time    `json:"started"`
@@ -225,12 +229,12 @@ func argoVersion(t *testing.T) string {
 
 // configureController sets the controller's memory limit and shard count and waits for the
 // rollout. The request equals the limit so the scheduler reserves it.
-func configureController(t *testing.T, limit string, shards int) {
+func configureController(t *testing.T, limit string, shards int, sharding string) {
 	res := `{"limits":null,"requests":null}`
 	if limit != "none" {
 		res = fmt.Sprintf(`{"limits":{"memory":%q},"requests":{"memory":%q}}`, limit, limit)
 	}
-	patch := fmt.Sprintf(`{"spec":{"replicas":%d,"template":{"spec":{"containers":[{"name":"argocd-application-controller","resources":%s,"env":[{"name":"ARGOCD_CONTROLLER_REPLICAS","value":"%d"}]}]}}}}`, shards, res, shards)
+	patch := fmt.Sprintf(`{"spec":{"replicas":%d,"template":{"spec":{"containers":[{"name":"argocd-application-controller","resources":%s,"env":[{"name":"ARGOCD_CONTROLLER_REPLICAS","value":"%d"},{"name":"ARGOCD_CONTROLLER_SHARDING_ALGORITHM","value":%q,"valueFrom":null}]}]}}}}`, shards, res, shards, sharding)
 	kubectl(t, "-n", argoNS, "patch", "sts", "argocd-application-controller", "--type", "strategic", "-p", patch)
 	kubectl(t, "-n", argoNS, "rollout", "restart", "sts", "argocd-application-controller")
 	kubectl(t, "-n", argoNS, "rollout", "status", "sts", "argocd-application-controller", "--timeout=300s")

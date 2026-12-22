@@ -2,6 +2,8 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -115,5 +117,76 @@ func TestCustomResourceOpenAPI(t *testing.T) {
 		if strings.HasPrefix(def.GetName(), "dev.kwoi.monitoring") {
 			t.Fatal("custom definition leaked into another cluster's OpenAPI")
 		}
+	}
+}
+
+// TestCustomResourceOpenAPINoRetention: OpenAPI documents of CRD sets that no live cluster
+// uses are released (intermediate sets while CRDs are installed one by one, deleted clusters).
+func TestCustomResourceOpenAPINoRetention(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipped in -short mode")
+	}
+	// A large schema (~1.5 MB in v2+v3+protobuf per document) makes retention visible.
+	var props strings.Builder
+	for i := 0; i < 3000; i++ {
+		fmt.Fprintf(&props, "                f%04d: {type: string, description: %q}\n", i, strings.Repeat("x", 120))
+	}
+	crd := func(i int) string {
+		return fmt.Sprintf(`
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata: {name: big%[1]ds.retention.kwoi.dev}
+spec:
+  group: retention.kwoi.dev
+  scope: Namespaced
+  names: {plural: big%[1]ds, singular: big%[1]d, kind: Big%[1]d}
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            properties:
+%[2]s`, i, props.String())
+	}
+	heap := func() uint64 {
+		var ms runtime.MemStats
+		for i := 0; i < 3; i++ {
+			runtime.GC()
+		}
+		runtime.ReadMemStats(&ms)
+		return ms.HeapAlloc
+	}
+	base := heap()
+	for k := 0; k < 8; k++ {
+		c, rc := newCluster(t, 0)
+		cs, dc := clients(t, rc)
+		for i := 0; i < 5; i++ { // 5 intermediate CRD sets per cluster
+			installCRD(t, dc, crd(i))
+			eventually(t, 10*time.Second, "openapi has new CRD", func() (bool, error) {
+				doc, err := cs.Discovery().OpenAPISchema()
+				if err != nil {
+					return false, err
+				}
+				for _, d := range doc.GetDefinitions().GetAdditionalProperties() {
+					if d.GetName() == fmt.Sprintf("dev.kwoi.retention.v1.Big%d", i) {
+						return true, nil
+					}
+				}
+				return false, fmt.Errorf("Big%d not yet published", i)
+			})
+		}
+		if err := sim.Clusters.Delete(c.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after := heap()
+	t.Logf("heap: %.1f MiB before, %.1f MiB after 40 CRD sets on 8 deleted clusters", float64(base)/(1<<20), float64(after)/(1<<20))
+	if after > base+25<<20 {
+		t.Fatalf("OpenAPI documents retained: heap grew by %d MiB", (after-base)>>20)
 	}
 }
