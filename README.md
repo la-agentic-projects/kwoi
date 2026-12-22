@@ -37,8 +37,7 @@ KWOI simulates thousands of independent Kubernetes clusters, their nodes and wor
 single process. Every simulated cluster exposes its own stateful, Kubernetes-compatible HTTPS
 API that standard clients like `kubectl`, client-go, [Argo CD](https://argo-cd.readthedocs.io/) and the [Sveltos Addon Controller](https://github.com/projectsveltos/addon-controller) use unmodified.
 
-No kube-apiserver, etcd, kubelet or container runs per cluster. One shared API server,
-in-memory storage and one event-driven simulation engine serve all clusters.
+No kube-apiserver, etcd, kubelet or container runs per cluster.
 
 Use it to test software that talks to many Kubernetes clusters (GitOps, fleet management,
 operators) at a scale that would otherwise need thousands of real control planes.
@@ -50,6 +49,40 @@ operators) at a scale that would otherwise need thousands of real control planes
 - ⚙️ **Simulated lifecycle.** Pods, ReplicaSets and Deployments move through realistic status transitions without running containers.
 - 💤 **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
 - 📏 **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
+
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-shock.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-shock.png#gh-dark-mode-only" width="32" align="top" alt=""> Why KWOI
+
+Testing a GitOps hub or fleet controller against 1,000 clusters normally means running 1,000 control planes. KWOI replaces them with one process: one shared API server, in-memory storage and one simulation engine.
+
+> **KWOK removes the kubelets. KWOI removes the control planes too.**
+
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-shy.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-shy.png#gh-dark-mode-only" width="32" align="top" alt=""> How it compares
+
+| | kind | vCluster | KWOK (`kwokctl`) | KWOI |
+|---|---|---|---|---|
+| Control plane | real, per cluster | real, per cluster | real, per cluster | simulated, shared |
+| Nodes | real (containers) | from the host cluster | simulated | simulated |
+| Pods | run | run | status only | status only |
+| Best at | realistic local clusters | isolated tenants | many nodes per cluster | many clusters |
+
+Use KWOK when exact API server behavior matters or when 10 to 50 clusters are enough. Use KWOI when the number of clusters is the problem.
+
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-lol.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-lol.png#gh-dark-mode-only" width="32" align="top" alt=""> When to use KWOI
+
+KWOI fits when one controller manages many clusters through the Kubernetes API.
+
+| Fit | Use case |
+|---|---|
+| ✅ Great | Scaling GitOps hubs such as Argo CD, or Sveltos in centralized agent mode |
+| ✅ Great | Testing your own multi-cluster operators, locally or in CI |
+| ✅ Great | Comparing versions, sharding and settings under the same load |
+| 🟡 Partial | Capacity planning: calibrate against real control planes first |
+| 🟡 Partial | MultiKueue: worker admission must be simulated |
+| 🟡 Partial | Crossplane: only providers that target Kubernetes clusters |
+| ❌ Not a fit | Checking whether your application works |
+| ❌ Not a fit | Tools that need agents running inside each cluster |
+| ❌ Not a fit | Real network, storage or runtime performance |
+| ❌ Not a fit | Single-cluster tests: use kind or KWOK |
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-cool.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cool.png#gh-dark-mode-only" width="32" align="top" alt=""> Quick start
 
@@ -149,8 +182,29 @@ scaling, rollout, pruning, deletion and outage recovery.
 
 The [Sveltos Addon Controller](https://projectsveltos.github.io/sveltos/) manages simulated clusters in its centralized agent mode
 (`--set agent.managementCluster=true`): add-ons from ConfigMaps and Helm charts, drift
-detection and classifiers. See [docs/sveltos.md](docs/sveltos.md) and
+detection and classifiers. Measured up to 1,000 clusters, including sharding, `maxUpdate`
+rollouts and ClusterPromotion pipelines with failing clusters. Pull mode works with the real
+sveltos-applier running next to the hub. See [docs/sveltos.md](docs/sveltos.md) and
 [examples/sveltos/](examples/sveltos/).
+
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-sleep.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-sleep.png#gh-dark-mode-only" width="32" align="top" alt=""> What the results mean
+
+**KWOI helps you find what breaks first. It does not prove that production will hold.**
+
+- **Pods never run.** `Running` and `Healthy` are simulated status. No image is pulled and no process starts.
+- **The hub is real.** Memory, queues and errors of the controller under test are real measurements.
+- **Object count matters as much as cluster count.** 50 full clusters can be harder on a hub than 1,000 empty ones.
+- **Latency is optimistic.** An in-memory API can answer faster than a real cluster.
+
+### Recommended test workflow
+
+1. Run the controller under test in a real cluster, for example kind.
+2. Run the same test against about 20 KWOK clusters and 20 KWOI clusters.
+3. Compare memory, reconcile time and API calls on the hub.
+4. If the numbers match closely, scale KWOI up until something breaks.
+5. Confirm the bottleneck on a few real clusters.
+
+Run KWOI on a separate machine or set resource limits, so it does not compete with the hub for CPU and memory.
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-cheeky.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cheeky.png#gh-dark-mode-only" width="32" align="top" alt=""> Development
 
