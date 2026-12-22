@@ -136,8 +136,58 @@ Sveltos behavior these runs showed:
 
 Reproduction: `scripts/e2e-argocd.sh test -run 'TestSveltosRollouts$'` (~10 min).
 
+## Pull mode (measured, hybrid, task 13)
+
+**Works in a hybrid setup** (2026-12-22, Sveltos v1.19.1, sveltosctl v1.19.0,
+`TestSveltosPullMode` pass). In pull mode the `sveltos-applier` normally runs inside the managed
+cluster and pulls its configuration from the management cluster. Simulated clusters run no
+containers, so a sveltos-applier Deployment inside a simulated cluster would be a simulated
+pod without a process. The applier supports `--kubeconfig` ("Only required if out-of-cluster"),
+so the real applier runs as a pod in the management cluster and uses the simulated cluster as
+its managed cluster:
+
+1. `sveltosctl register cluster --namespace=sveltos-pull --cluster=srp-0000N --pullmode`
+   (unmodified) creates the SveltosCluster (`spec.pullMode: true`) and prints the registration
+   YAML.
+2. `scripts/sveltos-pullmode.py` splits it:
+   - The Namespace, RBAC and the Secret holding the management-cluster kubeconfig go into the
+     **simulated** cluster. The kubeconfig server is rewritten to `kubernetes.default.svc`,
+     because the applier runs inside kind.
+   - The applier Deployment goes into namespace `kwoi-pull` of the **management** cluster, with
+     `--kubeconfig` pointing at the simulated cluster and `NAMESPACE=projectsveltos`. With
+     these settings the applier finds its Secret in the simulated cluster.
+
+Results (2 clusters, the free-tier limit):
+
+| Check | Result |
+|---|---|
+| Registration | SveltosCluster `ready: true`, `connectionStatus: Healthy`, `agentLastReportTime` set by the applier |
+| Add-on (Namespace + ConfigMap) via ClusterProfile | Pulled into both simulated clusters with Sveltos ownership annotations; ClusterSummaries `Provisioned` |
+| Update of the referenced ConfigMap | Applied in both clusters within ~1 s |
+| ClusterProfile deletion | Add-on withdrawn from both clusters |
+| Applier cost | 16.5 / 17.7 MiB working set, 0.001 cores per applier pod |
+
+Limitations:
+- One real applier process per pull-mode cluster. This contradicts KWOI's shared-engine model
+  and is acceptable only because pull mode is limited to 2 clusters without an enterprise
+  license.
+- Version skew: the applier image pinned by sveltosctl v1.19.0 rejects the generated
+  `--watch-namespaces=` flag (crash loop "unknown flag"). The script drops the flag when it is
+  empty.
+- The applier source is not public (no `projectsveltos/sveltos-applier` repository); behavior
+  was validated as a black box.
+
+Reproduction:
+```bash
+SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos
+scripts/e2e-argocd.sh sveltos-pull
+scripts/e2e-argocd.sh test -run 'TestSveltosPullMode$'
+```
+
 ## Limitations relevant to Sveltos users
 
-- Features that require code running *inside* managed clusters need centralized agent mode.
+- Features that require code running *inside* managed clusters need centralized agent mode
+  (push) or the hybrid applier setup (pull mode).
 - Custom resources are not schema-validated (ADR 0008); Sveltos' report CRs are stored as sent.
-- Sveltos pull mode (task 13) and Sveltos Enterprise features were not evaluated.
+- Sveltos Enterprise features beyond the free tiers (more than 2 pull-mode clusters or
+  ClusterPromotions, agent grouping) were not evaluated.

@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) done.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) done.
 
 ## Tasks
 
@@ -24,6 +24,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD suppor
 | M6 Sveltos evaluation | done | docs/sveltos.md; `tests/e2e/sveltos_test.go` 6/6 (centralized agent mode); 50-cluster probe |
 | 11 Sveltos scale stages | done | docs/sveltos.md scale section; `TestSveltosScale` stages 1–4 (up to 1,000 clusters) + 2 shards at stage 3 pass (addon-only, configmap update) |
 | 12 Sveltos rollouts | done | docs/sveltos.md rollouts section; `TestSveltosRollouts` 3/3 (maxUpdate + unavailable clusters, ClusterPromotion tolerance/paused/never-ready, pipeline stop) |
+| 13 Sveltos pull mode | done (hybrid) | docs/sveltos.md pull mode section; `TestSveltosPullMode` pass: real sveltos-applier in the management cluster with `--kubeconfig` to the simulated cluster |
 | 10 delivery | done | Makefile, Dockerfile, CI, deploy/, examples/, README quick start executed |
 
 ## Verified functionality (automated tests)
@@ -77,11 +78,10 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 
 ## Next eligible tasks (M6, see ROADMAP.md)
 
-1. Task 13 Sveltos pull mode.
-2. Open: verify the Sveltos `policyRefs` switch conflict (`SVELTOS_UPDATE=spec`) against a real cluster.
-3. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
-4. Optional stored-JSON compression if memory at 15k clusters must drop further.
-5. Declarative LifecycleRule format (KWOK-Stage-like).
+1. Open: verify the Sveltos `policyRefs` switch conflict (`SVELTOS_UPDATE=spec`) against a real cluster.
+2. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
+3. Optional stored-JSON compression if memory at 15k clusters must drop further.
+4. Declarative LifecycleRule format (KWOK-Stage-like).
 
 ## Reproduction
 
@@ -95,5 +95,6 @@ KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run TestArgoCDScale
 scripts/e2e-argocd.sh sveltos && scripts/e2e-argocd.sh test -run TestSveltos
 SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run 'TestSveltosScale$'
 scripts/e2e-argocd.sh test -run 'TestSveltosRollouts$'
+scripts/e2e-argocd.sh sveltos-pull && scripts/e2e-argocd.sh test -run 'TestSveltosPullMode$'
 scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
 ```

@@ -6,6 +6,7 @@
 #   scripts/e2e-argocd.sh test [go test args]   # runs tests/e2e (KWOI_E2E_STAGE selects scale)
 #   scripts/e2e-argocd.sh           # setup + test
 #   scripts/e2e-argocd.sh sveltos   # install Sveltos Addon Controller (then: test -run TestSveltos)
+#   scripts/e2e-argocd.sh sveltos-pull  # 2 simulated clusters in Sveltos pull mode (then: test -run TestSveltosPullMode)
 #
 # Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444)
 set -euo pipefail
@@ -115,8 +116,43 @@ sveltos() {
     --set agent.managementCluster=true --set telemetry.disabled=true "${extra[@]}" --wait --timeout 8m
 }
 
+sveltos_pull() {
+  # Sveltos pull mode, hybrid (task 13): sveltosctl registers SVELTOS_PULL_CLUSTERS (2, the free
+  # tier limit) simulated clusters in pull mode; the registration objects go into the simulated
+  # clusters, the real sveltos-applier runs in namespace kwoi-pull of the management cluster with
+  # --kubeconfig pointing at its simulated cluster (scripts/sveltos-pullmode.py).
+  local n=${SVELTOS_PULL_CLUSTERS:-2} ver=${SVELTOSCTL_VERSION:-v1.19.0}
+  local bin="$DIR/bin/sveltosctl-$ver" os arch work c
+  if [ ! -x "$bin" ]; then
+    mkdir -p "$DIR/bin"
+    os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
+    case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+    curl -fsSL -o "$bin" "https://github.com/projectsveltos/sveltosctl/releases/download/$ver/sveltosctl-$os-$arch"
+    chmod +x "$bin"
+  fi
+  work="$DIR/pullmode"; mkdir -p "$work"
+  kubectl config view --minify --flatten --context "$CTX" > "$work/mgmt.kubeconfig"
+  export KWOI_DATA_DIR="$DIR/data"
+  $K create namespace kwoi-pull --dry-run=client -o yaml | $K apply -f - >/dev/null
+  for i in $(seq 0 $((n - 1))); do
+    c=$(printf 'srp-%05d' "$i")
+    bin/kwoi describe cluster "$c" >/dev/null 2>&1 || bin/kwoi create cluster "$c"
+    bin/kwoi kubeconfig "$c" > "$work/$c.kubeconfig"
+    KUBECONFIG="$work/mgmt.kubeconfig" "$bin" register cluster --namespace=sveltos-pull --cluster="$c" \
+      --pullmode --labels=kwoi.dev/pull=srp > "$work/$c-registration.yaml"
+    mkdir -p "$work/$c"
+    python3 scripts/sveltos-pullmode.py "$work/$c-registration.yaml" "$c" "$work/$c"
+    kubectl --kubeconfig "$work/$c.kubeconfig" --server "https://127.0.0.1:$PORT/clusters/$c" apply -f "$work/$c/sim.yaml"
+    $K -n kwoi-pull create secret generic "$c-sim-kubeconfig" --from-file=kubeconfig="$work/$c.kubeconfig" \
+      --dry-run=client -o yaml | $K apply -f -
+    $K apply -f "$work/$c/applier.yaml"
+  done
+  $K -n kwoi-pull wait --for=condition=Available deployment --all --timeout=180s
+}
+
 case "${1:-all}" in
   sveltos) sveltos ;;
+  sveltos-pull) sveltos_pull ;;
   setup) setup ;;
   tune) tune ;;
   test) shift; run_tests "$@" ;;

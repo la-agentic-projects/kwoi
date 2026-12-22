@@ -13,6 +13,7 @@ from ClusterSummary/SveltosCluster/ClassifierReport status.
 ```bash
 scripts/e2e-argocd.sh setup      # kind "kwoi-mgmt", KWOI in-cluster, Argo CD (pinned), git server, port-forward
 scripts/e2e-argocd.sh sveltos    # Sveltos Addon Controller, centralized agent mode
+scripts/e2e-argocd.sh sveltos-pull  # 2 pull-mode clusters, real sveltos-applier in kwoi-pull (hybrid)
 ```
 
 - KWOI runs in `kwoi-system` (`deploy/kwoi.yaml`); Argo CD/Sveltos reach clusters at
@@ -51,6 +52,8 @@ Stage results: `docs/benchmarks/results/*-argocd-stage<N>.json`; regenerate
   OutOfSync/Missing (not a ComparisonError). Availability=false returns 503 and drops watches.
 - Sveltos default agent mode deploys agents into managed clusters; simulated pods run no
   process, so classifier/drift detection need centralized mode (`agent.managementCluster=true`).
+- Sveltos `status.ready` stays true after an outage; use `connectionStatus` (Down). Pull mode:
+  the applier runs in the management cluster with `--kubeconfig` to the simulated cluster.
 - Argo CD at scale is bounded by its controller (≈7.6 GiB at 1,000 clusters); Sveltos
   centralized mode runs one agent pod per cluster (≈29 MiB each). Docker VM: 15.7 GiB.
 - Distinguish simulator problems from management-plane limits: check `kwoi_api_requests_total`
