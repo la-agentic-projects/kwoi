@@ -26,6 +26,7 @@ import (
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/config"
 	"kwoi.dev/kwoi/internal/kubeconfig"
+	"kwoi.dev/kwoi/internal/update"
 )
 
 var version = "dev"
@@ -48,6 +49,26 @@ func rootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       version,
+	}
+	// Update notice after a command, like the gh/claude CLIs (internal/update): at most one
+	// check per day, never for `serve`, development builds, CI or non-interactive stderr.
+	var updates *update.Checker
+	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
+		if cmd.Name() == "serve" || strings.HasPrefix(cmd.Name(), "__complete") ||
+			!update.Enabled(version, os.Getenv, update.StderrIsTerminal()) {
+			return
+		}
+		updates = update.NewChecker(version)
+		updates.Start(context.Background())
+	}
+	root.PersistentPostRun = func(*cobra.Command, []string) {
+		if updates == nil {
+			return
+		}
+		exe, _ := os.Executable()
+		if msg := updates.Notice(time.Second, update.UpgradeHint(exe)); msg != "" {
+			fmt.Fprint(os.Stderr, msg)
+		}
 	}
 	root.PersistentFlags().StringVar(&dataDir, "data-dir", adminclient.DefaultDataDir(), "directory with CA and admin credentials ($KWOI_DATA_DIR)")
 	create := &cobra.Command{Use: "create", Short: "Create simulated clusters"}

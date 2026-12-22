@@ -40,6 +40,8 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 - Pod/ReplicaSet/Deployment simulation, scheduling, rolling updates, GC.
 - CLI `kwoi kubeconfig`: one kubeconfig for many clusters (`--all`, `--prefix`) and `--merge` into
   `$KUBECONFIG`/`~/.kube/config` with one atomic write (5,000 clusters in 0.14 s).
+- CLI update notice (`internal/update`): newer release → upgrade hint (brew or install.sh), at
+  most one GitHub check per day, off for serve/dev builds/CI/non-TTY/`KWOI_NO_UPDATE_NOTIFIER`.
 - Real Argo CD v3.6.4: registration, sync, health, self-heal, drift, scaling, rollout, pruning,
   app deletion, API failure + recovery, cluster deletion.
 
