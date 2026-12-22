@@ -37,6 +37,7 @@ import (
 //	KWOI_STACK_LABEL          result file label (default derived from limit and shards)
 //	KWOI_STACK_STEP_TIMEOUT   per step (default 30m); KWOI_STACK_SETTLE (default 3m)
 //	KWOI_STACK_MIN_FREE       emergency stop below this node available memory (default 4Gi)
+//	KWOI_STACK_APPS           ApplicationSets to deploy: podinfo,kps,eso,cert-manager (default all)
 //	KWOI_STACK_KEEP=1         keep clusters and Applications after the test
 func TestArgoCDStack(t *testing.T) {
 	setup(t)
@@ -51,18 +52,28 @@ func TestArgoCDStack(t *testing.T) {
 	cleanupStack(t)
 	sharding := envOr("KWOI_STACK_SHARDING", "legacy")
 	configureController(t, limit, shards, sharding)
+	apps := strings.Split(envOr("KWOI_STACK_APPS", "podinfo,kps,eso,cert-manager"), ",")
 	kubectl(t, "apply", "-f", filepath.Join("..", "..", "examples", "argocd", "stack", "applicationsets.yaml"))
+	selected := map[string]bool{}
+	for _, a := range apps {
+		selected["stack-"+strings.TrimSpace(a)] = true
+	}
+	for _, n := range stackAppSets {
+		if !selected[n] {
+			_ = mgmtDyn.Resource(appSetGVR).Namespace(argoNS).Delete(ctx, n, metav1.DeleteOptions{})
+		}
+	}
 	if os.Getenv("KWOI_STACK_KEEP") != "1" {
 		t.Cleanup(func() { cleanupStack(t) })
 	}
 
 	run := &StackRun{Label: label, MemoryLimit: limit, Shards: shards, Sharding: sharding, ArgoCDVersion: argoVersion(t), Started: time.Now().UTC(),
-		Charts: "podinfo 7.1.0, kube-prometheus-stack 96.9.1, external-secrets 3.0.0, cert-manager v1.22.0"}
+		Charts: "podinfo 7.1.0, kube-prometheus-stack 96.9.1, external-secrets 3.0.0, cert-manager v1.22.0", Apps: apps}
 	defer writeStackRun(t, run)
 	baseRestarts := controllerRestarts(t)
 	prev := 0
 	for _, n := range steps {
-		st := &StackStep{Clusters: n, Applications: 4 * n, Started: time.Now().UTC()}
+		st := &StackStep{Clusters: n, Applications: len(apps) * n, Started: time.Now().UTC()}
 		run.Steps = append(run.Steps, st)
 		t.Logf("step %d clusters: registering %d new clusters", n, n-prev)
 		registerStackClusters(t, prev, n)
@@ -133,6 +144,7 @@ type StackRun struct {
 	Sharding      string       `json:"shardingAlgorithm"`
 	ArgoCDVersion string       `json:"argocdVersion"`
 	Charts        string       `json:"charts"`
+	Apps          []string     `json:"apps"`
 	Started       time.Time    `json:"started"`
 	StopReason    string       `json:"stopReason,omitempty"`
 	Steps         []*StackStep `json:"steps"`
@@ -234,17 +246,23 @@ func configureController(t *testing.T, limit string, shards int, sharding string
 	if limit != "none" {
 		res = fmt.Sprintf(`{"limits":{"memory":%q},"requests":{"memory":%q}}`, limit, limit)
 	}
-	patch := fmt.Sprintf(`{"spec":{"replicas":%d,"template":{"spec":{"containers":[{"name":"argocd-application-controller","resources":%s,"env":[{"name":"ARGOCD_CONTROLLER_REPLICAS","value":"%d"},{"name":"ARGOCD_CONTROLLER_SHARDING_ALGORITHM","value":%q,"valueFrom":null}]}]}}}}`, shards, res, shards, sharding)
+	// The algorithm goes into argocd-cmd-params-cm (read by the upstream env valueFrom), so a
+	// re-applied upstream install stays valid.
+	kubectl(t, "-n", argoNS, "patch", "cm", "argocd-cmd-params-cm", "--type", "merge", "-p",
+		fmt.Sprintf(`{"data":{"controller.sharding.algorithm":%q}}`, sharding))
+	patch := fmt.Sprintf(`{"spec":{"replicas":%d,"template":{"spec":{"containers":[{"name":"argocd-application-controller","resources":%s,"env":[{"name":"ARGOCD_CONTROLLER_REPLICAS","value":"%d"}]}]}}}}`, shards, res, shards)
 	kubectl(t, "-n", argoNS, "patch", "sts", "argocd-application-controller", "--type", "strategic", "-p", patch)
 	kubectl(t, "-n", argoNS, "rollout", "restart", "sts", "argocd-application-controller")
 	kubectl(t, "-n", argoNS, "rollout", "status", "sts", "argocd-application-controller", "--timeout=300s")
 }
 
+var stackAppSets = []string{"stack-podinfo", "stack-kps", "stack-eso", "stack-cert-manager"}
+
 var appSetGVR = schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "applicationsets"}
 
 // cleanupStack removes ApplicationSets, Applications, cluster Secrets and clusters of the test.
 func cleanupStack(t *testing.T) {
-	for _, n := range []string{"stack-podinfo", "stack-kps", "stack-eso", "stack-cert-manager"} {
+	for _, n := range stackAppSets {
 		_ = mgmtDyn.Resource(appSetGVR).Namespace(argoNS).Delete(ctx, n, metav1.DeleteOptions{})
 	}
 	l, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).List(ctx, metav1.ListOptions{LabelSelector: "kwoi.dev/stack=true"})
