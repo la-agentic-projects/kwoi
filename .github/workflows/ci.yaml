@@ -59,7 +59,10 @@ jobs:
           KWOI_ARCHIVE=$(ls dist/kwoi_*_linux_amd64.tar.gz) KWOI_INSTALL_DIR=$RUNNER_TEMP/bin sh scripts/install.sh
           $RUNNER_TEMP/bin/kwoi --version
   homebrew-cask:
-    runs-on: macos-latest
+    # Intel: hosted macOS arm64 runners were not acquired within 15 min (capacity) on
+    # 2026-12-22. The test checks that Homebrew loads and installs the cask, not the arch.
+    runs-on: macos-15-intel
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
