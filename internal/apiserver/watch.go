@@ -14,6 +14,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/watch"
 
+	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/metrics"
 	"kwoi.dev/kwoi/internal/storage"
 	"kwoi.dev/kwoi/internal/storage/memory"
@@ -92,6 +93,16 @@ func (x *reqCtx) watch() error {
 
 	ctx, cancel := context.WithTimeout(x.r.Context(), timeout)
 	defer cancel()
+	// Fault profile (task 15): end the watch early, cleanly or abruptly.
+	var faultC <-chan time.Time
+	var fault cluster.WatchDecision
+	if x.c.HasFaults() {
+		if fault = x.c.DecideWatch(); fault.After > 0 && fault.After < timeout {
+			t := time.NewTimer(fault.After)
+			defer t.Stop()
+			faultC = t.C
+		}
+	}
 	var bookmarkC <-chan time.Time
 	if bookmarks {
 		t := time.NewTicker(x.s.opts.BookmarkInterval)
@@ -105,6 +116,12 @@ func (x *reqCtx) watch() error {
 		initialLeft = wt.InitialCount
 	}
 	for {
+		select {
+		case <-faultC:
+			endWatchFault(fault)
+			return nil
+		default:
+		}
 		batch, err = wt.TryNext(batch)
 		if err != nil {
 			// Terminated by the server (slow consumer, reset, cluster deleted): close the
@@ -143,6 +160,9 @@ func (x *reqCtx) watch() error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-faultC:
+			endWatchFault(fault)
+			return nil
 		case <-wt.Notify():
 		case <-bookmarkC:
 			if rv, ok := wt.BookmarkRV(); ok {
@@ -153,6 +173,15 @@ func (x *reqCtx) watch() error {
 			}
 		}
 	}
+}
+
+// endWatchFault records an injected watch disruption; a drop resets the stream (no final chunk).
+func endWatchFault(d cluster.WatchDecision) {
+	if d.Drop {
+		metrics.WatchTerminated.WithLabelValues("fault_drop").Inc()
+		panic(http.ErrAbortHandler)
+	}
+	metrics.WatchTerminated.WithLabelValues("fault_disconnect").Inc()
 }
 
 func registryErr(x *reqCtx, err error) error {

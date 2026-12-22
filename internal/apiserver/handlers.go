@@ -251,6 +251,9 @@ func (x *reqCtx) list() error {
 		if err != nil || tok.V != "meta.k8s.io/v1" {
 			return apierrors.NewBadRequest("continue key is not valid")
 		}
+		if x.store().ContinueExpired(tok.RV) {
+			return apierrors.NewResourceExpired("The provided continue parameter is too old to display a consistent list result. You can start a new list without the continue parameter.")
+		}
 		opts.After = tok.Start
 	}
 	lr, err := x.store().List(x.res.ID, opts)

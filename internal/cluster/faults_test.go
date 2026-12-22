@@ -172,3 +172,51 @@ func BenchmarkNoFaultProfile(b *testing.B) {
 		}
 	}
 }
+
+func TestFaultsWatchDecision(t *testing.T) {
+	r := testRegistry(t)
+	cfg := r.Defaults()
+	cfg.Faults = &Faults{WatchDisconnectAfter: dur(time.Second), WatchDisconnectJitter: dur(200 * time.Millisecond), WatchDropRate: 0.25}
+	c, err := r.Create("watch", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drops := 0
+	for i := 0; i < 4000; i++ {
+		d := c.DecideWatch()
+		if d.After < 800*time.Millisecond || d.After > 1200*time.Millisecond {
+			t.Fatalf("disconnect after %s outside 1s±200ms", d.After)
+		}
+		if d.Drop {
+			drops++
+		}
+	}
+	if f := float64(drops) / 4000; math.Abs(f-0.25) > 0.03 {
+		t.Fatalf("drop rate %.3f, want ~0.25", f)
+	}
+	// Drop without a disconnect time: cut within the default window.
+	if _, err := r.Update("watch", func(c *Config) error { c.Faults = &Faults{WatchDropRate: 1}; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 100; i++ {
+		if d := c.DecideWatch(); !d.Drop || d.After <= 0 || d.After > DefaultWatchDropWindow {
+			t.Fatalf("drop decision %+v", d)
+		}
+	}
+	// A verb filter without "watch" disables watch faults; request faults do not affect watches' end.
+	if _, err := r.Update("watch", func(c *Config) error {
+		c.Faults = &Faults{WatchDropRate: 1, Verbs: []string{"list"}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if d := c.DecideWatch(); d.After != 0 {
+		t.Fatalf("verb filter ignored: %+v", d)
+	}
+	if err := (&Faults{WatchDropRate: 1.5}).Validate(); err == nil {
+		t.Fatal("watchDropRate > 1 accepted")
+	}
+	if err := (&Faults{WatchDisconnectAfter: dur(-time.Second)}).Validate(); err == nil {
+		t.Fatal("negative watchDisconnectAfter accepted")
+	}
+}

@@ -306,6 +306,9 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 	c.mu.Unlock()
 	if old.Available && !cfg.Available {
 		c.Store.TerminateWatches("cluster_unavailable")
+	} else if cfg.Faults.hasWatchFaults() && !reflect.DeepEqual(old.Faults, cfg.Faults) {
+		// Watch faults are decided when a watch starts: restart open watches so they apply now.
+		c.Store.TerminateWatches("fault_profile")
 	}
 	if r.hooks.Updated != nil {
 		r.hooks.Updated(c, old)

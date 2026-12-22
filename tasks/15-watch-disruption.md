@@ -39,5 +39,11 @@ go test ./tests/integration/ -run 'WatchDisruption' -race -count=3
 ## Expected deliverables
 Profile fields, admin action, tests, docs/compatibility.md update.
 
+## Implementation notes (done)
+- `expireResourceVersions` is a one-shot action (`kwoi simulate expire-history`), not a
+  profile field: "older than now" only makes sense at a point in time.
+- Acceptance thresholds in the test reflect client-go's reflector backoff after drops and
+  410s (fewer reconnects per second than after clean closes).
+
 ## Non-goals
 Scenario durations and selection (task 16). Changing normal watch semantics.

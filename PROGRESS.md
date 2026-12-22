@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) the policyRefs reference check (task 18) Flux CD integration (task 19) and API fault injection (task 14) done.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) the policyRefs reference check (task 18) Flux CD integration (task 19) API fault injection (task 14) and watch disruption (task 15) done.
 
 ## Tasks
 
@@ -28,6 +28,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD suppor
 | 18 Sveltos policyRefs vs. real cluster | done | `TestSveltosPolicySwitchReference`: identical conflict on kind `kwoi-ref` and simulated cluster (Sveltos behavior) |
 | 19 Flux CD integration | done | docs/flux.md; `TestFlux` 8/8; `TestFluxScale` stages 1–4 pass (1,000 clusters Ready in 21.9 min, bounded by kustomize-controller CPU limit) |
 | 14 API fault injection | done | docs/compatibility.md "Fault injection"; `internal/cluster/faults_test.go`, `tests/integration/faults_test.go` (latency, 429/500/503 + Retry-After, timeouts, verb filter, seed determinism, isolation) |
+| 15 watch disruption | done | docs/compatibility.md "Fault injection"; `tests/integration/watch_disruption_test.go`: client-go informers stay consistent with LIST after clean disconnects, abrupt drops, watch resets and expired history; 10,000 forced disconnects without goroutine/heap growth (12.6 → 13.0 MiB) |
 | 10 delivery | done | Makefile, Dockerfile, CI, deploy/, examples/, README quick start executed |
 
 ## Verified functionality (automated tests)
@@ -84,7 +85,7 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 
 ## Next eligible tasks (M6, order and dependencies in ROADMAP.md)
 
-1. Tasks 15–17: watch disruption, scenario CLI, node/workload failures (§25), in this order.
+1. Tasks 16–17: scenario CLI `kwoi simulate` with durations/selection, node/workload failures (§25).
 2. Optional follow-up: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding.
 3. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
    future: 23 etcd profile, 24 hybrid profiles.

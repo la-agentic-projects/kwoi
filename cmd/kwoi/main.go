@@ -59,6 +59,7 @@ func rootCmd() *cobra.Command {
 	update.AddCommand(updateClusterCmd())
 	reset := &cobra.Command{Use: "reset", Short: "Reset cluster state"}
 	reset.AddCommand(resetClusterCmd())
+	root.AddCommand(simulateCmd())
 	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd(), benchCmd(), argocdCmd(), initCACmd())
 	return root
 }
@@ -194,14 +195,20 @@ func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, 
 	c.Flags().DurationVar(&timeoutAfter, "timeout-after", cluster.DefaultTimeoutAfter, "fault profile: how long a timed-out request hangs at most")
 	c.Flags().StringSliceVar(&f.Verbs, "fault-verbs", nil, "fault profile: only these verbs (get,list,watch,create,update,patch,delete,deletecollection)")
 	c.Flags().Int64Var(&f.Seed, "fault-seed", 0, "fault profile: PRNG seed (0: derived from the cluster name)")
+	var watchAfter, watchJitter time.Duration
+	c.Flags().DurationVar(&watchAfter, "watch-disconnect-after", 0, "fault profile: close open watches cleanly after this time")
+	c.Flags().DurationVar(&watchJitter, "watch-disconnect-jitter", 0, "fault profile: uniform variation (±) of --watch-disconnect-after")
+	c.Flags().Float64Var(&f.WatchDropRate, "watch-drop-rate", 0, "fault profile: probability (0-1) that a watch is cut abruptly")
 	c.Flags().BoolVar(&clearFaults, "clear-faults", false, "remove the fault profile")
-	faultFlags := []string{"latency", "jitter", "error-rate", "error-code", "timeout-rate", "timeout-after", "fault-verbs", "fault-seed"}
+	faultFlags := []string{"latency", "jitter", "error-rate", "error-code", "timeout-rate", "timeout-after", "fault-verbs", "fault-seed",
+		"watch-disconnect-after", "watch-disconnect-jitter", "watch-drop-rate"}
 	// Only explicitly set flags are sent; the server applies its defaults otherwise.
 	return func() {
 		for _, n := range faultFlags {
 			if c.Flags().Changed(n) {
 				// Fault flags replace the whole profile.
 				f.Latency.Duration, f.Jitter.Duration, f.TimeoutAfter.Duration = latency, jitter, timeoutAfter
+				f.WatchDisconnectAfter.Duration, f.WatchDisconnectJitter.Duration = watchAfter, watchJitter
 				spec.Faults = &f
 				break
 			}
@@ -498,8 +505,59 @@ func faultSummary(f *cluster.Faults) string {
 	if f.TimeoutRate > 0 {
 		out += fmt.Sprintf(" timeouts=%g", f.TimeoutRate)
 	}
+	if f.WatchDisconnectAfter.Duration > 0 {
+		out += fmt.Sprintf(" watchDisconnect=%s±%s", f.WatchDisconnectAfter.Duration, f.WatchDisconnectJitter.Duration)
+	}
+	if f.WatchDropRate > 0 {
+		out += fmt.Sprintf(" watchDrops=%g", f.WatchDropRate)
+	}
 	if len(f.Verbs) > 0 {
 		out += " verbs=" + strings.Join(f.Verbs, ",")
 	}
 	return out
+}
+
+// simulateCmd groups one-shot disruption actions (task 15; scenarios with durations: task 16).
+func simulateCmd() *cobra.Command {
+	sim := &cobra.Command{Use: "simulate", Short: "Inject one-shot disruptions into simulated clusters"}
+	action := func(use, short, action, done string) *cobra.Command {
+		var names []string
+		var prefix string
+		c := &cobra.Command{Use: use, Short: short, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+			cl, err := client()
+			if err != nil {
+				return err
+			}
+			targets := append([]string(nil), names...)
+			if prefix != "" {
+				all, err := cl.ListClusters()
+				if err != nil {
+					return err
+				}
+				for _, ci := range all {
+					if strings.HasPrefix(ci.Name, prefix) {
+						targets = append(targets, ci.Name)
+					}
+				}
+			}
+			if len(targets) == 0 {
+				return fmt.Errorf("no clusters selected (use --clusters or --prefix)")
+			}
+			for _, n := range targets {
+				if err := cl.ClusterAction(n, action); err != nil {
+					return fmt.Errorf("cluster/%s: %w", n, err)
+				}
+			}
+			fmt.Printf("%s on %d cluster(s)\n", done, len(targets))
+			return nil
+		}}
+		c.Flags().StringSliceVar(&names, "clusters", nil, "cluster names (comma-separated)")
+		c.Flags().StringVar(&prefix, "prefix", "", "all clusters whose name starts with this prefix")
+		return c
+	}
+	sim.AddCommand(
+		action("watch-reset", "Close all open watches immediately (clients rewatch)", "watch-reset", "watches closed"),
+		action("expire-history", "Drop watch history: resuming from an older resourceVersion gets 410 Gone (clients relist)", "expire-history", "history expired"),
+	)
+	return sim
 }

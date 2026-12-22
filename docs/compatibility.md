@@ -114,9 +114,9 @@ Validation covers object names, label syntax, pod containers, workload selectors
 labels, immutable Deployment selector, immutable ConfigMaps and Service ClusterIP. Full
 kube-apiserver validation is not reproduced.
 
-## Fault injection (task 14)
+## Fault injection (tasks 14, 15)
 
-Per-cluster fault profiles make a simulated cluster's API slow or unreliable. Set them with
+Per-cluster fault profiles make a simulated cluster's API and watches slow or unreliable. Set them with
 `kwoi update cluster NAME ...` (or `faults` in the admin API `ClusterSpec`). Fault flags
 replace the whole profile, and `--clear-faults` removes it.
 
@@ -126,6 +126,8 @@ replace the whole profile, and `--clear-faults` removes it.
 | Errors | `--error-rate 0.1 --error-code 429\|500\|503` | Request answered with a `Status` (reason TooManyRequests / InternalError / ServiceUnavailable); 429 and 503 carry `Retry-After: 1` |
 | Timeouts | `--timeout-rate 0.05 --timeout-after 30s` | Request hangs until the client gives up or `timeout-after` (default 60 s) passes, then the stream is reset without a response (client-go: `stream error ... INTERNAL_ERROR`) |
 | Verb filter | `--fault-verbs list,watch` | Only these verbs are affected; discovery, OpenAPI and `/version` count as `get` |
+| Watch disconnects | `--watch-disconnect-after 5m --watch-disconnect-jitter 1m` | Open watches end cleanly after this time (as with kube-apiserver's `--min-request-timeout`); clients rewatch from their last resourceVersion |
+| Watch drops | `--watch-drop-rate 0.2` | Share of watches cut abruptly (HTTP/2 stream reset, no final chunk) at their disconnect time, or at a random time within 60 s if no disconnect time is set. client-go treats this as an error and backs off (800 ms, doubling) before relisting |
 | Seed | `--fault-seed 42` | Per-cluster PRNG; 0 derives the seed from the cluster name. A sequential request sequence gets the same faults on every run |
 
 - Order: availability (`--available=false`: 503 for everything) → authentication → fault
@@ -134,6 +136,19 @@ replace the whole profile, and `--clear-faults` removes it.
   run on the request goroutine, there are no per-cluster timers.
 - Metrics: `kwoi_injected_faults_total{type=latency|error_<code>|timeout}`. Aborted requests
   are counted as `504` in `kwoi_api_requests_total`, but nothing is sent to the client.
+- Watch faults are decided when a watch starts. Setting or changing a profile with watch
+  faults closes the cluster's open watches (reason `fault_profile`), so the new profile
+  applies at once.
+- One-shot actions (task 15), also as admin API `POST /clusters/{name}/watch-reset|expire-history`:
+  - `kwoi simulate watch-reset --clusters a,b | --prefix p` closes all open watches now
+    (reason `admin_reset`).
+  - `kwoi simulate expire-history ...` simulates etcd compaction: the resourceVersion
+    advances and the history is dropped, so a watch from an older resourceVersion gets
+    410 Gone (ERROR event) and a list `continue` token from before gets 410
+    (ResourceExpired). Open watches keep running. Normal history eviction does not
+    invalidate continue tokens.
+- `kwoi_watch_terminated_total{reason}`: `fault_disconnect`, `fault_drop`, `fault_profile`,
+  `admin_reset`, in addition to `slow_consumer`, `cluster_reset` and `cluster_unavailable`.
 - Concurrent requests draw from the same PRNG in arrival order, so only sequential request
   sequences are exactly reproducible.
 

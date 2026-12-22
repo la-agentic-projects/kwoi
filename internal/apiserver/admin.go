@@ -170,6 +170,8 @@ func readJSON(r *http.Request, v any) error {
 //	PATCH  /clusters/{name}             update (ClusterSpec)
 //	DELETE /clusters/{name}             delete
 //	POST   /clusters/{name}/reset       remove all objects, re-bootstrap
+//	POST   /clusters/{name}/watch-reset close all open watches now (task 15)
+//	POST   /clusters/{name}/expire-history  drop watch history: old resourceVersions get 410
 //	POST   /clusters/{name}/rotate-token
 //	GET    /clusters/{name}/kubeconfig
 //	GET    /clusters/{name}/credentials
@@ -303,6 +305,12 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 			if err := s.Clusters.Reset(name); err != nil {
 				return adminErr(err, name)
 			}
+			writeJSON(w, http.StatusOK, s.info(c))
+		case sub == "watch-reset" && r.Method == http.MethodPost:
+			c.Store.TerminateWatches("admin_reset")
+			writeJSON(w, http.StatusOK, s.info(c))
+		case sub == "expire-history" && r.Method == http.MethodPost:
+			c.Store.ExpireHistory()
 			writeJSON(w, http.StatusOK, s.info(c))
 		case sub == "rotate-token" && r.Method == http.MethodPost:
 			if _, err := s.Clusters.RotateToken(name); err != nil {

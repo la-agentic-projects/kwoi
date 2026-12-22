@@ -61,12 +61,15 @@ type ClusterStore struct {
 	mu        sync.RWMutex
 	rv        uint64
 	compacted uint64 // events with RV <= compacted are no longer in history
-	closed    bool
-	tables    []*table // indexed by resources.ID, allocated lazily
-	owners    map[types.UID]map[objRef]struct{}
-	history   ring
-	watchers  map[resources.ID][]*Watcher
-	objects   int
+	// expiredBefore: list continue tokens with an older RV are rejected with 410 (set only by
+	// ExpireHistory, so normal history eviction does not break paginated lists).
+	expiredBefore uint64
+	closed        bool
+	tables        []*table // indexed by resources.ID, allocated lazily
+	owners        map[types.UID]map[objRef]struct{}
+	history       ring
+	watchers      map[resources.ID][]*Watcher
+	objects       int
 }
 
 var (
@@ -502,6 +505,29 @@ func (s *ClusterStore) TerminateWatches(reason string) {
 		}
 	}
 	s.watchers = nil
+}
+
+// ExpireHistory drops the event history (simulated etcd compaction, task 15): watches and
+// paginated lists that resume from a resourceVersion older than the current one get 410 Gone
+// and clients relist. Open watches are not affected.
+func (s *ClusterStore) ExpireHistory() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	// Advance the RV so every resourceVersion handed out so far is strictly older.
+	s.rv++
+	s.history = ring{}
+	s.compacted = s.rv
+	s.expiredBefore = s.rv
+}
+
+// ContinueExpired reports whether a list continue token issued at rv is no longer valid.
+func (s *ClusterStore) ContinueExpired(rv uint64) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return rv < s.expiredBefore
 }
 
 // DeleteAll removes every object of a resource without per-object semantics (used to drop

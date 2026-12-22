@@ -148,6 +148,11 @@ func (c *Client) ResetCluster(name string) error {
 	return c.do(http.MethodPost, "/clusters/"+url.PathEscape(name)+"/reset", nil, nil)
 }
 
+// ClusterAction runs a one-shot admin action (watch-reset, expire-history) on a cluster.
+func (c *Client) ClusterAction(name, action string) error {
+	return c.do(http.MethodPost, "/clusters/"+url.PathEscape(name)+"/"+action, nil, nil)
+}
+
 func (c *Client) Kubeconfig(name string) ([]byte, error) {
 	var out []byte
 	return out, c.do(http.MethodGet, "/clusters/"+url.PathEscape(name)+"/kubeconfig", nil, &out)

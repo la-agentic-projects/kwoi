@@ -30,6 +30,14 @@ type Faults struct {
 	// Verbs limits the profile to these request verbs (get, list, watch, create, update, patch,
 	// delete, deletecollection); empty means all.
 	Verbs []string `json:"verbs,omitempty"`
+	// WatchDisconnectAfter closes open watches cleanly after this time (±WatchDisconnectJitter),
+	// as kube-apiserver does with --min-request-timeout; clients rewatch from their last RV.
+	WatchDisconnectAfter  metav1.Duration `json:"watchDisconnectAfter,omitempty"`
+	WatchDisconnectJitter metav1.Duration `json:"watchDisconnectJitter,omitempty"`
+	// WatchDropRate (0–1) is the probability that a watch is cut abruptly (stream reset, no
+	// final chunk) at its disconnect time, or at a random time within DefaultWatchDropWindow
+	// when WatchDisconnectAfter is not set.
+	WatchDropRate float64 `json:"watchDropRate,omitempty"`
 	// Seed makes decisions reproducible; 0 derives the seed from the cluster name.
 	Seed int64 `json:"seed,omitempty"`
 }
@@ -37,9 +45,13 @@ type Faults struct {
 // DefaultTimeoutAfter is used when Faults.TimeoutAfter is not set.
 const DefaultTimeoutAfter = 60 * time.Second
 
+// DefaultWatchDropWindow bounds when a dropped watch is cut if WatchDisconnectAfter is unset.
+const DefaultWatchDropWindow = 60 * time.Second
+
 // IsZero reports whether the profile injects nothing (it is then stored as nil).
 func (f *Faults) IsZero() bool {
-	return f == nil || (f.Latency.Duration == 0 && f.Jitter.Duration == 0 && f.ErrorRate == 0 && f.TimeoutRate == 0)
+	return f == nil || (f.Latency.Duration == 0 && f.Jitter.Duration == 0 && f.ErrorRate == 0 && f.TimeoutRate == 0 &&
+		f.WatchDisconnectAfter.Duration == 0 && f.WatchDropRate == 0)
 }
 
 // Validate checks rates, codes and durations.
@@ -54,7 +66,10 @@ func (f *Faults) Validate() error {
 		return errors.New("faults.timeoutRate must be between 0 and 1")
 	case f.ErrorRate+f.TimeoutRate > 1:
 		return errors.New("faults.errorRate + faults.timeoutRate must not exceed 1")
-	case f.Latency.Duration < 0 || f.Jitter.Duration < 0 || f.TimeoutAfter.Duration < 0:
+	case f.WatchDropRate < 0 || f.WatchDropRate > 1:
+		return errors.New("faults.watchDropRate must be between 0 and 1")
+	case f.Latency.Duration < 0 || f.Jitter.Duration < 0 || f.TimeoutAfter.Duration < 0 ||
+		f.WatchDisconnectAfter.Duration < 0 || f.WatchDisconnectJitter.Duration < 0:
 		return errors.New("faults durations must not be negative")
 	}
 	switch f.ErrorCode {
@@ -155,4 +170,48 @@ func (c *Cluster) DecideFault(verb string) (d FaultDecision, ok bool) {
 		}
 	}
 	return d, true
+}
+
+func (f *Faults) hasWatchFaults() bool {
+	return f != nil && (f.WatchDisconnectAfter.Duration > 0 || f.WatchDropRate > 0)
+}
+
+// WatchDecision is how an established watch ends early; zero After means no fault.
+type WatchDecision struct {
+	After time.Duration
+	Drop  bool // abrupt cut instead of a clean close
+}
+
+// DecideWatch returns the disruption for a new watch (watch faults honor the verb filter).
+func (c *Cluster) DecideWatch() (d WatchDecision) {
+	st := c.faults.Load()
+	if st == nil {
+		return d
+	}
+	p := st.profile
+	if p.WatchDisconnectAfter.Duration == 0 && p.WatchDropRate == 0 {
+		return d
+	}
+	if len(p.Verbs) > 0 {
+		match := false
+		for _, v := range p.Verbs {
+			match = match || v == "watch"
+		}
+		if !match {
+			return d
+		}
+	}
+	c.faultMu.Lock()
+	jitter, roll, window := st.rng.Float64(), st.rng.Float64(), st.rng.Float64()
+	c.faultMu.Unlock()
+	d.Drop = roll < p.WatchDropRate
+	if p.WatchDisconnectAfter.Duration > 0 {
+		d.After = p.WatchDisconnectAfter.Duration + time.Duration((jitter*2-1)*float64(p.WatchDisconnectJitter.Duration))
+	} else if d.Drop {
+		d.After = time.Duration(window * float64(DefaultWatchDropWindow))
+	}
+	if d.After <= 0 && (d.Drop || p.WatchDisconnectAfter.Duration > 0) {
+		d.After = time.Millisecond
+	}
+	return d
 }

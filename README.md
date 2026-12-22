@@ -160,7 +160,8 @@ activity rather than the number of clusters.
 | `kwoi create cluster NAME` / `create clusters --replicas N` | Create one / many clusters |
 | `kwoi get clusters`, `describe cluster NAME`, `get stats` | Inspect |
 | `kwoi update cluster NAME --nodes 5 --available=false` | Reconfigure (availability simulates an outage) |
-| `kwoi update cluster NAME --latency 200ms --jitter 50ms --error-rate 0.1 --error-code 429` | Inject API latency, errors and timeouts ([fault injection](docs/compatibility.md#fault-injection-task-14)); `--clear-faults` removes them |
+| `kwoi update cluster NAME --latency 200ms --jitter 50ms --error-rate 0.1 --error-code 429` | Inject API latency, errors and timeouts ([fault injection](docs/compatibility.md#fault-injection-tasks-14-15)); `--clear-faults` removes them |
+| `kwoi simulate watch-reset --prefix p`, `simulate expire-history --clusters a,b` | Close open watches / force clients to relist (410 Gone); profile flags `--watch-disconnect-after`, `--watch-drop-rate` |
 | `kwoi reset cluster NAME`, `delete cluster NAME`, `delete clusters --all` | Reset / delete |
 | `kwoi kubeconfig NAME` | Kubeconfig for a cluster |
 | `kwoi apply -f examples/simulation.yaml` | Create clusters declared in a Simulation file |
