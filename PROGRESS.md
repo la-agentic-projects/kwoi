@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) done.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) and the policyRefs reference check (task 18) done.
 
 ## Tasks
 
@@ -25,6 +25,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD suppor
 | 11 Sveltos scale stages | done | docs/sveltos.md scale section; `TestSveltosScale` stages 1–4 (up to 1,000 clusters) + 2 shards at stage 3 pass (addon-only, configmap update) |
 | 12 Sveltos rollouts | done | docs/sveltos.md rollouts section; `TestSveltosRollouts` 3/3 (maxUpdate + unavailable clusters, ClusterPromotion tolerance/paused/never-ready, pipeline stop) |
 | 13 Sveltos pull mode | done (hybrid) | docs/sveltos.md pull mode section; `TestSveltosPullMode` pass: real sveltos-applier in the management cluster with `--kubeconfig` to the simulated cluster |
+| 18 Sveltos policyRefs vs. real cluster | done | `TestSveltosPolicySwitchReference`: identical conflict on kind `kwoi-ref` and simulated cluster (Sveltos behavior) |
 | 10 delivery | done | Makefile, Dockerfile, CI, deploy/, examples/, README quick start executed |
 
 ## Verified functionality (automated tests)
@@ -78,10 +79,9 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 
 ## Next eligible tasks (M6, order and dependencies in ROADMAP.md)
 
-1. Task 18: verify the Sveltos policyRefs conflict against the real reference cluster.
-2. Task 19: Flux CD integration.
-3. Tasks 14–17: failure and latency scenarios (§25), in this order.
-4. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
+1. Task 19: Flux CD integration.
+2. Tasks 14–17: failure and latency scenarios (§25), in this order.
+3. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
    future: 23 etcd profile, 24 hybrid profiles.
 
 ## Reproduction
@@ -97,5 +97,6 @@ scripts/e2e-argocd.sh sveltos && scripts/e2e-argocd.sh test -run TestSveltos
 SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run 'TestSveltosScale$'
 scripts/e2e-argocd.sh test -run 'TestSveltosRollouts$'
 scripts/e2e-argocd.sh sveltos-pull && scripts/e2e-argocd.sh test -run 'TestSveltosPullMode$'
+make test-compatibility && scripts/e2e-argocd.sh test -run 'TestSveltosPolicySwitchReference$'
 scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
 ```

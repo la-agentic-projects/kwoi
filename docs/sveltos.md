@@ -91,8 +91,11 @@ Observations:
   the same resources (`SVELTOS_UPDATE=spec`) is rejected by Sveltos' conflict
   detection: "A conflict was detected while deploying resource Namespace:/scale-web ... deployed
   because of ConfigMap default/scale-web-policy". Sveltos decides this from annotations on the
-  deployed resources, so this is most likely Sveltos behavior. It is not yet verified against a
-  real cluster (result `20261222T001836Z-sveltos-stage1.json`, `success: false`).
+  deployed resources. **Verified against a real cluster (task 18):**
+  `TestSveltosPolicySwitchReference` runs the same switch on the kind reference cluster
+  `kwoi-ref` and on a simulated cluster. Both report `Failed` with the identical conflict
+  message, and the resources keep the reference to ConfigMap A. So this is Sveltos behavior,
+  not a KWOI difference.
 
 Reproduction:
 ```bash
