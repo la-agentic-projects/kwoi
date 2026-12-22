@@ -316,6 +316,7 @@ Run KWOI on a separate machine or set resource limits, so it does not compete wi
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-development.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-development.png#gh-dark-mode-only" width="32" align="top" alt=""> Development
 
 ```bash
+make hooks                # once: git hooks via pre-commit (checks on commit, unit tests on push)
 make test                 # unit + integration (real HTTPS server, client-go, kubectl)
 make test-race
 make test-compatibility   # compare against a kind cluster
@@ -325,7 +326,12 @@ make release-snapshot     # local dry run of the release (GoReleaser) -> dist/
 scripts/test-homebrew-cask.sh   # install the generated cask from dist/ (macOS, Homebrew)
 ```
 
-Releases: pushing a tag `v*` runs `.github/workflows/release.yaml`. GoReleaser builds
+CI (`.github/workflows/`): `ci.yaml` runs the pre-commit hooks, tests, race tests and the kind
+compatibility check once per push to `main` or pull request, and skips documentation-only
+changes. `packaging.yaml` dry-runs the release (GoReleaser snapshot, `install.sh`, Homebrew
+cask, Docker image) only when packaging files change, or by hand.
+
+Releases: only pushing a tag `v*` publishes a version, via `.github/workflows/release.yaml`. GoReleaser builds
 Linux/macOS binaries for amd64 and arm64, publishes a GitHub release with `checksums.txt` and
 commits the Homebrew cask `Casks/kwoi.rb` to `main`.
 

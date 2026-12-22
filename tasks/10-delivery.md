@@ -7,7 +7,9 @@ Buildable, documented, CI-validated project.
 Makefile, multi-stage Dockerfile, GitHub Actions CI, README quick start, CONTRIBUTING,
 LICENSE (Apache-2.0), kind deployment manifests, examples. Binary releases: GoReleaser
 (`.goreleaser.yaml`), tag-triggered `.github/workflows/release.yaml`, Homebrew cask in this
-repository (`Casks/`), `scripts/install.sh`.
+repository (`Casks/`), `scripts/install.sh`. Git hooks via pre-commit (`.pre-commit-config.yaml`,
+`make hooks`); CI split into `ci.yaml` (code, skips docs-only changes) and `packaging.yaml`
+(release dry run, only on packaging changes).
 
 ## Dependencies
 01 (start), 08 (finalize).

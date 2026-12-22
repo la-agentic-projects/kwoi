@@ -6,7 +6,7 @@ VERSION   ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 LDFLAGS   := -s -w -X main.version=$(VERSION)
 
 .PHONY: all build test test-race test-unit test-integration test-compatibility test-e2e \
-        fmt vet lint benchmark benchmark-go benchmark-scale docker-build release-snapshot clean
+        fmt vet lint benchmark benchmark-go benchmark-scale docker-build release-snapshot hooks clean
 
 all: fmt vet build test
 
@@ -20,6 +20,10 @@ vet:
 	$(GO) vet ./...
 
 lint: fmt vet
+
+# Installs the git hooks from .pre-commit-config.yaml (pre-commit and pre-push).
+hooks:
+	pre-commit install
 
 test:
 	$(GO) test ./...

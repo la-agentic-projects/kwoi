@@ -47,7 +47,9 @@ Every pull request must:
    (adding resource types, API compatibility, simulation controllers, benchmarks, GitOps e2e,
    dependency updates, Kubernetes version bumps).
 6. **Stay small and tested.** Keep changes focused, add tests with the change and run
-   `make fmt vet test test-race`.
+   `make fmt vet test test-race`. Install the git hooks once with `make hooks`
+   ([pre-commit](https://pre-commit.com): gofmt, go mod tidy, go vet, actionlint and file checks
+   before each commit, unit tests before each push); CI runs the same hooks.
 7. **Keep docs in sync.**
    - API behavior changes: update [docs/compatibility.md](docs/compatibility.md) and, when
      possible, add a scenario to `tests/compatibility` (compared against a real kind cluster).

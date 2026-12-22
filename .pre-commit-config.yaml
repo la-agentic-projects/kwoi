@@ -1,0 +1,52 @@
+# Local checks: fast ones before every commit, unit tests before every push.
+# Setup once per clone: make hooks   (needs pre-commit: brew install pre-commit / pipx install pre-commit)
+# Run manually:        pre-commit run --all-files
+# CI runs the same hooks (.github/workflows/ci.yaml), so skipping them locally only delays the failure.
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+        exclude: ^examples/argocd/repo/charts/.*/templates/  # Helm templates are not plain YAML
+      - id: check-added-large-files
+        args: [--maxkb=3000]  # mascot GIFs are up to 2.3 MB
+      - id: detect-private-key
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
+    hooks:
+      - id: actionlint  # GitHub Actions workflows (built with Go by pre-commit)
+
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: gofmt
+        entry: gofmt -w
+        language: system
+        types: [go]
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: go mod tidy -diff
+        language: system
+        files: (\.go|^go\.mod|^go\.sum)$
+        pass_filenames: false
+      - id: go-vet
+        name: go vet
+        entry: go vet ./...
+        language: system
+        types: [go]
+        pass_filenames: false
+      - id: go-unit-tests
+        name: go test ./internal/... (unit tests)
+        entry: go test ./internal/...
+        language: system
+        types: [go]
+        pass_filenames: false
+        stages: [pre-push]

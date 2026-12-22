@@ -1,9 +1,27 @@
 name: ci
+# Code checks for pull requests and pushes to main (once per push, not per commit).
+# Documentation-only changes skip CI. Packaging dry runs live in packaging.yaml, releases are
+# built only from tags in release.yaml.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "tasks/**", ".agents/**", "LICENSE", "Casks/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "tasks/**", ".agents/**", "LICENSE", "Casks/**"]
+concurrency:  # a newer push to the same branch cancels the older run
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
+  lint:
+    # Same hooks as locally (.pre-commit-config.yaml), incl. gofmt, go mod tidy and go vet.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: pre-commit
+        run: pipx run pre-commit==4.7.0 run --all-files --show-diff-on-failure
   test:
     runs-on: ubuntu-latest
     steps:
@@ -12,10 +30,6 @@ jobs:
         with:
           go-version-file: go.mod
       - uses: azure/setup-kubectl@v5
-      - name: fmt
-        run: make fmt
-      - name: vet
-        run: make vet
       - name: build
         run: make build
       - name: test
@@ -40,47 +54,3 @@ jobs:
         run: |
           kind get kubeconfig --name kwoi-ref > ref.kubeconfig
           KWOI_REFERENCE_KUBECONFIG=$PWD/ref.kubeconfig go test -count=1 -v ./tests/compatibility/
-  release-snapshot:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - uses: goreleaser/goreleaser-action@v7
-        with:
-          distribution: goreleaser
-          version: "~> v2"
-          args: release --snapshot --clean
-      - name: install.sh against the snapshot archive
-        run: |
-          KWOI_ARCHIVE=$(ls dist/kwoi_*_linux_amd64.tar.gz) KWOI_INSTALL_DIR=$RUNNER_TEMP/bin sh scripts/install.sh
-          $RUNNER_TEMP/bin/kwoi --version
-  homebrew-cask:
-    # Intel: hosted macOS arm64 runners were not acquired within 15 min (capacity) on
-    # 2026-12-22. The test checks that Homebrew loads and installs the cask, not the arch.
-    runs-on: macos-15-intel
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - uses: goreleaser/goreleaser-action@v7
-        with:
-          distribution: goreleaser
-          version: "~> v2"
-          args: release --snapshot --clean
-      - name: update Homebrew (users run the current release)
-        run: brew update --quiet
-      - name: install the generated cask
-        run: scripts/test-homebrew-cask.sh
-  docker:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: docker build -t kwoi:ci .

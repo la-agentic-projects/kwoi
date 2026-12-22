@@ -1,0 +1,73 @@
+name: packaging
+# Dry run of the release packaging (GoReleaser snapshot, install.sh, Homebrew cask, Docker
+# image). Runs only when packaging files change, or by hand (Actions > packaging > Run
+# workflow). Releases themselves are built from tags in release.yaml.
+on:
+  pull_request:
+    paths:
+      - .goreleaser.yaml
+      - Dockerfile
+      - go.mod
+      - scripts/install.sh
+      - scripts/test-homebrew-cask.sh
+      - .github/workflows/packaging.yaml
+      - .github/workflows/release.yaml
+  push:
+    branches: [main]
+    paths:
+      - .goreleaser.yaml
+      - Dockerfile
+      - go.mod
+      - scripts/install.sh
+      - scripts/test-homebrew-cask.sh
+      - .github/workflows/packaging.yaml
+      - .github/workflows/release.yaml
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: install.sh against the snapshot archive
+        run: |
+          KWOI_ARCHIVE=$(ls dist/kwoi_*_linux_amd64.tar.gz) KWOI_INSTALL_DIR=$RUNNER_TEMP/bin sh scripts/install.sh
+          "$RUNNER_TEMP/bin/kwoi" --version
+  homebrew-cask:
+    # Intel: hosted macOS arm64 runners were not acquired within 15 min (capacity) on
+    # 2026-12-22. The test checks that Homebrew loads and installs the cask, not the arch.
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: update Homebrew (users run the current release)
+        run: brew update --quiet
+      - name: install the generated cask
+        run: scripts/test-homebrew-cask.sh
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t kwoi:ci .
