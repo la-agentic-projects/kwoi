@@ -252,6 +252,7 @@ make test-compatibility   # compare against a kind cluster
 make benchmark            # simulator-only scenarios -> docs/benchmarks/results
 make docker-build
 make release-snapshot     # local dry run of the release (GoReleaser) -> dist/
+scripts/test-homebrew-cask.sh   # install the generated cask from dist/ (macOS, Homebrew)
 ```
 
 Releases: pushing a tag `v*` runs `.github/workflows/release.yaml`. GoReleaser builds
