@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) the policyRefs reference check (task 18) Flux CD integration (task 19) API fault injection (task 14) and watch disruption (task 15) done.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) the policyRefs reference check (task 18) Flux CD integration (task 19) API fault injection (task 14), watch disruption (task 15) and the Argo CD infrastructure-stack comparison with KWOK done.
 
 ## Tasks
 
@@ -72,10 +72,19 @@ Clean matrix run 2026-12-17 (kind clusters paused), all 12 scenarios succeeded:
 - Flux v2.10.2, 1,000 clusters × 1 Kustomization (wait: true): all Ready in 1,311 s; the
   kustomize-controller is CPU-bound at its 1-core limit (~47/min); KWOI 140 MiB, 0.057 cores.
 
+- Argo CD + infrastructure stack (podinfo, kube-prometheus-stack, ESO, cert-manager via
+  ApplicationSets, `TestArgoCDStack`), 47 GiB VM: 100 clusters / 400 apps all Synced; KWOI
+  711 MiB heap (~7 MiB per cluster), 2.3 GiB working set; one unlimited controller 18.7 GiB.
+  2 GiB controller limit OOMKilled at 8 clusters; 3 × 6 GiB round-robin shards: 45 ok, 60
+  OOMKilled; legacy hash sharding OOMKilled at 45. KWOK on the same machine: ~950 MiB per
+  cluster, emergency stop at 34. Details: docs/benchmarks/kwok-comparison.md.
+
 ## Known defects / limitations
 
 See docs/compatibility.md. Notably: managedFields only for SSA-managed objects, pagination not snapshot-consistent,
-no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no controllers.
+no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no controllers (Helm hook
+Jobs never complete; kube-prometheus-stack stays Progressing in Argo CD because DaemonSet status is
+not simulated), admission webhooks are stored but never called.
 
 ## Environmental constraints
 
@@ -86,7 +95,10 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 ## Next eligible tasks (M6, order and dependencies in ROADMAP.md)
 
 1. Tasks 16–17: scenario CLI `kwoi simulate` with durations/selection, node/workload failures (§25).
-2. Optional follow-up: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding.
+2. Optional follow-ups: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding;
+   DaemonSet/StatefulSet/Job status simulation (would make infrastructure stacks Healthy and
+   let Helm hook Jobs complete); KWOI working set vs. heap (GOMEMLIMIT) and interning of
+   identical CRD objects across clusters (task 22).
 3. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
    future: 23 etcd profile, 24 hybrid profiles.
 

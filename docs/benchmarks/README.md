@@ -45,3 +45,10 @@ scripts/e2e-argocd.sh setup
 for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run TestArgoCDScale; done
 scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
 ```
+
+## Infrastructure stack with Argo CD, compared with KWOK (`TestArgoCDStack`)
+
+podinfo, kube-prometheus-stack, external-secrets and cert-manager per cluster through
+ApplicationSets; controller memory limits, sharding and OOMKilled points; side by side
+with a KWOK run on the same machine: [kwok-comparison.md](kwok-comparison.md). Results:
+`results/*-argocd-stack-*.json`.

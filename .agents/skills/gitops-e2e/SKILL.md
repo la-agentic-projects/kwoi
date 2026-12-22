@@ -40,6 +40,16 @@ scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run T
 Stage results: `docs/benchmarks/results/*-argocd-stage<N>.json`; regenerate
 `docs/benchmarks/summary.md` with `scripts/bench-summary.py`. Run long stages in the background.
 
+Infrastructure-stack capacity test (Argo CD + ApplicationSets with podinfo, kps, ESO,
+cert-manager from upstream Helm repos; needs internet from kind):
+
+```bash
+KWOI_STACK_STEPS=10,25,50 KWOI_STACK_MEMORY_LIMIT=none scripts/e2e-argocd.sh test -run TestArgoCDStack -v -timeout 4h
+KWOI_STACK_MEMORY_LIMIT=6Gi KWOI_STACK_SHARDS=3 KWOI_STACK_SHARDING=round-robin ...   # sharded
+```
+
+Results `results/*-argocd-stack-*.json`, write-up docs/benchmarks/kwok-comparison.md.
+
 ## Pitfalls (seen in practice)
 
 - `tune` sets `resource.inclusions` (6 built-in kinds) for 1,000+ clusters; this **hides CRDs**
@@ -75,3 +85,11 @@ kubectl --context kind-kwoi-mgmt -n projectsveltos logs deploy/addon-controller 
 KWOI_DATA_DIR=.e2e/data bin/kwoi kubeconfig <cluster> > c.kubeconfig
 kubectl --kubeconfig c.kubeconfig --server https://127.0.0.1:16444/clusters/<cluster> get all -A
 ```
+- Charts with Helm hook Jobs (kps certgen, cert-manager startupapicheck) never finish in KWOI
+  (Jobs are not run): disable the hooks in the Application values. kps stays Progressing
+  (DaemonSet status not simulated) – judge stack steps by Synced, not Healthy.
+- Controller memory samples (every 15–20 s) miss sync spikes: a limit can be OOMKilled
+  well above the largest sample. Trust the kubelet's OOMKilled status. With the stack plan
+  ~400 MiB limit per cluster and shard, and use round-robin sharding.
+- After a test check `kwoi get stats` with zero clusters: retained heap means a leak (the
+  OpenAPI cache leak was found this way).
