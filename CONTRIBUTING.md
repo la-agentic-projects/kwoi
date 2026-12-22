@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="docs/brand/png/emoji-128/kwoi-hello.png" width="96" alt="KWOI mascot waving">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-hello.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-hello.png">
+    <img src="docs/brand/classic/emoji-128/kwoi-classic-hello.png" width="96" alt="KWOI mascot waving">
+  </picture>
 </p>
 
 # Contributing to KWOI

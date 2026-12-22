@@ -1,12 +1,16 @@
 <p align="center">
-  <img src="docs/brand/svg/kwoi-hello.svg" alt="KWOI mascot" width="260">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/svg/kwoi-astral-hello.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/svg/kwoi-classic-hello.svg">
+    <img src="docs/brand/classic/svg/kwoi-classic-hello.svg" alt="KWOI mascot" width="260">
+  </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/svg/kwoi-wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/brand/svg/kwoi-wordmark-light.svg">
-    <img src="docs/brand/svg/kwoi-wordmark-light.svg" alt="KWOI" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark/kwoi-wordmark-dark-background.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/wordmark/kwoi-wordmark-light-background.svg">
+    <img src="docs/brand/wordmark/kwoi-wordmark-light-background.svg" alt="KWOI" width="320">
   </picture>
 </p>
 
@@ -35,7 +39,7 @@
 
 ---
 
-## <img src="docs/brand/png/emoji-128/kwoi-wow.png" width="32" align="top" alt=""> What is KWOI?
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-wow.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-wow.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-wow.png" width="32" align="top" alt=""></picture> What is KWOI?
 
 KWOI simulates thousands of independent Kubernetes clusters, their nodes and workloads in a
 single process. Every simulated cluster exposes its own stateful, Kubernetes-compatible HTTPS
@@ -55,7 +59,7 @@ operators) at a scale that would otherwise need thousands of real control planes
 - 💤 **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
 - 📏 **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
 
-## <img src="docs/brand/png/emoji-128/kwoi-cool.png" width="32" align="top" alt=""> Quick start
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-cool.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-cool.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-cool.png" width="32" align="top" alt=""></picture> Quick start
 
 Requirements: Go ≥ 1.26 and `kubectl`.
 
@@ -84,7 +88,7 @@ bin/kwoi delete clusters --all
 Pods move through Pending → scheduled → Running → Ready with configurable delays. Deployments
 create ReplicaSets, roll out, scale and report status that clients evaluate themselves.
 
-## <img src="docs/brand/png/emoji-128/kwoi-wink.png" width="32" align="top" alt=""> How it works
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-wink.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-wink.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-wink.png" width="32" align="top" alt=""></picture> How it works
 
 ```mermaid
 flowchart TB
@@ -123,7 +127,7 @@ activity rather than the number of clusters.
 | [docs/compatibility.md](docs/compatibility.md) | Supported API surface and known deviations |
 | [docs/benchmarks/](docs/benchmarks/) | Measured results |
 
-## <img src="docs/brand/png/emoji-128/kwoi-hello.png" width="32" align="top" alt=""> CLI
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-hello.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-hello.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-hello.png" width="32" align="top" alt=""></picture> CLI
 
 | Command | Purpose |
 |---|---|
@@ -139,7 +143,7 @@ activity rather than the number of clusters.
 
 Declarative configuration: [examples/simulation.yaml](examples/simulation.yaml).
 
-## <img src="docs/brand/png/emoji-128/kwoi-love.png" width="32" align="top" alt=""> GitOps integrations
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-love.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-love.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-love.png" width="32" align="top" alt=""></picture> GitOps integrations
 
 ### [Argo CD](https://github.com/argoproj/argo-cd)
 
@@ -156,7 +160,7 @@ The [Sveltos Addon Controller](https://projectsveltos.github.io/sveltos/) manage
 detection and classifiers. See [docs/sveltos.md](docs/sveltos.md) and
 [examples/sveltos/](examples/sveltos/).
 
-## <img src="docs/brand/png/emoji-128/kwoi-cheeky.png" width="32" align="top" alt=""> Development
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-cheeky.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-cheeky.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-cheeky.png" width="32" align="top" alt=""></picture> Development
 
 ```bash
 make test                 # unit + integration (real HTTPS server, client-go, kubectl)
@@ -169,13 +173,13 @@ make docker-build
 Project process and status: [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md),
 [PROGRESS.md](PROGRESS.md).
 
-## <img src="docs/brand/png/emoji-128/kwoi-angry.png" width="32" align="top" alt=""> Contributing
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-angry.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-angry.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-angry.png" width="32" align="top" alt=""></picture> Contributing
 
 KWOI is a purely agentic project. Code, tests and docs are written by AI coding agents, and
 **only agent-authored contributions are accepted.** Humans steer through issues and reviews.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-## <img src="docs/brand/png/emoji-128/kwoi-sad.png" width="32" align="top" alt=""> Limitations
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-sad.png"><source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-sad.png"><img src="docs/brand/classic/emoji-128/kwoi-classic-sad.png" width="32" align="top" alt=""></picture> Limitations
 
 KWOI is a test simulator, not a Kubernetes distribution:
 
@@ -191,6 +195,10 @@ See [docs/compatibility.md](docs/compatibility.md) for details.
 Apache License 2.0, see [LICENSE](LICENSE).
 
 <p align="center">
-  <img src="docs/brand/png/emoji-128/kwoi-sleeping.png" width="64" alt="KWOI mascot sleeping"><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-sleep.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-sleep.png">
+    <img src="docs/brand/classic/emoji-128/kwoi-classic-sleep.png" width="64" alt="KWOI mascot sleeping">
+  </picture><br>
   <sub>Idle clusters sleep. So does the koi.</sub>
 </p>
