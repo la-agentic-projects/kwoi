@@ -67,14 +67,14 @@ Testing a GitOps hub or fleet controller against 1,000 clusters normally means r
 
 Use KWOK when exact API server behavior matters or when 10 to 50 clusters are enough. Use KWOI when the number of clusters is the problem.
 
-Measured on one MacBook (47 GiB container VM) with kube-prometheus-stack, External Secrets and cert-manager deployed to every cluster by Argo CD ApplicationSets:
+Measured on one MacBook (47 GiB container VM), Argo CD without limits deploying podinfo alone, or podinfo with kube-prometheus-stack, External Secrets and cert-manager ("4 apps"), to every cluster through ApplicationSets ("VM full" = less than 4 GiB left):
 
 | | KWOK | KWOI |
 |---|---|---|
-| Memory per spoke cluster | ~950 MiB | ~7 MiB live heap |
-| Clusters reached, 1 app (podinfo) | 50 measured, ~95 projected | 3,000 measured (4,000: VM full) |
+| Memory per spoke cluster, 1 app / 4 apps | ~325 MiB / ~950 MiB | ~1.3 MiB / ~7 MiB live heap |
+| Clusters reached, 1 app (podinfo) | 100 (105: VM full) | 3,000 (4,000: VM full) |
 | Clusters reached, 4 apps | emergency stop at 34 | 100, all 400 Applications Synced |
-| First limit | spoke API servers | the Argo CD controller (18.7 GiB at 100 clusters) |
+| First limit | spoke API servers | the Argo CD controller (26 GiB at 3,000 clusters with 1 app) |
 
 ![Most clusters on one MacBook by applications per cluster, KWOK vs KWOI](docs/benchmarks/kwok-vs-kwoi.svg)
 

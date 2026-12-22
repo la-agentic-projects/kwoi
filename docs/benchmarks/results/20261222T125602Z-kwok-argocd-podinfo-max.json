@@ -1,0 +1,103 @@
+{
+  "tool": "argocd",
+  "spokes": "kwok",
+  "kwokctl": "kwokctl version v0.8.0 go1.27.1 (darwin/arm64)",
+  "kubernetes": "v1.36.1 (kwokctl default images)",
+  "apps": [
+    "podinfo"
+  ],
+  "argocd": "quay.io/argoproj/argocd:v3.6.4",
+  "started": "2026-12-22T12:56:02Z",
+  "steps": [
+    {
+      "clusters": 80,
+      "applications": 80,
+      "success": true,
+      "createSeconds": 502,
+      "synced": 80,
+      "healthy": 80,
+      "allSyncedSeconds": 22,
+      "vmAvailableMinMiB": 10975.84,
+      "vmSwapUsedMaxMiB": 118.65,
+      "controllerPeakCores": 0.4,
+      "controllerPeakMiB": 1178.39,
+      "kwokPeakMiB": 28051.22,
+      "stopReason": ""
+    },
+    {
+      "clusters": 85,
+      "applications": 85,
+      "success": true,
+      "createSeconds": 42,
+      "synced": 85,
+      "healthy": 85,
+      "allSyncedSeconds": 18,
+      "vmAvailableMinMiB": 11402.54,
+      "vmSwapUsedMaxMiB": 118.11,
+      "controllerPeakCores": 0.19,
+      "controllerPeakMiB": 1200.43,
+      "kwokPeakMiB": 27485.57,
+      "stopReason": ""
+    },
+    {
+      "clusters": 90,
+      "applications": 90,
+      "success": true,
+      "createSeconds": 44,
+      "synced": 90,
+      "healthy": 90,
+      "allSyncedSeconds": 19,
+      "vmAvailableMinMiB": 9517.02,
+      "vmSwapUsedMaxMiB": 118.07,
+      "controllerPeakCores": 0.18,
+      "controllerPeakMiB": 1309.38,
+      "kwokPeakMiB": 29168.64,
+      "stopReason": ""
+    },
+    {
+      "clusters": 95,
+      "applications": 95,
+      "success": true,
+      "createSeconds": 43,
+      "synced": 95,
+      "healthy": 95,
+      "allSyncedSeconds": 20,
+      "vmAvailableMinMiB": 7546.18,
+      "vmSwapUsedMaxMiB": 118.0,
+      "controllerPeakCores": 0.24,
+      "controllerPeakMiB": 1338.02,
+      "kwokPeakMiB": 30795.61,
+      "stopReason": ""
+    },
+    {
+      "clusters": 100,
+      "applications": 100,
+      "success": true,
+      "createSeconds": 36,
+      "synced": 100,
+      "healthy": 100,
+      "allSyncedSeconds": 22,
+      "vmAvailableMinMiB": 5743.58,
+      "vmSwapUsedMaxMiB": 117.96,
+      "controllerPeakCores": 0.26,
+      "controllerPeakMiB": 1351.86,
+      "kwokPeakMiB": 32485.76,
+      "stopReason": ""
+    },
+    {
+      "clusters": 105,
+      "applications": 105,
+      "success": false,
+      "createSeconds": 36,
+      "synced": 105,
+      "healthy": 105,
+      "vmAvailableMinMiB": 4051.62,
+      "vmSwapUsedMaxMiB": 117.86,
+      "controllerPeakCores": 0.3,
+      "controllerPeakMiB": 1307.49,
+      "kwokPeakMiB": 34080.78,
+      "stopReason": "emergency stop while creating clusters: VM available 4052 MiB"
+    }
+  ],
+  "stopReason": "at 105 clusters: emergency stop while creating clusters: VM available 4052 MiB"
+}

@@ -47,6 +47,34 @@ Measured by the maintainer on the machine above, outside this repository's test 
 - Docker networks: the default address pools end at 28 clusters (fixed with an additional
   pool). CPU is not a bottleneck: ~1 core at 50 idle clusters.
 
+### KWOK with Argo CD and podinfo, measured with this repository
+
+[scripts/kwok-argocd-capacity.py](../../scripts/kwok-argocd-capacity.py) creates KWOK clusters
+(`kwokctl` v0.8.0, docker runtime, Kubernetes v1.36.1: etcd, kube-apiserver,
+kube-controller-manager, kube-scheduler and kwok controller per cluster, one fake node each)
+and registers them with the same Argo CD (one application controller, no limit), which
+deploys podinfo through the `stack-podinfo` ApplicationSet. Same step criterion as for
+KWOI: every Application Synced; stop when the VM has less than 4 GiB available
+(`/proc/meminfo` of the VM) or swaps more than 1 GiB. The first step creates 80 clusters,
+then 5 at a time.
+
+| Clusters | Synced | Synced after | KWOK containers | Argo CD controller | VM available (min) | Result |
+|---:|---|---:|---:|---:|---:|---|
+| 80 | 80/80 | 22 s | 27.4 GiB | 1.2 GiB | 10.7 GiB | ok |
+| 85 | 85/85 | 18 s | 26.8 GiB | 1.2 GiB | 11.1 GiB | ok |
+| 90 | 90/90 | 19 s | 28.5 GiB | 1.3 GiB | 9.3 GiB | ok |
+| 95 | 95/95 | 20 s | 30.1 GiB | 1.3 GiB | 7.4 GiB | ok |
+| 100 | 100/100 | 22 s | 31.7 GiB | 1.3 GiB | 5.6 GiB | ok |
+| 105 | 105/105 | – s | 33.3 GiB | 1.3 GiB | 4.0 GiB | ❌ emergency stop while creating clusters: VM available 4052 MiB |
+
+All 105 Applications were Synced and Healthy, but the VM fell below the 4 GiB reserve while
+the last five clusters started, so **100 clusters** is the measured maximum. That is ~325 MiB
+per cluster for the KWOK containers (~250 MiB more VM memory per additional cluster).
+An earlier run with a defective emergency stop (it read the kind node's memory only) reached
+110 clusters in memory and 120 only with 7 GiB swap
+(`results/20261222T113100Z-kwok-argocd-podinfo-max.json`); starting 100 clusters at once
+fell below the reserve during startup.
+
 ## KWOI (same stack, same Argo CD)
 
 Measured with `TestArgoCDStack` ([tests/e2e/argocd_stack_test.go](../../tests/e2e/argocd_stack_test.go)).
@@ -108,7 +136,7 @@ not affected. An earlier unlimited run with the same defect
 
 | | KWOK | KWOI |
 |---|---|---|
-| Most clusters with one app (podinfo) | 50 measured (25.9 GiB); VM full at ~95 projected | 3,000 measured, all Synced; 4,000 stopped with the VM full (Argo CD controller 26 GiB at 3,000, KWOI 3.8 GiB) |
+| Most clusters with one app (podinfo) | 100 measured (this repository's script; 105 fell below the 4 GiB reserve); maintainer's run: 50 measured, ~95 projected | 3,000 measured, all Synced; 4,000 stopped with the VM full (Argo CD controller 26 GiB at 3,000, KWOI 3.8 GiB) |
 | Spoke memory with the stack | ~950 MiB per cluster | ~7 MiB live heap per cluster (711 MiB at 100 clusters; 2.3 GiB working set) |
 | Most clusters with the stack on the 47 GiB VM | 20 measured; emergency stop at 34 | 100 measured, all 400 Applications Synced; 20.7 GiB still available |
 | What runs out first | memory of the spoke API servers | memory of the Argo CD application controller |

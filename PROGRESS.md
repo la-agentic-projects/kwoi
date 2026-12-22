@@ -82,6 +82,8 @@ Clean matrix run 2026-12-17 (kind clusters paused), all 12 scenarios succeeded:
   3,000 clusters (26 GiB controller; 4,000 VM full), Flux and Sveltos 6,000 without limit
   (1.3 / 1.2 GiB); four apps at 100 clusters – Argo CD 22 GiB, Flux 1.2 GiB, Sveltos 0.4 GiB;
   KWOI ~7 MiB heap per cluster in every run. Details: docs/benchmarks/gitops-comparison.md.
+- KWOK vs KWOI, Argo CD + podinfo, no limits, same VM (`scripts/kwok-argocd-capacity.py`):
+  KWOK 100 clusters (~325 MiB per cluster; 105 below the 4 GiB reserve), KWOI 3,000.
 
 ## Known defects / limitations
 

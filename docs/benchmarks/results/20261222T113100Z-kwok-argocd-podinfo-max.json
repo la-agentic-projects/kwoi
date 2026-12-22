@@ -1,0 +1,159 @@
+{
+  "tool": "argocd",
+  "spokes": "kwok",
+  "kwokctl": "kwokctl v0.8.0",
+  "kubernetes": "v1.36.1 (kwokctl default images)",
+  "apps": [
+    "podinfo"
+  ],
+  "argocd": "quay.io/argoproj/argocd:v3.6.4",
+  "started": "2026-12-22T11:31:00Z",
+  "steps": [
+    {
+      "clusters": 10,
+      "applications": 10,
+      "synced": 10,
+      "healthy": 10,
+      "createSeconds": 28,
+      "allSyncedSeconds": 17,
+      "controllerPeakMiB": 198,
+      "controllerPeakCores": 0.16,
+      "kwokPeakMiB": 3645,
+      "success": true
+    },
+    {
+      "clusters": 20,
+      "applications": 20,
+      "synced": 20,
+      "healthy": 20,
+      "createSeconds": 30,
+      "allSyncedSeconds": 17,
+      "controllerPeakMiB": 343,
+      "controllerPeakCores": 0.18,
+      "kwokPeakMiB": 6822,
+      "success": true
+    },
+    {
+      "clusters": 30,
+      "applications": 30,
+      "synced": 30,
+      "healthy": 30,
+      "createSeconds": 30,
+      "allSyncedSeconds": 17,
+      "controllerPeakMiB": 435,
+      "controllerPeakCores": 0.17,
+      "kwokPeakMiB": 10195,
+      "success": true
+    },
+    {
+      "clusters": 40,
+      "applications": 40,
+      "synced": 40,
+      "healthy": 40,
+      "createSeconds": 37,
+      "allSyncedSeconds": 17,
+      "controllerPeakMiB": 559,
+      "controllerPeakCores": 0.16,
+      "kwokPeakMiB": 13238,
+      "success": true
+    },
+    {
+      "clusters": 50,
+      "applications": 50,
+      "synced": 50,
+      "healthy": 50,
+      "createSeconds": 34,
+      "allSyncedSeconds": 19,
+      "controllerPeakMiB": 658,
+      "controllerPeakCores": 0.19,
+      "kwokPeakMiB": 16390,
+      "success": true
+    },
+    {
+      "clusters": 60,
+      "applications": 60,
+      "synced": 60,
+      "healthy": 60,
+      "createSeconds": 41,
+      "allSyncedSeconds": 19,
+      "controllerPeakMiB": 748,
+      "controllerPeakCores": 0.2,
+      "kwokPeakMiB": 19708,
+      "success": true
+    },
+    {
+      "clusters": 70,
+      "applications": 70,
+      "synced": 70,
+      "healthy": 70,
+      "createSeconds": 51,
+      "allSyncedSeconds": 19,
+      "controllerPeakMiB": 848,
+      "controllerPeakCores": 0.23,
+      "kwokPeakMiB": 23014,
+      "success": true
+    },
+    {
+      "clusters": 80,
+      "applications": 80,
+      "synced": 80,
+      "healthy": 80,
+      "createSeconds": 65,
+      "allSyncedSeconds": 19,
+      "controllerPeakMiB": 1047,
+      "controllerPeakCores": 0.19,
+      "kwokPeakMiB": 26150,
+      "success": true
+    },
+    {
+      "clusters": 90,
+      "applications": 90,
+      "synced": 90,
+      "healthy": 90,
+      "createSeconds": 94,
+      "allSyncedSeconds": 30,
+      "controllerPeakMiB": 1105,
+      "controllerPeakCores": 0.24,
+      "kwokPeakMiB": 29403,
+      "success": true
+    },
+    {
+      "clusters": 100,
+      "applications": 100,
+      "synced": 100,
+      "healthy": 100,
+      "createSeconds": 128,
+      "allSyncedSeconds": 30,
+      "controllerPeakMiB": 1225,
+      "controllerPeakCores": 0.36,
+      "kwokPeakMiB": 32598,
+      "success": true
+    },
+    {
+      "clusters": 110,
+      "applications": 110,
+      "synced": 110,
+      "healthy": 110,
+      "createSeconds": 107,
+      "allSyncedSeconds": 31,
+      "controllerPeakMiB": 1261,
+      "controllerPeakCores": 0.3,
+      "kwokPeakMiB": 35048,
+      "success": true
+    },
+    {
+      "clusters": 120,
+      "applications": 120,
+      "synced": 120,
+      "healthy": 120,
+      "createSeconds": 174,
+      "allSyncedSeconds": 31,
+      "controllerPeakMiB": 1383,
+      "controllerPeakCores": 0.54,
+      "kwokPeakMiB": 34386,
+      "success": true
+    }
+  ],
+  "stopReason": "at 130 clusters (while creating): stopped manually; the container VM had 1.1 GiB MemAvailable and 7.0 GiB swap in use. The script's emergency stop read the kubelet node summary of the kind node, which does not include the KWOK containers (fixed afterwards: VM /proc/meminfo and swap). At 120 clusters the KWOK containers' working set fell from 35.0 to 34.4 GiB, i.e. the VM was already swapping; 110 clusters is the last step that fit in memory.",
+  "notes": "Reconstructed from the run log after the interrupted script could not write its result."
+}

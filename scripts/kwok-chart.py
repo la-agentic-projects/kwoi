@@ -2,8 +2,9 @@
 """Render docs/benchmarks/kwok-vs-kwoi.svg: maximum clusters per MacBook (47 GiB container VM)
 by applications per cluster, KWOK vs KWOI (with the real Argo CD managing every cluster).
 
-KWOI values are read from docs/benchmarks/results/*-gitops-argocd-{podinfo-max,stack-10-100}.json. KWOK values are the
-maintainer's measurements on the same machine (docs/benchmarks/kwok-comparison.md).
+KWOI values are read from docs/benchmarks/results/*-gitops-argocd-{podinfo-max,stack-10-100}.json, KWOK with one
+app from *-kwok-argocd-podinfo-max.json (scripts/kwok-argocd-capacity.py); KWOK with four apps is the
+maintainer's measurement on the same machine (docs/benchmarks/kwok-comparison.md).
 Filled markers = measured, hollow markers = projected. No dependencies (plain SVG).
 """
 import glob
@@ -25,14 +26,15 @@ def gitops_run(label):
     return ok, run.get("stopReason"), os.path.basename(files[-1])
 
 
-# KWOK (maintainer's run, docs/benchmarks/kwok-comparison.md): one kube-apiserver + etcd per cluster.
-#   1 app (podinfo): 50 clusters measured, VM full at ~95 (projected from ~0.45 GiB per cluster)
-#   4 apps (stack):  20 clusters measured, emergency stop at 34 (VM 42.5 of 47 GiB)
-kwok = [
-    {"x": 1, "y": 50, "measured": True, "label": "50 measured"},
-    {"x": 1, "y": 95, "measured": False, "label": "~95 VM full (projected)"},
-    {"x": 4, "y": 34, "measured": True, "label": "34: emergency stop"},
-]
+# KWOK, 1 app: newest scripts/kwok-argocd-capacity.py result (same machine, same Argo CD, no limits).
+kfiles = sorted(glob.glob(os.path.join(ROOT, "results", "*-kwok-argocd-podinfo-max.json")))
+krun = json.load(open(kfiles[-1]))
+kok = [st for st in krun["steps"] if st["success"]]
+kbad = [st for st in krun["steps"] if not st["success"]]
+kwok = [{"x": 1, "y": kok[-1]["clusters"], "measured": True,
+         "label": f"{kok[-1]['clusters']} measured" + (f" ({kbad[0]['clusters']}: VM full)" if kbad else "")},
+        # 4 apps (kps + ESO + cert-manager): maintainer's run, docs/benchmarks/kwok-comparison.md
+        {"x": 4, "y": 34, "measured": True, "label": "34: emergency stop"}]
 
 # KWOI with Argo CD (TestGitOpsStack, one application controller without memory limit).
 pod_steps, pod_stop, pod_file = gitops_run("podinfo-max")
