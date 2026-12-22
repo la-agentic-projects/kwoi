@@ -149,6 +149,25 @@ pod without a process. The applier supports `--kubeconfig` ("Only required if ou
 so the real applier runs as a pod in the management cluster and uses the simulated cluster as
 its managed cluster:
 
+```mermaid
+flowchart LR
+  subgraph mgmt["kind management cluster"]
+    api["management cluster API<br>SveltosCluster srp-0000N (pullMode: true)<br>ClusterProfile"]
+    addon["addon-controller"]
+    applier["real sveltos-applier pod<br>namespace kwoi-pull<br>--kubeconfig: simulated cluster"]
+    subgraph kwoi["KWOI pod"]
+      subgraph sim["simulated cluster srp-0000N"]
+        secret["Namespace, RBAC, Secret with the<br>management kubeconfig<br>(server kubernetes.default.svc)"]
+        addons["pulled add-ons<br>Namespace, ConfigMap"]
+      end
+    end
+  end
+  addon -- "prepares configuration" --> api
+  applier -- "1 reads its Secret" --> secret
+  applier -- "2 pulls configuration,<br>reports status" --> api
+  applier -- "3 applies add-ons" --> addons
+```
+
 1. `sveltosctl register cluster --namespace=sveltos-pull --cluster=srp-0000N --pullmode`
    (unmodified) creates the SveltosCluster (`spec.pullMode: true`) and prints the registration
    YAML.

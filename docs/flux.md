@@ -11,6 +11,24 @@ Flux runs only in the management cluster. Each simulated cluster gets a kubeconf
 (key `value`) in `flux-system`; `Kustomization` and `HelmRelease` objects target it with
 `spec.kubeConfig.secretRef`. No Flux controller runs inside a simulated cluster.
 
+```mermaid
+flowchart LR
+  subgraph mgmt["kind management cluster"]
+    git["Git server<br>smart HTTP"]
+    subgraph flux["flux-system"]
+      src["source-controller<br>GitRepository kwoi-repo"]
+      ctl["kustomize-controller, helm-controller<br>Kustomization, HelmRelease"]
+      sec["Secret cluster-00001-kubeconfig<br>key value"]
+    end
+    subgraph kwoi["KWOI pod"]
+      c1["simulated cluster<br>cluster-00001"]
+    end
+  end
+  git --> src -- "artifact" --> ctl
+  ctl -- "spec.kubeConfig.secretRef" --> sec
+  ctl -- "apply, health checks<br>kwoi.kwoi-system.svc:6443/clusters/cluster-00001" --> c1
+```
+
 - Source: `GitRepository` on the e2e Git server over smart HTTP
   (`http://git-server.kwoi-e2e.svc:8080/cgi-bin/git/repo`). Flux does not support `git://`, so
   the Git server got a `git http-backend` sidecar next to the git daemon used by Argo CD.

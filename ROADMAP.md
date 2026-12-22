@@ -18,21 +18,17 @@ Status lives in PROGRESS.md (not here).
 
 ## Task dependency graph
 
-```text
-00-research
-   └─> 01-vertical-slice
-         ├─> 02-cluster-registry ──┐
-         ├─> 03-storage ───────────┼─> 05-watch-engine ─┐
-         └─> 04-api-semantics ─────┘                    │
-                                                         v
-                                            06-workload-simulation
-                                                         │
-                                ┌────────────────────────┤
-                                v                        v
-                     07-argocd-integration       08-scale-testing ─> 09-optimization
-                                │                        ^
-                                └────────────────────────┘ (GitOps benchmark stages)
-10-delivery: starts after 01, finalized after 08.
+```mermaid
+flowchart TD
+  t00["00 research"] --> t01["01 vertical slice"]
+  t01 --> t02["02 cluster registry"] & t03["03 storage"] & t04["04 API semantics"]
+  t02 & t03 & t04 --> t05["05 watch engine"]
+  t05 --> t06["06 workload simulation"]
+  t06 --> t07["07 Argo CD integration"] & t08["08 scale testing"]
+  t07 -- "GitOps benchmark stages" --> t08
+  t08 --> t09["09 optimization"]
+  t01 -. "starts after 01" .-> t10["10 delivery"]
+  t08 -. "finalized after 08" .-> t10
 ```
 
 Eligibility rule: a task is eligible when all upstream tasks are complete (or explicitly
@@ -58,11 +54,16 @@ disruption. Order of the remaining tasks (status in PROGRESS.md):
 | future | 23 Real etcd storage profile | 03, 05, 08 | §24 |
 | future | 24 Additional hybrid profiles evaluation | 20, 23 | §24, research only |
 
-```text
-11 ─> 18
-07 ─> 19
-02,04 ─> 14 ─> 15 ─> 16 ─> 17 <─ 06
-06 ─> 20 ─┐
-03,05,08 ─> 23 ─┴─> 24
-01,02 ─> 21        03,09 ─> 22
+```mermaid
+flowchart LR
+  t11["11 Sveltos scale"] --> t18["18 Sveltos policyRefs"]
+  t07["07 Argo CD"] --> t19["19 Flux CD"]
+  t02["02 cluster registry"] & t04["04 API semantics"] --> t14["14 API fault injection"]
+  t14 --> t15["15 watch disruption"] --> t16["16 scenario CLI"] --> t17["17 node/workload failures"]
+  t06["06 workload simulation"] --> t17
+  t06 --> t20["20 lifecycle rules"]
+  t03["03 storage"] & t05["05 watch engine"] & t08["08 scale testing"] --> t23["23 etcd profile"]
+  t20 & t23 --> t24["24 hybrid profiles"]
+  t01["01 vertical slice"] & t02 --> t21["21 hostname routing"]
+  t03 & t09["09 optimization"] --> t22["22 storage compression"]
 ```

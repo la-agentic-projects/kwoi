@@ -109,6 +109,31 @@ HPA).
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
 | Events (core/v1 Event) | Stored; the simulator does not emit Events. |
 
+Pod lifecycle (delays from the simulation config, e.g. [examples/simulation.yaml](../examples/simulation.yaml)):
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Pending, unscheduled" as Unscheduled
+  state "Pending, scheduled" as Scheduled
+  state "Running, not ready" as Running
+  state "Running, Ready" as Ready
+  [*] --> Unscheduled: created
+  Unscheduled --> Scheduled: schedulingDelay, a node fits
+  Unscheduled --> Unscheduled: no node fits (Unschedulable)
+  Scheduled --> Running: podStartupDelay
+  Scheduled --> CrashLoopBackOff: simulated failure, restartPolicy Always or OnFailure
+  Scheduled --> Failed: simulated failure, restartPolicy Never
+  CrashLoopBackOff --> Running: back-off 10 s x 2^restarts, max 5 min
+  CrashLoopBackOff --> CrashLoopBackOff: fails again
+  Running --> Ready: readinessDelay
+  Ready --> [*]
+  Failed --> [*]
+```
+
+Deleting a pod in any state sets it to terminating; it is removed after `terminationDelay`.
+Pods never reach `Succeeded`, because no container runs and Jobs have no controller.
+
 ## Defaulting and validation
 
 A subset of defaulting is applied (pod spec/container defaults, Deployment/ReplicaSet/

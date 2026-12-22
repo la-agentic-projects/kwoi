@@ -85,6 +85,19 @@ Helm release Secrets, which Argo CD does not create).
 
 The memory difference is architectural, not an optimization of one tool:
 
+```mermaid
+flowchart LR
+  subgraph mgmt["kind management cluster"]
+    argo["Argo CD application controller<br>ApplicationSets, cluster Secrets"]
+    flux["Flux helm-controller<br>HelmRelease per cluster and chart"]
+    sv["Sveltos addon-controller<br>ClusterProfile per chart"]
+    kwoi["KWOI pod<br>simulated clusters"]
+  end
+  argo -- "watches every resource type,<br>keeps a full live cache" --> kwoi
+  flux -- "Helm install or upgrade<br>at reconcile time" --> kwoi
+  sv -- "applies when a profile<br>or cluster changes" --> kwoi
+```
+
 | | Argo CD | Flux (helm-controller) | Sveltos (addon-only) |
 |---|---|---|---|
 | Connection to a spoke | watches every served resource type of every cluster and keeps a full cache (live state, diff, health, resource tree) | Helm install/upgrade at reconcile time (interval 10 m) | applies when a profile or cluster changes |
