@@ -35,7 +35,7 @@
 
 KWOI simulates thousands of independent Kubernetes clusters, their nodes and workloads in a
 single process. Every simulated cluster exposes its own stateful, Kubernetes-compatible HTTPS
-API that standard clients like `kubectl`, client-go, [Argo CD](https://argo-cd.readthedocs.io/) and the [Sveltos Addon Controller](https://github.com/projectsveltos/addon-controller) use unmodified.
+API that standard clients like `kubectl`, client-go, [Argo CD](https://argo-cd.readthedocs.io/), [Flux](https://fluxcd.io/) and the [Sveltos Addon Controller](https://github.com/projectsveltos/addon-controller) use unmodified.
 
 No kube-apiserver, etcd, kubelet or container runs per cluster.
 
@@ -45,7 +45,7 @@ operators) at a scale that would otherwise need thousands of real control planes
 **Highlights**
 
 - 🐟 **One process, many clusters.** Each cluster has its own endpoint, credentials, resource versions and watches.
-- 🔌 **Standard clients.** `kubectl`, client-go, Argo CD and the Sveltos Addon Controller connect through regular kubeconfigs.
+- 🔌 **Standard clients.** `kubectl`, client-go, Argo CD, Flux and the Sveltos Addon Controller connect through regular kubeconfigs.
 - ⚙️ **Simulated lifecycle.** Pods, ReplicaSets and Deployments move through realistic status transitions without running containers.
 - 💤 **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
 - 📏 **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
@@ -73,7 +73,7 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 
 | Fit | Use case |
 |---|---|
-| ✅ Great | Scaling GitOps hubs such as Argo CD, or Sveltos in centralized agent mode |
+| ✅ Great | Scaling GitOps hubs such as Argo CD, Flux, or Sveltos in centralized agent mode |
 | ✅ Great | Testing your own multi-cluster operators, locally or in CI |
 | ✅ Great | Comparing versions, sharding and settings under the same load |
 | 🟡 Partial | Capacity planning: calibrate against real control planes first |
@@ -178,6 +178,14 @@ kind management cluster with KWOI ([deploy/kwoi.yaml](deploy/kwoi.yaml)), upstre
 an in-cluster Git server, then runs end-to-end scenarios: sync, health, self-heal, drift,
 scaling, rollout, pruning, deletion and outage recovery.
 
+### [Flux CD](https://github.com/fluxcd/flux2)
+
+A real [Flux](https://fluxcd.io/) installation manages simulated clusters remotely: `Kustomization`
+and `HelmRelease` objects target each cluster through `spec.kubeConfig.secretRef`. Validated:
+sync with health checks, updates, drift correction, pruning, `dependsOn`, Helm install, upgrade
+and uninstall, outage recovery and cluster deletion. See [docs/flux.md](docs/flux.md) and
+[examples/flux/](examples/flux/).
+
 ### [Sveltos Addon Controller](https://github.com/projectsveltos/addon-controller)
 
 The [Sveltos Addon Controller](https://projectsveltos.github.io/sveltos/) manages simulated clusters in its centralized agent mode
@@ -241,6 +249,6 @@ See [docs/compatibility.md](docs/compatibility.md) for details.
 Apache License 2.0, see [LICENSE](LICENSE).
 
 <p align="center">
-  <img src="docs/brand/classic/emoji-128/kwoi-classic-sleep.png#gh-light-mode-only" width="64" alt="KWOI mascot sleeping"><img src="docs/brand/astral/emoji-128/kwoi-astral-sleep.png#gh-dark-mode-only" width="64" alt="KWOI mascot sleeping"><br>
+  <img src="docs/brand/classic/animated/kwoi-classic-snoring-transparent.gif#gh-light-mode-only" width="64" alt="KWOI mascot sleeping"><img src="docs/brand/astral/animated/kwoi-astral-snoring-transparent.gif#gh-dark-mode-only" width="64" alt="KWOI mascot sleeping"><br>
   <sub>Idle clusters sleep. So does the koi.</sub>
 </p>

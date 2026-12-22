@@ -1,0 +1,5 @@
+apiVersion: v2
+name: web
+description: Minimal chart for Flux HelmRelease tests against simulated clusters.
+version: 0.1.0
+appVersion: "1.27"

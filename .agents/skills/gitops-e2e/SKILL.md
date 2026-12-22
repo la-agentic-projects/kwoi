@@ -14,6 +14,7 @@ from ClusterSummary/SveltosCluster/ClassifierReport status.
 scripts/e2e-argocd.sh setup      # kind "kwoi-mgmt", KWOI in-cluster, Argo CD (pinned), git server, port-forward
 scripts/e2e-argocd.sh sveltos    # Sveltos Addon Controller, centralized agent mode
 scripts/e2e-argocd.sh sveltos-pull  # 2 pull-mode clusters, real sveltos-applier in kwoi-pull (hybrid)
+scripts/e2e-argocd.sh flux       # Flux CD (upstream install.yaml); FLUX_CONCURRENT=N for more workers
 ```
 
 - KWOI runs in `kwoi-system` (`deploy/kwoi.yaml`); Argo CD/Sveltos reach clusters at
@@ -31,6 +32,7 @@ scripts/e2e-argocd.sh sveltos-pull  # 2 pull-mode clusters, real sveltos-applier
 ```bash
 ARGOCD_VERSION=v3.6.4 scripts/e2e-argocd.sh test -run TestArgoCDScenarios     # functional scenarios
 scripts/e2e-argocd.sh test -run TestSveltos
+scripts/e2e-argocd.sh test -run 'TestFlux$'; KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run 'TestFluxScale$'
 for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run TestArgoCDScale; done
 scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale   # ~25 min
 ```
@@ -54,6 +56,11 @@ Stage results: `docs/benchmarks/results/*-argocd-stage<N>.json`; regenerate
   process, so classifier/drift detection need centralized mode (`agent.managementCluster=true`).
 - Sveltos `status.ready` stays true after an outage; use `connectionStatus` (Down). Pull mode:
   the applier runs in the management cluster with `--kubeconfig` to the simulated cluster.
+- Flux: no `git://` support (use the git server's HTTP port 8080, `/cgi-bin/git/repo`); it does
+  not create target namespaces (repo overlays `flux/app-N` add them).
+- A Docker/OrbStack VM restart restarts both kind nodes: KWOI loses all simulated clusters and
+  the harness port-forward dies. Symptom: every client reports 404 "could not find the requested
+  resource". Rerun `setup` and the install steps.
 - Argo CD at scale is bounded by its controller (≈7.6 GiB at 1,000 clusters); Sveltos
   centralized mode runs one agent pod per cluster (≈29 MiB each). Docker VM: 15.7 GiB.
 - Distinguish simulator problems from management-plane limits: check `kwoi_api_requests_total`

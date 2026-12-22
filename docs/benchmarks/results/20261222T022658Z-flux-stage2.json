@@ -1,0 +1,147 @@
+{
+  "stage": 2,
+  "clusters": 10,
+  "kustomizations": 10,
+  "fluxVersion": "kustomize-controller v1.10.3",
+  "kustomizeControllerArgs": [
+    "--events-addr=http://notification-controller.flux-system.svc.cluster.local./",
+    "--watch-all-namespaces",
+    "--log-level=info",
+    "--log-encoding=json",
+    "--enable-leader-election"
+  ],
+  "started": "2026-12-22T02:26:58.96229Z",
+  "registerSeconds": 0.032359458,
+  "allReadySeconds": 20.051831041,
+  "ready": 10,
+  "notReady": 0,
+  "timeline": [
+    "0s ready=0/10",
+    "10s ready=4/10",
+    "20s ready=10/10"
+  ],
+  "simulatorStats": {
+    "clusters": 49,
+    "objects": 1087,
+    "goroutines": 40,
+    "heapAllocBytes": 15599064,
+    "heapInuseBytes": 29818880,
+    "sysBytes": 215615800,
+    "totalAllocBytes": 5206991344,
+    "numGC": 191,
+    "gcPauseTotalNs": 187536674,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 0,
+    "tcpConnections": 8
+  },
+  "containerUsage": {
+    "argocd/argocd-application-controller-0/argocd-application-controller": {
+      "cpuCores": 0.00044318,
+      "workingSetMiB": 33.12890625
+    },
+    "argocd/argocd-applicationset-controller-84955b6657-nw7mf/argocd-applicationset-controller": {
+      "cpuCores": 0.001081591,
+      "workingSetMiB": 24.2265625
+    },
+    "argocd/argocd-dex-server-867b98c584-swvc5/dex": {
+      "cpuCores": 0.000051449,
+      "workingSetMiB": 22.34375
+    },
+    "argocd/argocd-notifications-controller-67868999-4cj2m/argocd-notifications-controller": {
+      "cpuCores": 0.000136,
+      "workingSetMiB": 20.2109375
+    },
+    "argocd/argocd-redis-7b9f7b78dd-xbngl/redis": {
+      "cpuCores": 0.001760027,
+      "workingSetMiB": 9.7890625
+    },
+    "argocd/argocd-repo-server-867cf7b956-c2rmr/argocd-repo-server": {
+      "cpuCores": 0.000045907,
+      "workingSetMiB": 27.91796875
+    },
+    "argocd/argocd-server-854cd5596c-jbwvx/argocd-server": {
+      "cpuCores": 0.001832122,
+      "workingSetMiB": 37.06640625
+    },
+    "flux-system/helm-controller-5f86df778f-kcdm5/manager": {
+      "cpuCores": 0.000559275,
+      "workingSetMiB": 28.66796875
+    },
+    "flux-system/image-automation-controller-76bc487665-m2j7r/manager": {
+      "cpuCores": 0.000542604,
+      "workingSetMiB": 25.09375
+    },
+    "flux-system/image-reflector-controller-577df75d4f-6jzbj/manager": {
+      "cpuCores": 0.000526307,
+      "workingSetMiB": 26.3046875
+    },
+    "flux-system/kustomize-controller-778ccc75cb-gsb2b/manager": {
+      "cpuCores": 0.018482918,
+      "workingSetMiB": 85.53125
+    },
+    "flux-system/notification-controller-656fc8558f-7gksw/manager": {
+      "cpuCores": 0.001157872,
+      "workingSetMiB": 35.91015625
+    },
+    "flux-system/source-controller-9954c5c79-h2b8c/manager": {
+      "cpuCores": 0.001117693,
+      "workingSetMiB": 39.71875
+    },
+    "flux-system/source-watcher-b876f6569-b77fj/manager": {
+      "cpuCores": 0.000861516,
+      "workingSetMiB": 20.2890625
+    },
+    "kwoi-system/kwoi-7f645c78b6-pr2rb/kwoi": {
+      "cpuCores": 0.00696002,
+      "workingSetMiB": 66.6875
+    },
+    "projectsveltos/access-manager-58f5655d8-4t8q9/manager": {
+      "cpuCores": 0.00081613,
+      "workingSetMiB": 51.49609375
+    },
+    "projectsveltos/addon-controller-6847b48d8-j26ds/controller": {
+      "cpuCores": 0.002986949,
+      "workingSetMiB": 66.078125
+    },
+    "projectsveltos/classifier-manager-5676ddddcb-5t8kz/manager": {
+      "cpuCores": 0.001142814,
+      "workingSetMiB": 68.37109375
+    },
+    "projectsveltos/mcp-server-7bd9b549df-qz9qg/controller": {
+      "cpuCores": 0.000041907,
+      "workingSetMiB": 12.734375
+    },
+    "projectsveltos/sc-manager-868566dff7-46mtj/manager": {
+      "cpuCores": 0.003635947,
+      "workingSetMiB": 26.85546875
+    },
+    "projectsveltos/shard-controller-6cd756cc7b-vqktq/manager": {
+      "cpuCores": 0.000559843,
+      "workingSetMiB": 44.75
+    },
+    "projectsveltos/techsupport-controller-7df7cf5987-pwp9x/controller": {
+      "cpuCores": 0.000514766,
+      "workingSetMiB": 18.2265625
+    }
+  },
+  "fluxTotalMiB": 261.515625,
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"delete\"}": 1166,
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 191109,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 11321,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 3599,
+    "kwoi_api_requests_total{code=\"200\",verb=\"update\"}": 4,
+    "kwoi_api_requests_total{code=\"201\",verb=\"create\"}": 26,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 3585,
+    "kwoi_api_requests_total{code=\"403\",verb=\"patch\"}": 148,
+    "kwoi_api_requests_total{code=\"404\",verb=\"delete\"}": 190,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 10523,
+    "kwoi_api_requests_total{code=\"404\",verb=\"patch\"}": 3,
+    "kwoi_api_requests_total{code=\"404\",verb=\"unknown-cluster\"}": 10,
+    "kwoi_api_requests_total{code=\"503\",verb=\"other\"}": 344,
+    "kwoi_watch_connections": 0,
+    "kwoi_watch_events_total": 0
+  },
+  "success": true
+}

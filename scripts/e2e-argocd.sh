@@ -7,6 +7,7 @@
 #   scripts/e2e-argocd.sh           # setup + test
 #   scripts/e2e-argocd.sh sveltos   # install Sveltos Addon Controller (then: test -run TestSveltos)
 #   scripts/e2e-argocd.sh sveltos-pull  # 2 simulated clusters in Sveltos pull mode (then: test -run TestSveltosPullMode)
+#   scripts/e2e-argocd.sh flux      # install Flux CD (then: test -run TestFlux)
 #
 # Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444)
 set -euo pipefail
@@ -116,6 +117,23 @@ sveltos() {
     --set agent.managementCluster=true --set telemetry.disabled=true "${extra[@]}" --wait --timeout 8m
 }
 
+flux() {
+  # Flux CD (unmodified upstream install.yaml) in the management cluster. Flux manages simulated
+  # clusters remotely: Kustomizations/HelmReleases with spec.kubeConfig.secretRef (task 19).
+  # FLUX_CONCURRENT sets --concurrent of kustomize- and helm-controller (default upstream: 4).
+  local ver=${FLUX_VERSION:-v2.10.2}
+  $K apply --server-side --force-conflicts -f "https://github.com/fluxcd/flux2/releases/download/${ver}/install.yaml" >/dev/null
+  if [ -n "${FLUX_CONCURRENT:-}" ]; then
+    for d in kustomize-controller helm-controller; do
+      $K -n flux-system patch deployment "$d" --type json \
+        -p "[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--concurrent=${FLUX_CONCURRENT}\"}]"
+    done
+  fi
+  for d in source-controller kustomize-controller helm-controller notification-controller; do
+    $K -n flux-system rollout status "deployment/$d" --timeout=300s
+  done
+}
+
 sveltos_pull() {
   # Sveltos pull mode, hybrid (task 13): sveltosctl registers SVELTOS_PULL_CLUSTERS (2, the free
   # tier limit) simulated clusters in pull mode; the registration objects go into the simulated
@@ -153,6 +171,7 @@ sveltos_pull() {
 case "${1:-all}" in
   sveltos) sveltos ;;
   sveltos-pull) sveltos_pull ;;
+  flux) flux ;;
   setup) setup ;;
   tune) tune ;;
   test) shift; run_tests "$@" ;;

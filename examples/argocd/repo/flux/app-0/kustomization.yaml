@@ -1,0 +1,9 @@
+# Flux overlay: Flux does not create target namespaces, so the overlay adds one.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: app-0
+resources:
+  - namespace.yaml
+  - ../../apps/app-0/configmap.yaml
+  - ../../apps/app-0/deployment.yaml
+  - ../../apps/app-0/service.yaml

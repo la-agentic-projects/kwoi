@@ -1,0 +1,267 @@
+{
+  "stage": 4,
+  "clusters": 1000,
+  "kustomizations": 1000,
+  "fluxVersion": "kustomize-controller v1.10.3",
+  "kustomizeControllerArgs": [
+    "--events-addr=http://notification-controller.flux-system.svc.cluster.local./",
+    "--watch-all-namespaces",
+    "--log-level=info",
+    "--log-encoding=json",
+    "--enable-leader-election"
+  ],
+  "started": "2026-12-22T03:11:04.266183Z",
+  "registerSeconds": 8.121520042,
+  "allReadySeconds": 1310.978560333,
+  "ready": 1000,
+  "notReady": 0,
+  "timeline": [
+    "8s ready=4/1000",
+    "18s ready=12/1000",
+    "28s ready=20/1000",
+    "38s ready=28/1000",
+    "48s ready=36/1000",
+    "59s ready=44/1000",
+    "1m11s ready=48/1000",
+    "1m21s ready=56/1000",
+    "1m31s ready=64/1000",
+    "1m41s ready=72/1000",
+    "1m51s ready=80/1000",
+    "2m1s ready=88/1000",
+    "2m11s ready=96/1000",
+    "2m21s ready=104/1000",
+    "2m31s ready=112/1000",
+    "2m41s ready=120/1000",
+    "2m51s ready=128/1000",
+    "3m1s ready=136/1000",
+    "3m11s ready=144/1000",
+    "3m21s ready=152/1000",
+    "3m32s ready=160/1000",
+    "3m42s ready=168/1000",
+    "3m52s ready=176/1000",
+    "4m2s ready=184/1000",
+    "4m12s ready=192/1000",
+    "4m22s ready=200/1000",
+    "4m32s ready=208/1000",
+    "4m42s ready=216/1000",
+    "4m52s ready=224/1000",
+    "5m2s ready=232/1000",
+    "5m12s ready=240/1000",
+    "5m22s ready=248/1000",
+    "5m32s ready=256/1000",
+    "5m42s ready=264/1000",
+    "5m52s ready=268/1000",
+    "6m2s ready=276/1000",
+    "6m13s ready=284/1000",
+    "6m23s ready=292/1000",
+    "6m33s ready=300/1000",
+    "6m43s ready=308/1000",
+    "6m53s ready=316/1000",
+    "7m3s ready=324/1000",
+    "7m13s ready=332/1000",
+    "7m23s ready=340/1000",
+    "7m33s ready=348/1000",
+    "7m43s ready=356/1000",
+    "7m53s ready=364/1000",
+    "8m3s ready=372/1000",
+    "8m13s ready=380/1000",
+    "8m24s ready=388/1000",
+    "8m34s ready=396/1000",
+    "8m44s ready=404/1000",
+    "8m54s ready=412/1000",
+    "9m4s ready=420/1000",
+    "9m14s ready=428/1000",
+    "9m24s ready=436/1000",
+    "9m34s ready=444/1000",
+    "9m44s ready=452/1000",
+    "9m54s ready=460/1000",
+    "10m4s ready=468/1000",
+    "10m14s ready=476/1000",
+    "10m25s ready=484/1000",
+    "10m35s ready=492/1000",
+    "10m45s ready=500/1000",
+    "10m55s ready=508/1000",
+    "11m5s ready=516/1000",
+    "11m15s ready=524/1000",
+    "11m25s ready=532/1000",
+    "11m35s ready=540/1000",
+    "11m45s ready=548/1000",
+    "11m55s ready=556/1000",
+    "12m5s ready=564/1000",
+    "12m16s ready=572/1000",
+    "12m26s ready=580/1000",
+    "12m36s ready=588/1000",
+    "12m46s ready=596/1000",
+    "12m56s ready=604/1000",
+    "13m6s ready=612/1000",
+    "13m16s ready=620/1000",
+    "13m26s ready=627/1000",
+    "13m36s ready=633/1000",
+    "13m46s ready=640/1000",
+    "13m56s ready=648/1000",
+    "14m7s ready=656/1000",
+    "14m17s ready=664/1000",
+    "14m27s ready=672/1000",
+    "14m37s ready=680/1000",
+    "14m47s ready=688/1000",
+    "14m57s ready=696/1000",
+    "15m7s ready=704/1000",
+    "15m17s ready=712/1000",
+    "15m27s ready=720/1000",
+    "15m37s ready=728/1000",
+    "15m47s ready=736/1000",
+    "15m58s ready=744/1000",
+    "16m8s ready=752/1000",
+    "16m18s ready=760/1000",
+    "16m28s ready=768/1000",
+    "16m38s ready=776/1000",
+    "16m48s ready=784/1000",
+    "16m58s ready=792/1000",
+    "17m8s ready=800/1000",
+    "17m18s ready=808/1000",
+    "17m28s ready=816/1000",
+    "17m38s ready=824/1000",
+    "17m49s ready=832/1000",
+    "17m59s ready=840/1000",
+    "18m9s ready=848/1000",
+    "18m19s ready=856/1000",
+    "18m29s ready=864/1000",
+    "18m39s ready=872/1000",
+    "18m49s ready=880/1000",
+    "18m59s ready=888/1000",
+    "19m9s ready=896/1000",
+    "19m19s ready=904/1000",
+    "19m30s ready=912/1000",
+    "19m40s ready=920/1000",
+    "19m50s ready=928/1000",
+    "20m0s ready=936/1000",
+    "20m10s ready=944/1000",
+    "20m20s ready=952/1000",
+    "20m30s ready=960/1000",
+    "20m40s ready=968/1000",
+    "20m50s ready=976/1000",
+    "21m1s ready=984/1000",
+    "21m11s ready=992/1000",
+    "21m21s ready=997/1000",
+    "21m31s ready=996/1000",
+    "21m41s ready=996/1000",
+    "21m51s ready=1000/1000"
+  ],
+  "simulatorStats": {
+    "clusters": 1000,
+    "objects": 26000,
+    "goroutines": 32,
+    "heapAllocBytes": 59881408,
+    "heapInuseBytes": 92135424,
+    "sysBytes": 151968040,
+    "totalAllocBytes": 2958432736,
+    "numGC": 90,
+    "gcPauseTotalNs": 88177984,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 0,
+    "tcpConnections": 4
+  },
+  "containerUsage": {
+    "argocd/argocd-application-controller-0/argocd-application-controller": {
+      "cpuCores": 0.000408411,
+      "workingSetMiB": 29.38671875
+    },
+    "argocd/argocd-applicationset-controller-84955b6657-nw7mf/argocd-applicationset-controller": {
+      "cpuCores": 0.000133948,
+      "workingSetMiB": 23.46875
+    },
+    "argocd/argocd-dex-server-867b98c584-swvc5/dex": {
+      "cpuCores": 0.000009068,
+      "workingSetMiB": 20.1328125
+    },
+    "argocd/argocd-notifications-controller-67868999-4cj2m/argocd-notifications-controller": {
+      "cpuCores": 0.000052793,
+      "workingSetMiB": 19.6875
+    },
+    "argocd/argocd-redis-7b9f7b78dd-xbngl/redis": {
+      "cpuCores": 0.000818334,
+      "workingSetMiB": 8.18359375
+    },
+    "argocd/argocd-repo-server-867cf7b956-c2rmr/argocd-repo-server": {
+      "cpuCores": 0.000190213,
+      "workingSetMiB": 24.078125
+    },
+    "argocd/argocd-server-854cd5596c-jbwvx/argocd-server": {
+      "cpuCores": 0.000366244,
+      "workingSetMiB": 26.71484375
+    },
+    "flux-system/helm-controller-5f86df778f-kcdm5/manager": {
+      "cpuCores": 0.000278901,
+      "workingSetMiB": 23.1484375
+    },
+    "flux-system/image-automation-controller-76bc487665-m2j7r/manager": {
+      "cpuCores": 0.000398586,
+      "workingSetMiB": 15.01953125
+    },
+    "flux-system/image-reflector-controller-577df75d4f-6jzbj/manager": {
+      "cpuCores": 0.000696395,
+      "workingSetMiB": 16.55859375
+    },
+    "flux-system/kustomize-controller-778ccc75cb-gsb2b/manager": {
+      "cpuCores": 0.999570622,
+      "workingSetMiB": 203.41015625
+    },
+    "flux-system/notification-controller-656fc8558f-7gksw/manager": {
+      "cpuCores": 0.004345747,
+      "workingSetMiB": 42.22265625
+    },
+    "flux-system/source-controller-9954c5c79-h2b8c/manager": {
+      "cpuCores": 0.004398927,
+      "workingSetMiB": 44.60546875
+    },
+    "flux-system/source-watcher-b876f6569-b77fj/manager": {
+      "cpuCores": 0.000293093,
+      "workingSetMiB": 16.30078125
+    },
+    "kwoi-system/kwoi-7869974654-mtxzv/kwoi": {
+      "cpuCores": 0.057385361,
+      "workingSetMiB": 140.49609375
+    },
+    "projectsveltos/access-manager-58f5655d8-4t8q9/manager": {
+      "cpuCores": 0.001261267,
+      "workingSetMiB": 57.30859375
+    },
+    "projectsveltos/addon-controller-6847b48d8-j26ds/controller": {
+      "cpuCores": 0.000756811,
+      "workingSetMiB": 64.421875
+    },
+    "projectsveltos/classifier-manager-5676ddddcb-5t8kz/manager": {
+      "cpuCores": 0.000470409,
+      "workingSetMiB": 61.16015625
+    },
+    "projectsveltos/mcp-server-7bd9b549df-qz9qg/controller": {
+      "cpuCores": 0.000108962,
+      "workingSetMiB": 12.0078125
+    },
+    "projectsveltos/sc-manager-868566dff7-46mtj/manager": {
+      "cpuCores": 0.00199256,
+      "workingSetMiB": 30.609375
+    },
+    "projectsveltos/shard-controller-6cd756cc7b-vqktq/manager": {
+      "cpuCores": 0.000314296,
+      "workingSetMiB": 38.546875
+    },
+    "projectsveltos/techsupport-controller-7df7cf5987-pwp9x/controller": {
+      "cpuCores": 0.000140966,
+      "workingSetMiB": 16.04296875
+    }
+  },
+  "fluxTotalMiB": 361.265625,
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 17094,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 5108,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 2216,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 8000,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 4000,
+    "kwoi_api_requests_total{code=\"404\",verb=\"unknown-cluster\"}": 6237,
+    "kwoi_watch_connections": 0,
+    "kwoi_watch_events_total": 0
+  },
+  "success": true
+}

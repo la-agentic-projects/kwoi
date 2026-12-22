@@ -1,4 +1,6 @@
-# Minimal in-cluster Git server (git daemon, git:// protocol) serving the example repository.
+# Minimal in-cluster Git server serving the example repository over git:// (git daemon, port
+# 9418, used by Argo CD) and smart HTTP (git http-backend, port 8080, used by Flux:
+# http://git-server.kwoi-e2e.svc:8080/cgi-bin/git/repo).
 # The repository content comes from ConfigMap "repo-files" (keys use "__" as path separator),
 # created by scripts/e2e-argocd.sh. Updates are committed with `kubectl exec`.
 apiVersion: v1
@@ -55,6 +57,24 @@ spec:
             tcpSocket: {port: 9418}
           volumeMounts:
             - {name: git, mountPath: /git}
+        - name: git-http
+          image: kwoi-git-server:dev
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              mkdir -p /www/cgi-bin
+              printf '#!/bin/sh\nexport GIT_PROJECT_ROOT=/git GIT_HTTP_EXPORT_ALL=1\nexec /usr/libexec/git-core/git-http-backend\n' > /www/cgi-bin/git
+              chmod +x /www/cgi-bin/git
+              git config --global --add safe.directory '*'
+              exec httpd -f -v -p 8080 -h /www -c /dev/null
+          ports: [{containerPort: 8080, name: http}]
+          readinessProbe:
+            tcpSocket: {port: 8080}
+          volumeMounts:
+            - {name: git, mountPath: /git}
       volumes:
         - name: git
           emptyDir: {}
@@ -68,4 +88,6 @@ metadata:
   namespace: kwoi-e2e
 spec:
   selector: {app: git-server}
-  ports: [{name: git, port: 9418, targetPort: 9418}]
+  ports:
+    - {name: git, port: 9418, targetPort: 9418}
+    - {name: http, port: 8080, targetPort: 8080}

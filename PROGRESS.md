@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) and the policyRefs reference check (task 18) done.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) and rollouts under failures (task 12) and pull mode (task 13, hybrid) the policyRefs reference check (task 18) and Flux CD integration (task 19) done.
 
 ## Tasks
 
@@ -26,6 +26,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD suppor
 | 12 Sveltos rollouts | done | docs/sveltos.md rollouts section; `TestSveltosRollouts` 3/3 (maxUpdate + unavailable clusters, ClusterPromotion tolerance/paused/never-ready, pipeline stop) |
 | 13 Sveltos pull mode | done (hybrid) | docs/sveltos.md pull mode section; `TestSveltosPullMode` pass: real sveltos-applier in the management cluster with `--kubeconfig` to the simulated cluster |
 | 18 Sveltos policyRefs vs. real cluster | done | `TestSveltosPolicySwitchReference`: identical conflict on kind `kwoi-ref` and simulated cluster (Sveltos behavior) |
+| 19 Flux CD integration | done | docs/flux.md; `TestFlux` 8/8; `TestFluxScale` stages 1–4 pass (1,000 clusters Ready in 21.9 min, bounded by kustomize-controller CPU limit) |
 | 10 delivery | done | Makefile, Dockerfile, CI, deploy/, examples/, README quick start executed |
 
 ## Verified functionality (automated tests)
@@ -66,6 +67,9 @@ Clean matrix run 2026-12-17 (kind clusters paused), all 12 scenarios succeeded:
   done in 369 s (delivered to all clusters after 74 s); addon-controller 691 MiB; KWOI 181 MiB,
   0.023 cores. 2 shards at 100 clusters: pass, +436 MiB, no time benefit.
 
+- Flux v2.10.2, 1,000 clusters × 1 Kustomization (wait: true): all Ready in 1,311 s; the
+  kustomize-controller is CPU-bound at its 1-core limit (~47/min); KWOI 140 MiB, 0.057 cores.
+
 ## Known defects / limitations
 
 See docs/compatibility.md. Notably: managedFields only for SSA-managed objects, pagination not snapshot-consistent,
@@ -73,14 +77,14 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 
 ## Environmental constraints
 
-- Docker VM (OrbStack): 18 CPUs / 15.7 GiB shared by kind clusters (`kwoi-mgmt` for Argo CD,
+- Docker VM (OrbStack): 18 CPUs / 47 GiB since 2026-12-22 (earlier measurements: 15.7 GiB) shared by kind clusters (`kwoi-mgmt` for Argo CD,
   `kwoi-ref` for compatibility tests).
 - Argo CD at ≥1,000 clusters needs `examples/argocd/scale-tuning.yaml` (resource.inclusions).
 
 ## Next eligible tasks (M6, order and dependencies in ROADMAP.md)
 
-1. Task 19: Flux CD integration.
-2. Tasks 14–17: failure and latency scenarios (§25), in this order.
+1. Tasks 14–17: failure and latency scenarios (§25), in this order.
+2. Optional follow-up: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding.
 3. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
    future: 23 etcd profile, 24 hybrid profiles.
 
@@ -98,5 +102,7 @@ SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos && KWOI_E2E_STAGE=4 scr
 scripts/e2e-argocd.sh test -run 'TestSveltosRollouts$'
 scripts/e2e-argocd.sh sveltos-pull && scripts/e2e-argocd.sh test -run 'TestSveltosPullMode$'
 make test-compatibility && scripts/e2e-argocd.sh test -run 'TestSveltosPolicySwitchReference$'
+scripts/e2e-argocd.sh flux && scripts/e2e-argocd.sh test -run 'TestFlux$'
+KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run 'TestFluxScale$'
 scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
 ```

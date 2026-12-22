@@ -1,0 +1,20 @@
+# Applies flux/app-0 (Namespace, ConfigMap, Deployment, Service) to one simulated cluster and
+# waits until the workloads are healthy (kstatus).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cluster-00001-app-0
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 15s
+  timeout: 2m
+  path: ./flux/app-0
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: kwoi-repo
+  kubeConfig:
+    secretRef:
+      name: cluster-00001-kubeconfig

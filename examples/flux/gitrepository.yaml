@@ -1,0 +1,11 @@
+# Example repository served by the e2e Git server over smart HTTP (examples/argocd/git-server.yaml).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: kwoi-repo
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: http://git-server.kwoi-e2e.svc:8080/cgi-bin/git/repo
+  ref:
+    branch: main

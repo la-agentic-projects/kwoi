@@ -1,0 +1,25 @@
+# Installs the example chart (charts/web from the Git repository) into a simulated cluster.
+# Helm stores its release Secrets in the simulated cluster.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cluster-00001-web
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: web
+  targetNamespace: helm-web
+  storageNamespace: helm-web
+  install:
+    createNamespace: true
+  kubeConfig:
+    secretRef:
+      name: cluster-00001-kubeconfig
+  chart:
+    spec:
+      chart: ./charts/web
+      sourceRef:
+        kind: GitRepository
+        name: kwoi-repo
+  values:
+    replicaCount: 2
