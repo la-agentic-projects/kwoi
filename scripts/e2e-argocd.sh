@@ -114,7 +114,7 @@ sveltos() {
   helm repo update projectsveltos >/dev/null
   helm --kube-context "$CTX" upgrade --install projectsveltos projectsveltos/projectsveltos \
     --version "${SVELTOS_CHART_VERSION:-1.19.0}" -n projectsveltos --create-namespace \
-    --set agent.managementCluster=true --set telemetry.disabled=true "${extra[@]}" --wait --timeout 8m
+    --set agent.managementCluster=true --set telemetry.disabled=true ${extra[@]+"${extra[@]}"} --wait --timeout 8m
 }
 
 flux() {
