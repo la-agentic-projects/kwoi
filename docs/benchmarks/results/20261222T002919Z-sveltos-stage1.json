@@ -1,0 +1,120 @@
+{
+  "stage": 1,
+  "clusters": 1,
+  "shards": 0,
+  "sveltosProfile": "addon-only",
+  "sveltosVersion": "v1.19.1",
+  "started": "2026-12-22T00:29:19.076056Z",
+  "registerSeconds": 0.025899583,
+  "allClustersReadySeconds": 5.052299916,
+  "allProvisionedSeconds": 15.070827166,
+  "maxUpdate": "10%",
+  "updateMode": "configmap",
+  "updateSeconds": 3.045478458,
+  "maxObservedUpdating": 0,
+  "maxUpdateLimit": 1,
+  "updateVerifiedInSimulatedClusters": 1,
+  "ready": 1,
+  "provisioned": 1,
+  "failed": 0,
+  "simulatorStats": {
+    "clusters": 1,
+    "objects": 24,
+    "goroutines": 34,
+    "heapAllocBytes": 12017864,
+    "heapInuseBytes": 16695296,
+    "sysBytes": 59369752,
+    "totalAllocBytes": 172916632,
+    "numGC": 26,
+    "gcPauseTotalNs": 7734544,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 0,
+    "tcpConnections": 5
+  },
+  "containerUsage": {
+    "argocd/argocd-application-controller-0/argocd-application-controller": {
+      "cpuCores": 0.000643316,
+      "workingSetMiB": 32.671875
+    },
+    "argocd/argocd-applicationset-controller-84955b6657-nw7mf/argocd-applicationset-controller": {
+      "cpuCores": 0.000392381,
+      "workingSetMiB": 22.1796875
+    },
+    "argocd/argocd-dex-server-867b98c584-swvc5/dex": {
+      "cpuCores": 0.000045297,
+      "workingSetMiB": 19.7421875
+    },
+    "argocd/argocd-notifications-controller-67868999-4cj2m/argocd-notifications-controller": {
+      "cpuCores": 0.00027643,
+      "workingSetMiB": 20.15625
+    },
+    "argocd/argocd-redis-7b9f7b78dd-xbngl/redis": {
+      "cpuCores": 0.002502776,
+      "workingSetMiB": 7.265625
+    },
+    "argocd/argocd-repo-server-867cf7b956-c2rmr/argocd-repo-server": {
+      "cpuCores": 0.000679729,
+      "workingSetMiB": 23.73828125
+    },
+    "argocd/argocd-server-854cd5596c-jbwvx/argocd-server": {
+      "cpuCores": 0.000966943,
+      "workingSetMiB": 29.3671875
+    },
+    "kwoi-system/kwoi-7f645c78b6-pr2rb/kwoi": {
+      "cpuCores": 0.000783637,
+      "workingSetMiB": 31.375
+    },
+    "projectsveltos/access-manager-58f5655d8-4t8q9/manager": {
+      "cpuCores": 0.000818486,
+      "workingSetMiB": 35.58984375
+    },
+    "projectsveltos/addon-controller-6847b48d8-j26ds/controller": {
+      "cpuCores": 0.003967811,
+      "workingSetMiB": 78.33984375
+    },
+    "projectsveltos/classifier-manager-5676ddddcb-5t8kz/manager": {
+      "cpuCores": 0.000720474,
+      "workingSetMiB": 45.16796875
+    },
+    "projectsveltos/mcp-server-7bd9b549df-qz9qg/controller": {
+      "cpuCores": 0.000069345,
+      "workingSetMiB": 11.9453125
+    },
+    "projectsveltos/sc-manager-868566dff7-46mtj/manager": {
+      "cpuCores": 0.001703338,
+      "workingSetMiB": 26.18359375
+    },
+    "projectsveltos/shard-controller-6cd756cc7b-vqktq/manager": {
+      "cpuCores": 0.000280854,
+      "workingSetMiB": 37.69140625
+    },
+    "projectsveltos/techsupport-controller-7df7cf5987-pwp9x/controller": {
+      "cpuCores": 0.000354812,
+      "workingSetMiB": 10.23046875
+    }
+  },
+  "sveltosTotalWorkingSetMiB": 245.1484375,
+  "sveltosPods": 7,
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"delete\"}": 1,
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 335,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 12,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 3,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 6,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 6,
+    "kwoi_watch_connections": 0,
+    "kwoi_watch_events_total": 0
+  },
+  "success": true,
+  "provisionedTimeline": [
+    "0s ready=0 provisioned=0 failed=0/1",
+    "5s ready=1 provisioned=0 failed=0/1",
+    "10s ready=1 provisioned=0 failed=0/1",
+    "15s ready=1 provisioned=1 failed=0/1"
+  ],
+  "updateTimeline": [
+    "0s updating=0 updatedInClusters=0/1",
+    "3s updating=0 updatedInClusters=1/1"
+  ]
+}

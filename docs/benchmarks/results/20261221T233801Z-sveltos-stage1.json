@@ -1,0 +1,93 @@
+{
+  "stage": 1,
+  "clusters": 1,
+  "shards": 0,
+  "sveltosProfile": "addon-only",
+  "sveltosVersion": "v1.19.1",
+  "started": "2026-12-21T23:38:01.795308Z",
+  "registerSeconds": 0.038584958,
+  "allClustersReadySeconds": 5.114620416,
+  "allProvisionedSeconds": 15.137917125,
+  "maxUpdate": "10%",
+  "updateSeconds": 10.089016292,
+  "maxObservedUpdating": 1,
+  "updateVerifiedInSimulatedClusters": 1,
+  "ready": 1,
+  "provisioned": 1,
+  "failed": 0,
+  "simulatorStats": {
+    "clusters": 1,
+    "objects": 24,
+    "goroutines": 32,
+    "heapAllocBytes": 11170080,
+    "heapInuseBytes": 16236544,
+    "sysBytes": 59107608,
+    "totalAllocBytes": 159160744,
+    "numGC": 22,
+    "gcPauseTotalNs": 6567868,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 0,
+    "tcpConnections": 4
+  },
+  "containerUsage": {
+    "kwoi-system/kwoi-767995f4f7-l4cjz/kwoi": {
+      "cpuCores": 0.001489363,
+      "workingSetMiB": 42.8046875
+    },
+    "projectsveltos/access-manager-58f5655d8-twft7/manager": {
+      "cpuCores": 0.001763893,
+      "workingSetMiB": 70.4765625
+    },
+    "projectsveltos/addon-controller-6847b48d8-hdfmb/controller": {
+      "cpuCores": 0.005095705,
+      "workingSetMiB": 115.1640625
+    },
+    "projectsveltos/classifier-manager-5676ddddcb-x2cts/manager": {
+      "cpuCores": 0.000616073,
+      "workingSetMiB": 71.09375
+    },
+    "projectsveltos/mcp-server-7bd9b549df-5nw7z/controller": {
+      "cpuCores": 0.000495221,
+      "workingSetMiB": 12.98046875
+    },
+    "projectsveltos/sc-manager-868566dff7-44g2r/manager": {
+      "cpuCores": 0.000585369,
+      "workingSetMiB": 24.04296875
+    },
+    "projectsveltos/shard-controller-6cd756cc7b-tfqzn/manager": {
+      "cpuCores": 0.001228206,
+      "workingSetMiB": 60.77734375
+    },
+    "projectsveltos/techsupport-controller-7df7cf5987-4mwsd/controller": {
+      "cpuCores": 0.000428137,
+      "workingSetMiB": 15.97265625
+    }
+  },
+  "sveltosTotalWorkingSetMiB": 370.5078125,
+  "sveltosPods": 7,
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 29,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 6,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 3,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 3,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 3,
+    "kwoi_watch_connections": 0,
+    "kwoi_watch_events_total": 0
+  },
+  "success": true,
+  "provisionedTimeline": [
+    "0s ready=0 provisioned=0 failed=0/1",
+    "5s ready=1 provisioned=0 failed=0/1",
+    "10s ready=1 provisioned=0 failed=0/1",
+    "15s ready=1 provisioned=1 failed=0/1"
+  ],
+  "updateTimeline": [
+    "0s notProvisioned=0 statusUpdating=0",
+    "2s notProvisioned=1 statusUpdating=0",
+    "4s notProvisioned=1 statusUpdating=0",
+    "6s notProvisioned=1 statusUpdating=0",
+    "8s notProvisioned=1 statusUpdating=0",
+    "10s notProvisioned=0 statusUpdating=0"
+  ]
+}

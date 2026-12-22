@@ -473,7 +473,7 @@ func containerUsage(t *testing.T) map[string]Usage {
 	_ = json.Unmarshal(raw, &sum)
 	out := map[string]Usage{}
 	for _, p := range sum.Pods {
-		if p.PodRef.Namespace != "argocd" && p.PodRef.Namespace != "kwoi-system" {
+		if p.PodRef.Namespace != "argocd" && p.PodRef.Namespace != "kwoi-system" && p.PodRef.Namespace != "projectsveltos" {
 			continue
 		}
 		for _, c := range p.Containers {

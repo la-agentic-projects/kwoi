@@ -1,0 +1,127 @@
+{
+  "stage": 3,
+  "clusters": 100,
+  "shards": 0,
+  "sveltosProfile": "addon-only",
+  "sveltosVersion": "v1.19.1",
+  "started": "2026-12-21T23:44:06.963024Z",
+  "registerSeconds": 0.104754583,
+  "allClustersReadySeconds": 10.17257075,
+  "allProvisionedSeconds": 30.362139333000002,
+  "maxUpdate": "10%",
+  "updateSeconds": 100.182757292,
+  "maxObservedUpdating": 10,
+  "maxUpdateLimit": 10,
+  "updateVerifiedInSimulatedClusters": 100,
+  "ready": 100,
+  "provisioned": 100,
+  "failed": 0,
+  "simulatorStats": {
+    "clusters": 100,
+    "objects": 2400,
+    "goroutines": 36,
+    "heapAllocBytes": 16501128,
+    "heapInuseBytes": 33955840,
+    "sysBytes": 73615640,
+    "totalAllocBytes": 857498352,
+    "numGC": 73,
+    "gcPauseTotalNs": 61251336,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 0,
+    "tcpConnections": 6
+  },
+  "containerUsage": {
+    "kwoi-system/kwoi-767995f4f7-l4cjz/kwoi": {
+      "cpuCores": 0.005597636,
+      "workingSetMiB": 72.3046875
+    },
+    "projectsveltos/access-manager-58f5655d8-twft7/manager": {
+      "cpuCores": 0.000571271,
+      "workingSetMiB": 40.95703125
+    },
+    "projectsveltos/addon-controller-6847b48d8-hdfmb/controller": {
+      "cpuCores": 0.004251884,
+      "workingSetMiB": 165.11328125
+    },
+    "projectsveltos/classifier-manager-5676ddddcb-x2cts/manager": {
+      "cpuCores": 0.000506702,
+      "workingSetMiB": 69.90234375
+    },
+    "projectsveltos/mcp-server-7bd9b549df-5nw7z/controller": {
+      "cpuCores": 0.000082729,
+      "workingSetMiB": 17.8828125
+    },
+    "projectsveltos/sc-manager-868566dff7-44g2r/manager": {
+      "cpuCores": 0.010624037,
+      "workingSetMiB": 24.609375
+    },
+    "projectsveltos/shard-controller-6cd756cc7b-tfqzn/manager": {
+      "cpuCores": 0.00027064,
+      "workingSetMiB": 38.1953125
+    },
+    "projectsveltos/techsupport-controller-7df7cf5987-4mwsd/controller": {
+      "cpuCores": 0.000344936,
+      "workingSetMiB": 10.8125
+    }
+  },
+  "sveltosTotalWorkingSetMiB": 367.47265625,
+  "sveltosPods": 7,
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"delete\"}": 112,
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 10435,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 1651,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 633,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 633,
+    "kwoi_api_requests_total{code=\"404\",verb=\"delete\"}": 26,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 633,
+    "kwoi_watch_connections": 0,
+    "kwoi_watch_events_total": 0
+  },
+  "success": true,
+  "provisionedTimeline": [
+    "0s ready=11 provisioned=0 failed=0/100",
+    "5s ready=61 provisioned=0 failed=0/100",
+    "10s ready=100 provisioned=0 failed=0/100",
+    "15s ready=100 provisioned=41 failed=0/100",
+    "20s ready=100 provisioned=60 failed=0/100",
+    "25s ready=100 provisioned=90 failed=0/100",
+    "30s ready=100 provisioned=100 failed=0/100"
+  ],
+  "updateTimeline": [
+    "0s updating=10 updatedInClusters=0/100",
+    "3s updating=10 updatedInClusters=59/100",
+    "6s updating=10 updatedInClusters=100/100",
+    "9s updating=10 updatedInClusters=100/100",
+    "12s updating=10 updatedInClusters=100/100",
+    "15s updating=10 updatedInClusters=100/100",
+    "18s updating=10 updatedInClusters=100/100",
+    "21s updating=10 updatedInClusters=100/100",
+    "24s updating=10 updatedInClusters=100/100",
+    "27s updating=10 updatedInClusters=100/100",
+    "30s updating=10 updatedInClusters=100/100",
+    "33s updating=10 updatedInClusters=100/100",
+    "36s updating=10 updatedInClusters=100/100",
+    "39s updating=10 updatedInClusters=100/100",
+    "43s updating=10 updatedInClusters=100/100",
+    "46s updating=10 updatedInClusters=100/100",
+    "49s updating=10 updatedInClusters=100/100",
+    "52s updating=10 updatedInClusters=100/100",
+    "55s updating=10 updatedInClusters=100/100",
+    "58s updating=10 updatedInClusters=100/100",
+    "1m1s updating=10 updatedInClusters=100/100",
+    "1m4s updating=10 updatedInClusters=100/100",
+    "1m7s updating=10 updatedInClusters=100/100",
+    "1m10s updating=10 updatedInClusters=100/100",
+    "1m13s updating=10 updatedInClusters=100/100",
+    "1m16s updating=10 updatedInClusters=100/100",
+    "1m19s updating=10 updatedInClusters=100/100",
+    "1m22s updating=10 updatedInClusters=100/100",
+    "1m25s updating=10 updatedInClusters=100/100",
+    "1m28s updating=10 updatedInClusters=100/100",
+    "1m31s updating=10 updatedInClusters=100/100",
+    "1m34s updating=10 updatedInClusters=100/100",
+    "1m37s updating=10 updatedInClusters=100/100",
+    "1m40s updating=0 updatedInClusters=100/100"
+  ]
+}

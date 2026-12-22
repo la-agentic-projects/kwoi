@@ -99,11 +99,20 @@ tune() {
 sveltos() {
   # Sveltos Addon Controller in centralized agent mode (agents run in the management cluster and watch
   # the simulated clusters' APIs; simulated clusters cannot run agent containers).
+  #   SVELTOS_PROFILE=centralized (default): all features, one sveltos-agent per cluster.
+  #   SVELTOS_PROFILE=addon-only: agent.enabled=false, no per-cluster agent (scale stages);
+  #     Classifier, HealthCheck, EventTrigger and reloader are disabled by Sveltos.
+  local extra=()
+  case "${SVELTOS_PROFILE:-centralized}" in
+    centralized) ;;
+    addon-only) extra+=(--set agent.enabled=false) ;;
+    *) echo "unknown SVELTOS_PROFILE ${SVELTOS_PROFILE}"; exit 2 ;;
+  esac
   helm repo add projectsveltos https://projectsveltos.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo update projectsveltos >/dev/null
   helm --kube-context "$CTX" upgrade --install projectsveltos projectsveltos/projectsveltos \
-    --version "${SVELTOS_CHART_VERSION:-1.18.3}" -n projectsveltos --create-namespace \
-    --set agent.managementCluster=true --wait --timeout 8m
+    --version "${SVELTOS_CHART_VERSION:-1.19.0}" -n projectsveltos --create-namespace \
+    --set agent.managementCluster=true --set telemetry.disabled=true "${extra[@]}" --wait --timeout 8m
 }
 
 case "${1:-all}" in

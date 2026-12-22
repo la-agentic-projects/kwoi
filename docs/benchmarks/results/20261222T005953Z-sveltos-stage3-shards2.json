@@ -1,0 +1,187 @@
+{
+  "stage": 3,
+  "clusters": 100,
+  "shards": 2,
+  "sveltosProfile": "addon-only",
+  "sveltosVersion": "v1.19.1",
+  "started": "2026-12-22T00:59:53.802638Z",
+  "registerSeconds": 0.098026333,
+  "allClustersReadySeconds": 5.140971667,
+  "allProvisionedSeconds": 20.233065958,
+  "maxUpdate": "10%",
+  "updateMode": "configmap",
+  "updateSeconds": 100.007769208,
+  "maxObservedUpdating": 10,
+  "maxUpdateLimit": 10,
+  "updateVerifiedInSimulatedClusters": 100,
+  "ready": 100,
+  "provisioned": 100,
+  "failed": 0,
+  "shardControllers": [
+    "addon-controller-shard0 ready=1",
+    "addon-controller-shard1 ready=1",
+    "classifier-manager-shard0 ready=1",
+    "classifier-manager-shard1 ready=1",
+    "sc-manager-shard0 ready=1",
+    "sc-manager-shard1 ready=1",
+    "shard-controller ready=1"
+  ],
+  "simulatorStats": {
+    "clusters": 100,
+    "objects": 2400,
+    "goroutines": 36,
+    "heapAllocBytes": 17164920,
+    "heapInuseBytes": 37879808,
+    "sysBytes": 215615800,
+    "totalAllocBytes": 4741453856,
+    "numGC": 135,
+    "gcPauseTotalNs": 135149072,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 0,
+    "tcpConnections": 6
+  },
+  "containerUsage": {
+    "argocd/argocd-application-controller-0/argocd-application-controller": {
+      "cpuCores": 0.000459153,
+      "workingSetMiB": 30.1015625
+    },
+    "argocd/argocd-applicationset-controller-84955b6657-nw7mf/argocd-applicationset-controller": {
+      "cpuCores": 0.001065,
+      "workingSetMiB": 24.83203125
+    },
+    "argocd/argocd-dex-server-867b98c584-swvc5/dex": {
+      "cpuCores": 0.000042024,
+      "workingSetMiB": 21.3125
+    },
+    "argocd/argocd-notifications-controller-67868999-4cj2m/argocd-notifications-controller": {
+      "cpuCores": 0.001078465,
+      "workingSetMiB": 20.484375
+    },
+    "argocd/argocd-redis-7b9f7b78dd-xbngl/redis": {
+      "cpuCores": 0.002123525,
+      "workingSetMiB": 9.7890625
+    },
+    "argocd/argocd-repo-server-867cf7b956-c2rmr/argocd-repo-server": {
+      "cpuCores": 0.000098284,
+      "workingSetMiB": 26.86328125
+    },
+    "argocd/argocd-server-854cd5596c-jbwvx/argocd-server": {
+      "cpuCores": 0.000893134,
+      "workingSetMiB": 29.0390625
+    },
+    "kwoi-system/kwoi-7f645c78b6-pr2rb/kwoi": {
+      "cpuCores": 0.003992977,
+      "workingSetMiB": 82.65234375
+    },
+    "projectsveltos/access-manager-58f5655d8-4t8q9/manager": {
+      "cpuCores": 0.002677165,
+      "workingSetMiB": 51.99609375
+    },
+    "projectsveltos/addon-controller-6847b48d8-j26ds/controller": {
+      "cpuCores": 0.005128448,
+      "workingSetMiB": 173.8203125
+    },
+    "projectsveltos/addon-controller-shard0-5f58cbc6c4-p2r75/controller": {
+      "cpuCores": 0.001350849,
+      "workingSetMiB": 115.8515625
+    },
+    "projectsveltos/addon-controller-shard1-97ddcdc8d-mh2sf/controller": {
+      "cpuCores": 0.00203455,
+      "workingSetMiB": 112.58203125
+    },
+    "projectsveltos/classifier-manager-5676ddddcb-5t8kz/manager": {
+      "cpuCores": 0.000772721,
+      "workingSetMiB": 84.62890625
+    },
+    "projectsveltos/classifier-manager-shard0-7bc86c8fd8-xvshz/manager": {
+      "cpuCores": 0.000345203,
+      "workingSetMiB": 66.2265625
+    },
+    "projectsveltos/classifier-manager-shard1-f5cbc5495-ksmhn/manager": {
+      "cpuCores": 0.000371626,
+      "workingSetMiB": 63.5625
+    },
+    "projectsveltos/mcp-server-7bd9b549df-qz9qg/controller": {
+      "cpuCores": 0.000193269,
+      "workingSetMiB": 14.8125
+    },
+    "projectsveltos/sc-manager-868566dff7-46mtj/manager": {
+      "cpuCores": 0.000301825,
+      "workingSetMiB": 24.5078125
+    },
+    "projectsveltos/sc-manager-shard0-5998bc7bc6-dk9sh/manager": {
+      "cpuCores": 0.0003293,
+      "workingSetMiB": 19.39453125
+    },
+    "projectsveltos/sc-manager-shard1-85ccfb48cf-lctpg/manager": {
+      "cpuCores": 0.000226268,
+      "workingSetMiB": 19.08203125
+    },
+    "projectsveltos/shard-controller-6cd756cc7b-vqktq/manager": {
+      "cpuCores": 0.000281537,
+      "workingSetMiB": 46.23046875
+    },
+    "projectsveltos/techsupport-controller-7df7cf5987-pwp9x/controller": {
+      "cpuCores": 0.000399305,
+      "workingSetMiB": 10.3203125
+    }
+  },
+  "sveltosTotalWorkingSetMiB": 803.015625,
+  "sveltosPods": 13,
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"delete\"}": 1004,
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 172675,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 9969,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 3303,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 3306,
+    "kwoi_api_requests_total{code=\"404\",verb=\"delete\"}": 177,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 3306,
+    "kwoi_watch_connections": 0,
+    "kwoi_watch_events_total": 0
+  },
+  "success": true,
+  "provisionedTimeline": [
+    "0s ready=0 provisioned=0 failed=0/100",
+    "5s ready=100 provisioned=0 failed=0/100",
+    "10s ready=100 provisioned=0 failed=0/100",
+    "15s ready=100 provisioned=38 failed=0/100",
+    "20s ready=100 provisioned=100 failed=0/100"
+  ],
+  "updateTimeline": [
+    "0s updating=10 updatedInClusters=0/100",
+    "3s updating=10 updatedInClusters=100/100",
+    "6s updating=10 updatedInClusters=100/100",
+    "9s updating=10 updatedInClusters=100/100",
+    "12s updating=10 updatedInClusters=100/100",
+    "15s updating=10 updatedInClusters=100/100",
+    "18s updating=10 updatedInClusters=100/100",
+    "21s updating=10 updatedInClusters=100/100",
+    "24s updating=10 updatedInClusters=100/100",
+    "27s updating=10 updatedInClusters=100/100",
+    "30s updating=10 updatedInClusters=100/100",
+    "33s updating=10 updatedInClusters=100/100",
+    "36s updating=10 updatedInClusters=100/100",
+    "39s updating=10 updatedInClusters=100/100",
+    "42s updating=10 updatedInClusters=100/100",
+    "45s updating=10 updatedInClusters=100/100",
+    "48s updating=10 updatedInClusters=100/100",
+    "52s updating=10 updatedInClusters=100/100",
+    "55s updating=10 updatedInClusters=100/100",
+    "58s updating=10 updatedInClusters=100/100",
+    "1m1s updating=10 updatedInClusters=100/100",
+    "1m4s updating=10 updatedInClusters=100/100",
+    "1m7s updating=10 updatedInClusters=100/100",
+    "1m10s updating=10 updatedInClusters=100/100",
+    "1m13s updating=10 updatedInClusters=100/100",
+    "1m16s updating=10 updatedInClusters=100/100",
+    "1m19s updating=10 updatedInClusters=100/100",
+    "1m22s updating=10 updatedInClusters=100/100",
+    "1m25s updating=10 updatedInClusters=100/100",
+    "1m28s updating=10 updatedInClusters=100/100",
+    "1m31s updating=10 updatedInClusters=100/100",
+    "1m34s updating=10 updatedInClusters=100/100",
+    "1m37s updating=10 updatedInClusters=100/100",
+    "1m40s updating=0 updatedInClusters=100/100"
+  ]
+}

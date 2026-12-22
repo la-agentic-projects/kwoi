@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support and Sveltos evaluation done.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD support, Sveltos evaluation and Sveltos scale stages (task 11) done.
 
 ## Tasks
 
@@ -22,6 +22,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress: CRD suppor
 | 09 optimization | done (first round) | docs/benchmarks/profiling.md: HTTP/2 chunking, history, OpenAPI pruning |
 | M6 CRDs | done | ADR 0008; `TestCustomResources`, compat CRD scenarios, e2e `custom-resources` |
 | M6 Sveltos evaluation | done | docs/sveltos.md; `tests/e2e/sveltos_test.go` 6/6 (centralized agent mode); 50-cluster probe |
+| 11 Sveltos scale stages | done | docs/sveltos.md scale section; `TestSveltosScale` stages 1–4 (up to 1,000 clusters) + 2 shards at stage 3 pass (addon-only, configmap update) |
 | 10 delivery | done | Makefile, Dockerfile, CI, deploy/, examples/, README quick start executed |
 
 ## Verified functionality (automated tests)
@@ -58,6 +59,10 @@ Clean matrix run 2026-12-17 (kind clusters paused), all 12 scenarios succeeded:
   application controller 7.6 GiB. Stage 5 (15,000/75,000) not attempted: Argo CD controller
   memory extrapolates far beyond the 15.7 GiB Docker VM (blocker: infrastructure, not KWOI).
 
+- Sveltos v1.19.1 addon-only, 1,000 clusters: all Provisioned in 249 s, maxUpdate=10% update
+  done in 369 s (delivered to all clusters after 74 s); addon-controller 691 MiB; KWOI 181 MiB,
+  0.023 cores. 2 shards at 100 clusters: pass, +436 MiB, no time benefit.
+
 ## Known defects / limitations
 
 See docs/compatibility.md. Notably: managedFields only for SSA-managed objects, pagination not snapshot-consistent,
@@ -65,15 +70,17 @@ no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no control
 
 ## Environmental constraints
 
-- Docker Desktop VM: 18 CPUs / 15.7 GiB shared by kind clusters (`kwoi-mgmt` for Argo CD,
+- Docker VM (OrbStack): 18 CPUs / 15.7 GiB shared by kind clusters (`kwoi-mgmt` for Argo CD,
   `kwoi-ref` for compatibility tests).
 - Argo CD at ≥1,000 clusters needs `examples/argocd/scale-tuning.yaml` (resource.inclusions).
 
 ## Next eligible tasks (M6, see ROADMAP.md)
 
-1. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
-2. Optional stored-JSON compression if memory at 15k clusters must drop further.
-3. Declarative LifecycleRule format (KWOK-Stage-like).
+1. Task 12 Sveltos rollouts under cluster failures; task 13 Sveltos pull mode.
+2. Open: verify the Sveltos `policyRefs` switch conflict (`SVELTOS_UPDATE=spec`) against a real cluster.
+3. Failure/latency scenarios (`kwoi simulate ...`, SPECIFICATION §25).
+4. Optional stored-JSON compression if memory at 15k clusters must drop further.
+5. Declarative LifecycleRule format (KWOK-Stage-like).
 
 ## Reproduction
 
@@ -85,5 +92,6 @@ scripts/e2e-argocd.sh setup                   # kind + KWOI + Argo CD + git serv
 scripts/e2e-argocd.sh test -run TestArgoCDScenarios
 KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run TestArgoCDScale
 scripts/e2e-argocd.sh sveltos && scripts/e2e-argocd.sh test -run TestSveltos
+SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run 'TestSveltosScale$'
 scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
 ```
