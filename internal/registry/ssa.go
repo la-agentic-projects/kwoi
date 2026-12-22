@@ -1,7 +1,6 @@
 package registry
 
 import (
-	"encoding/json"
 	"fmt"
 	"sync"
 
@@ -23,7 +22,7 @@ import (
 // converter built from the embedded OpenAPI v2 definitions. The converter is built lazily on
 // the first apply request, so simulations that never use SSA do not pay its memory.
 type ssa struct {
-	load func() ([]byte, error) // OpenAPI v2 JSON
+	load func() (map[string]*spec.Schema, error) // OpenAPI v3 component schemas
 
 	once sync.Once
 	tc   managedfields.TypeConverter
@@ -34,8 +33,12 @@ type ssa struct {
 }
 
 // EnableServerSideApply configures SSA with a loader for the OpenAPI v2 document.
-func (r *Registry) EnableServerSideApply(loadOpenAPIV2 func() ([]byte, error)) {
-	r.ssa = &ssa{load: loadOpenAPIV2, fms: map[fmKey]*managedfields.FieldManager{}}
+// EnableServerSideApply enables apply with a type converter built from the schemas returned
+// by load. Use the OpenAPI v3 component schemas: unlike v2 they carry field defaults, which
+// structured-merge-diff needs for list-map keys (containerPort+protocol defaults to TCP), as
+// in kube-apiserver. With v2 schemas, re-applying ports without protocol duplicated entries.
+func (r *Registry) EnableServerSideApply(load func() (map[string]*spec.Schema, error)) {
+	r.ssa = &ssa{load: load, fms: map[fmKey]*managedfields.FieldManager{}}
 }
 
 type defaulter struct{}
@@ -44,20 +47,10 @@ func (defaulter) Default(obj runtime.Object) { resources.Default(obj) }
 
 func (s *ssa) fieldManager(res *resources.Resource) (*managedfields.FieldManager, error) {
 	s.once.Do(func() {
-		raw, err := s.load()
+		defs, err := s.load()
 		if err != nil {
 			s.err = err
 			return
-		}
-		var doc spec.Swagger
-		if err := json.Unmarshal(raw, &doc); err != nil {
-			s.err = err
-			return
-		}
-		defs := make(map[string]*spec.Schema, len(doc.Definitions))
-		for k, v := range doc.Definitions {
-			v := v
-			defs[k] = &v
 		}
 		s.tc, s.err = managedfields.NewTypeConverter(defs, false)
 	})

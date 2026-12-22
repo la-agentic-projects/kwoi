@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"crypto/sha512"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	openapiv2 "github.com/google/gnostic-models/openapiv2"
 	"google.golang.org/protobuf/proto"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"kwoi.dev/kwoi/internal/resources"
 )
@@ -223,6 +225,29 @@ func loadOpenAPI(c *resources.Catalog) (*openAPI, error) {
 		return nil, err
 	}
 	return oa, nil
+}
+
+// v3Schemas merges the component schemas of all served OpenAPI v3 group documents (used for
+// server-side apply; v3 schemas include field defaults).
+func (oa *openAPI) v3Schemas() (map[string]*spec.Schema, error) {
+	out := map[string]*spec.Schema{}
+	for key, raw := range oa.v3 {
+		var doc struct {
+			Components struct {
+				Schemas map[string]*spec.Schema `json:"schemas"`
+			} `json:"components"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, fmt.Errorf("openapi v3 %s: %w", key, err)
+		}
+		for k, v := range doc.Components.Schemas {
+			out[k] = v
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no OpenAPI v3 schemas")
+	}
+	return out, nil
 }
 
 // serveOpenAPI handles /openapi/v2 and /openapi/v3[/...].

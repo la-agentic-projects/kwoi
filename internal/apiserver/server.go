@@ -103,7 +103,7 @@ func New(opts Options, catalog *resources.Catalog, reg *registry.Registry, clust
 		return nil, fmt.Errorf("openapi: %w", err)
 	}
 	s := &Server{opts: opts, Catalog: catalog, Registry: reg, Clusters: clusters, CA: ca, openapi: oa, log: opts.Logger}
-	reg.EnableServerSideApply(func() ([]byte, error) { return oa.v2JSON, nil })
+	reg.EnableServerSideApply(oa.v3Schemas)
 	s.disc = buildDiscovery(sourceFor(catalog.BaseView()))
 	s.discShared = map[string]*discoveryDocs{}
 	return s, nil

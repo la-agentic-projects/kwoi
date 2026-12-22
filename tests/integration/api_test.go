@@ -290,6 +290,22 @@ func TestServerSideApply(t *testing.T) {
 	if _, ok := dep.Labels["drop"]; ok || dep.Spec.Template.Spec.Containers[0].Image != "nginx:2" || dep.Generation != 2 {
 		t.Fatalf("re-apply: labels=%v image=%s gen=%d", dep.Labels, dep.Spec.Template.Spec.Containers[0].Image, dep.Generation)
 	}
+	// List-map keys with defaulted fields: ports without protocol (defaults to TCP) must not be
+	// duplicated when re-applied, also in a dry run (Argo CD's server-side diff).
+	pd := `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"ssa-ports"},"spec":{"selector":{"matchLabels":{"app":"p"}},"template":{"metadata":{"labels":{"app":"p"}},"spec":{"containers":[{"name":"c","image":"nginx","ports":[{"containerPort":8080,"name":"http"},{"containerPort":8081,"name":"metrics"}]}]}}}}`
+	for i, dry := range []bool{false, false, true} {
+		opts := metav1.PatchOptions{FieldManager: "argocd-controller"}
+		if dry {
+			opts.DryRun = []string{metav1.DryRunAll}
+		}
+		dep, err := cs.AppsV1().Deployments("default").Patch(ctx, "ssa-ports", types.ApplyPatchType, []byte(pd), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ports := dep.Spec.Template.Spec.Containers[0].Ports; len(ports) != 2 || ports[0].Protocol != corev1.ProtocolTCP {
+			t.Fatalf("apply %d (dryRun=%v): ports %+v", i, dry, ports)
+		}
+	}
 	if _, err := cs.CoreV1().ConfigMaps("default").Patch(ctx, "nofm", types.ApplyPatchType, []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"nofm"}}`), metav1.PatchOptions{}); !apierrors.IsInvalid(err) {
 		t.Fatalf("apply without fieldManager: want 422, got %v", err)
 	}
