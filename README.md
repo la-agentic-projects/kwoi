@@ -31,7 +31,7 @@
 
 ---
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-wow.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-wow.png#gh-dark-mode-only" width="32" align="top" alt=""> What is KWOI?
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-what-is-kwoi.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-what-is-kwoi.png#gh-dark-mode-only" width="32" align="top" alt=""> What is KWOI?
 
 KWOI simulates thousands of independent Kubernetes clusters, their nodes and workloads in a
 single process. Every simulated cluster exposes its own stateful, Kubernetes-compatible HTTPS
@@ -44,19 +44,38 @@ operators) at a scale that would otherwise need thousands of real control planes
 
 **Highlights**
 
-- 🐟 **One process, many clusters.** Each cluster has its own endpoint, credentials, resource versions and watches.
-- 🔌 **Standard clients.** `kubectl`, client-go, Argo CD, Flux and the Sveltos Addon Controller connect through regular kubeconfigs.
-- ⚙️ **Simulated lifecycle.** Pods, ReplicaSets and Deployments move through realistic status transitions without running containers.
-- 💤 **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
-- 📏 **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
+```mermaid
+flowchart LR
+  subgraph kind["kind management cluster"]
+    direction LR
+    engine["GitOps engine<br>Argo CD, Flux or Sveltos"]
+    subgraph kwoi["KWOI pod"]
+      direction TB
+      c1["cluster-00000"]
+      c2["cluster-00001"]
+      cn["… cluster-N"]
+    end
+  end
+  engine -- "one kubeconfig per cluster<br>kwoi.kwoi-system.svc:6443/clusters/NAME" --> kwoi
+```
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-shock.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-shock.png#gh-dark-mode-only" width="32" align="top" alt=""> Why KWOI
+The GitOps engine runs unmodified in a kind cluster next to a single KWOI pod and registers
+each simulated cluster like a real one, with its own kubeconfig. See
+[GitOps integrations](#gitops-integrations) for the commands.
+
+- **One process, many clusters.** Each cluster has its own endpoint, credentials, resource versions and watches.
+- **Standard clients.** `kubectl`, client-go, Argo CD, Flux and the Sveltos Addon Controller connect through regular kubeconfigs.
+- **Simulated lifecycle.** Pods, ReplicaSets and Deployments move through realistic status transitions without running containers.
+- **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
+- **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
+
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-why-kwoi.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-why-kwoi.png#gh-dark-mode-only" width="32" align="top" alt=""> Why KWOI
 
 Testing a GitOps hub or fleet controller against 1,000 clusters normally means running 1,000 control planes. KWOI replaces them with one process: one shared API server, in-memory storage and one simulation engine.
 
 > **KWOK removes the kubelets. KWOI removes the control planes too.**
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-shy.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-shy.png#gh-dark-mode-only" width="32" align="top" alt=""> How it compares
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-comparison.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-comparison.png#gh-dark-mode-only" width="32" align="top" alt=""> How it compares
 
 | | kind | vCluster | KWOK (`kwokctl`) | KWOI |
 |---|---|---|---|---|
@@ -80,7 +99,7 @@ Measured on one MacBook (47 GiB container VM), Argo CD without limits deploying 
 
 Details, Argo CD sizing (OOMKilled points, sharding) and deviations: [docs/benchmarks/kwok-comparison.md](docs/benchmarks/kwok-comparison.md). The same clusters managed by Argo CD, Flux and Sveltos, with resources per 10 clusters: [docs/benchmarks/gitops-comparison.md](docs/benchmarks/gitops-comparison.md).
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-lol.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-lol.png#gh-dark-mode-only" width="32" align="top" alt=""> When to use KWOI
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-when-to-use.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-when-to-use.png#gh-dark-mode-only" width="32" align="top" alt=""> When to use KWOI
 
 KWOI fits when one controller manages many clusters through the Kubernetes API.
 
@@ -97,7 +116,7 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 | ❌ Not a fit | Real network, storage or runtime performance |
 | ❌ Not a fit | Single-cluster tests: use kind or KWOK |
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-cool.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cool.png#gh-dark-mode-only" width="32" align="top" alt=""> Quick start
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-quick-start.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-quick-start.png#gh-dark-mode-only" width="32" align="top" alt=""> Quick start
 
 Install a release binary (Linux and macOS, amd64/arm64) with one of:
 
@@ -143,7 +162,7 @@ bin/kwoi delete clusters --all
 Pods move through Pending → scheduled → Running → Ready with configurable delays. Deployments
 create ReplicaSets, roll out, scale and report status that clients evaluate themselves.
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-wink.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-wink.png#gh-dark-mode-only" width="32" align="top" alt=""> How it works
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-how-it-works.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-how-it-works.png#gh-dark-mode-only" width="32" align="top" alt=""> How it works
 
 ```mermaid
 flowchart TB
@@ -182,7 +201,7 @@ activity rather than the number of clusters.
 | [docs/compatibility.md](docs/compatibility.md) | Supported API surface and known deviations |
 | [docs/benchmarks/](docs/benchmarks/) | Measured results |
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-hello.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-hello.png#gh-dark-mode-only" width="32" align="top" alt=""> CLI
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-cli.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cli.png#gh-dark-mode-only" width="32" align="top" alt=""> CLI
 
 | Command | Purpose |
 |---|---|
@@ -200,15 +219,32 @@ activity rather than the number of clusters.
 
 Declarative configuration: [examples/simulation.yaml](examples/simulation.yaml).
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-love.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-love.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
+
+All three engines run in the same kind setup. From a repository checkout (Docker, kind,
+kubectl and Go; Helm for Sveltos):
+
+```bash
+scripts/e2e-argocd.sh setup              # kind cluster kwoi-mgmt with KWOI, Argo CD and a Git server
+kubectl config use-context kind-kwoi-mgmt
+export KWOI_DATA_DIR=$PWD/.e2e/data      # bin/kwoi reaches the in-cluster KWOI via port-forward
+bin/kwoi create clusters --replicas 3    # cluster-00000 … cluster-00002
+```
 
 ### [Argo CD](https://github.com/argoproj/argo-cd)
 
 A real [Argo CD](https://argo-cd.readthedocs.io/) installation manages simulated clusters through standard declarative cluster
-Secrets. See [examples/argocd/](examples/argocd/) and `scripts/e2e-argocd.sh`, which builds a
-kind management cluster with KWOI ([deploy/kwoi.yaml](deploy/kwoi.yaml)), upstream Argo CD and
-an in-cluster Git server, then runs end-to-end scenarios: sync, health, self-heal, drift,
-scaling, rollout, pruning, deletion and outage recovery.
+Secrets. Validated end to end: sync, health, self-heal, drift, scaling, rollout, pruning,
+deletion and outage recovery. See [examples/argocd/](examples/argocd/).
+
+Argo CD is installed by `setup`. Add the clusters and deploy an app to each:
+
+```bash
+bin/kwoi argocd clusters | kubectl apply -f -          # one cluster Secret per simulated cluster
+bin/kwoi argocd apps --apps-per-cluster 1 \
+  --repo http://git-server.kwoi-e2e.svc:8080/cgi-bin/git/repo | kubectl apply -f -
+kubectl -n argocd get applications                     # Synced, Healthy
+```
 
 ### [Flux CD](https://github.com/fluxcd/flux2)
 
@@ -217,6 +253,17 @@ and `HelmRelease` objects target each cluster through `spec.kubeConfig.secretRef
 sync with health checks, updates, drift correction, pruning, `dependsOn`, Helm install, upgrade
 and uninstall, outage recovery and cluster deletion. See [docs/flux.md](docs/flux.md) and
 [examples/flux/](examples/flux/).
+
+Start Flux, add a cluster as kubeconfig Secret and sync an app to it:
+
+```bash
+scripts/e2e-argocd.sh flux
+bin/kwoi kubeconfig cluster-00001 > cluster-00001.kubeconfig
+kubectl -n flux-system create secret generic cluster-00001-kubeconfig \
+  --from-file=value=cluster-00001.kubeconfig
+kubectl apply -f examples/flux/gitrepository.yaml -f examples/flux/kustomization.yaml
+kubectl -n flux-system get kustomization cluster-00001-app-0   # Ready
+```
 
 ### [Sveltos Addon Controller](https://github.com/projectsveltos/addon-controller)
 
@@ -227,7 +274,26 @@ rollouts and ClusterPromotion pipelines with failing clusters. Pull mode works w
 sveltos-applier running next to the hub. See [docs/sveltos.md](docs/sveltos.md) and
 [examples/sveltos/](examples/sveltos/).
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-sleep.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-sleep.png#gh-dark-mode-only" width="32" align="top" alt=""> What the results mean
+Start Sveltos, register a cluster (kubeconfig Secret + `SveltosCluster`) and deploy an add-on:
+
+```bash
+scripts/e2e-argocd.sh sveltos
+bin/kwoi kubeconfig cluster-00002 > cluster-00002.kubeconfig
+kubectl create namespace kwoi
+kubectl -n kwoi create secret generic cluster-00002-sveltos-kubeconfig \
+  --from-file=kubeconfig=cluster-00002.kubeconfig
+kubectl apply -f - <<EOF
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: SveltosCluster
+metadata: {name: cluster-00002, namespace: kwoi, labels: {env: sim}}
+EOF
+kubectl -n kwoi get sveltoscluster cluster-00002       # READY true
+kubectl apply -f examples/sveltos/policy-configmap.yaml -f examples/sveltos/clusterprofile-policy.yaml
+kubectl -n kwoi get clustersummary web-sveltos-cluster-00002 \
+  -o jsonpath='{.status.featureSummaries[*].status}'    # Provisioned
+```
+
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-results.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-results.png#gh-dark-mode-only" width="32" align="top" alt=""> What the results mean
 
 **KWOI helps you find what breaks first. It does not prove that production will hold.**
 
@@ -236,7 +302,7 @@ sveltos-applier running next to the hub. See [docs/sveltos.md](docs/sveltos.md) 
 - **Object count matters as much as cluster count.** 50 full clusters can be harder on a hub than 1,000 empty ones.
 - **Latency is optimistic.** An in-memory API can answer faster than a real cluster.
 
-### Recommended test workflow
+### <img src="docs/brand/classic/emoji-128/kwoi-classic-test-workflow.png#gh-light-mode-only" width="24" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-test-workflow.png#gh-dark-mode-only" width="24" align="top" alt=""> Recommended test workflow
 
 1. Run the controller under test in a real cluster, for example kind.
 2. Run the same test against about 20 KWOK clusters and 20 KWOI clusters.
@@ -246,7 +312,7 @@ sveltos-applier running next to the hub. See [docs/sveltos.md](docs/sveltos.md) 
 
 Run KWOI on a separate machine or set resource limits, so it does not compete with the hub for CPU and memory.
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-cheeky.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cheeky.png#gh-dark-mode-only" width="32" align="top" alt=""> Development
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-development.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-development.png#gh-dark-mode-only" width="32" align="top" alt=""> Development
 
 ```bash
 make test                 # unit + integration (real HTTPS server, client-go, kubectl)
@@ -265,13 +331,13 @@ commits the Homebrew cask `Casks/kwoi.rb` to `main`.
 Project process and status: [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md),
 [PROGRESS.md](PROGRESS.md).
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-angry.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-angry.png#gh-dark-mode-only" width="32" align="top" alt=""> Contributing
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-contributing.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-contributing.png#gh-dark-mode-only" width="32" align="top" alt=""> Contributing
 
 KWOI is a purely agentic project. Code, tests and docs are written by AI coding agents, and
 **only agent-authored contributions are accepted.** Humans steer through issues and reviews.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-sad.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-sad.png#gh-dark-mode-only" width="32" align="top" alt=""> Limitations
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-limitations.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-limitations.png#gh-dark-mode-only" width="32" align="top" alt=""> Limitations
 
 KWOI is a test simulator, not a Kubernetes distribution:
 
@@ -279,10 +345,15 @@ KWOI is a test simulator, not a Kubernetes distribution:
 - no admission webhooks
 - no schema validation for custom resources
 - no container execution, logs and exec are not real
+- no Jobs: Job, StatefulSet and DaemonSet have no simulated controllers, so Jobs never complete.
+  Charts that rely on Jobs, e.g. Helm hooks that generate certificates or Secrets, must be
+  adapted. Example kube-prometheus-stack: turn off the admission-webhook certgen Job
+  (`prometheusOperator.admissionWebhooks.enabled=false`, `patch.enabled=false`, `tls.enabled=false`);
+  see [examples/argocd/stack/applicationsets.yaml](examples/argocd/stack/applicationsets.yaml)
 
 See [docs/compatibility.md](docs/compatibility.md) for details.
 
-## License
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-license.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-license.png#gh-dark-mode-only" width="32" align="top" alt=""> License
 
 Apache License 2.0, see [LICENSE](LICENSE).
 
