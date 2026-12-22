@@ -73,6 +73,9 @@ func (c *Config) ApplySimulation(s *config.Simulation) {
 	if sim.TerminationDelay != nil {
 		c.Simulation.TerminationDelay = sim.TerminationDelay.Duration
 	}
+	if sim.JobPodDuration != nil {
+		c.Simulation.JobPodDuration = sim.JobPodDuration.Duration
+	}
 	c.Simulation.PodFailureRate = sim.PodFailureRate
 	if sim.DefaultTolerationSeconds != nil {
 		c.Simulation.DefaultTolerationSeconds = *sim.DefaultTolerationSeconds

@@ -182,6 +182,7 @@ func serveCmd() *cobra.Command {
 	f.DurationVar(&cfg.Simulation.ReadinessDelay, "readiness-delay", cfg.Simulation.ReadinessDelay, "delay from running to ready")
 	f.DurationVar(&cfg.Simulation.TerminationDelay, "termination-delay", cfg.Simulation.TerminationDelay, "delay before a terminating pod is removed")
 	f.Float64Var(&cfg.Simulation.PodFailureRate, "pod-failure-rate", 0, "probability [0,1] that a container start fails")
+	f.DurationVar(&cfg.Simulation.JobPodDuration, "job-pod-duration", cfg.Simulation.JobPodDuration, "how long a pod of a Job runs before it succeeds")
 	f.Int64Var(&cfg.Simulation.DefaultTolerationSeconds, "default-toleration-seconds", cfg.Simulation.DefaultTolerationSeconds,
 		"not-ready/unreachable NoExecute toleration added to new pods (how long pods stay on an unreachable node)")
 	f.IntVar(&cfg.Store.HistorySize, "watch-history-size", cfg.Store.HistorySize, "retained watch events per cluster")
@@ -234,6 +235,7 @@ func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, 
 	c.Flags().IntVar(&w.NotReadyNodes, "not-ready-nodes", 0, "workload faults: this many nodes lose their kubelet (NotReady, tainted, pods evicted)")
 	c.Flags().StringSliceVar(&w.FailingImages, "failing-images", nil, "workload faults: image patterns whose pulls fail (ImagePullBackOff), e.g. 'nginx:1.99,*/bad:*'")
 	c.Flags().Float64Var(&w.ImagePullFailureRate, "image-pull-failure-rate", 0, "workload faults: probability (0-1) that an image pull fails")
+	c.Flags().Float64Var(&w.PodFailureRate, "pod-failure-rate", 0, "workload faults: probability (0-1) that a container start fails (CrashLoopBackOff, Failed for restartPolicy Never)")
 	c.Flags().BoolVar(&clearWorkload, "clear-workload-faults", false, "remove the workload faults")
 	faultFlags := []string{"latency", "jitter", "error-rate", "error-code", "timeout-rate", "timeout-after", "fault-verbs", "fault-seed",
 		"watch-disconnect-after", "watch-disconnect-jitter", "watch-drop-rate"}
@@ -251,7 +253,7 @@ func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, 
 		if clearFaults {
 			spec.Faults = &cluster.Faults{}
 		}
-		for _, n := range []string{"not-ready-nodes", "failing-images", "image-pull-failure-rate"} {
+		for _, n := range []string{"not-ready-nodes", "failing-images", "image-pull-failure-rate", "pod-failure-rate"} {
 			if c.Flags().Changed(n) {
 				spec.Workload = &w // workload flags replace all workload faults
 				break
@@ -490,6 +492,9 @@ func workloadSummary(w *cluster.WorkloadFaults) string {
 	if w.ImagePullFailureRate > 0 {
 		parts = append(parts, fmt.Sprintf("imagePullFailureRate=%g", w.ImagePullFailureRate))
 	}
+	if w.PodFailureRate > 0 {
+		parts = append(parts, fmt.Sprintf("podFailureRate=%g", w.PodFailureRate))
+	}
 	return " " + strings.Join(parts, " ")
 }
 
@@ -708,6 +713,8 @@ func scenarioStartCmd(kind string) *cobra.Command {
                     pods NotReady, evicted after their tolerationSeconds (default 300 s)
   image-pull-failure  pulls of --images patterns (or --rate of all pulls) fail: new pods stay
                     in ErrImagePull/ImagePullBackOff, rollouts stall
+  pod-failure       --rate (default 1) of container starts fail: CrashLoopBackOff, Job pods
+                    (restartPolicy Never) fail and count against backoffLimit
 
 The scenario is reverted when --duration ends or by "kwoi simulate stop ID". Scenarios live in
 the server's memory: a KWOI restart ends them (faults are gone, removed clusters stay removed).
@@ -718,7 +725,7 @@ Overlapping scenarios on the same cluster are rejected.`
   kwoi simulate failure --type node-not-ready --nodes 1 --clusters 10 --duration 10m
   kwoi simulate failure --type image-pull-failure --images 'nginx:*' --selector env=dev --duration 5m`
 		c.Flags().StringVar(&spec.Type, "type", "", "failure type (see above)")
-		c.Flags().Float64Var(&spec.Rate, "rate", 0, "share of affected requests or watches for http-*, timeout, watch-disconnect (0-1, default 1)")
+		c.Flags().Float64Var(&spec.Rate, "rate", 0, "share of affected requests or watches for http-*, timeout, watch-disconnect, of image pulls for image-pull-failure, of container starts for pod-failure (0-1, default 1)")
 		c.Flags().BoolVar(&spec.Recover, "recover", false, "cluster-removal: recreate the clusters when the duration ends")
 		c.Flags().IntVar(&spec.Nodes, "nodes", 0, "node-not-ready: unreachable nodes per cluster (default 1)")
 		c.Flags().StringSliceVar(&spec.Images, "images", nil, "image-pull-failure: image patterns whose pulls fail (default: all pulls, or --rate of them)")

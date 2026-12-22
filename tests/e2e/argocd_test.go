@@ -93,11 +93,12 @@ func kubectl(t *testing.T, args ...string) string {
 	return string(out)
 }
 
-// git runs a shell snippet in the Git server's working tree and commits the result.
+// gitCommit runs a shell snippet in the Git server's working tree and commits the result. The
+// snippet stands on its own lines, so it may end with a heredoc; any failing command fails.
 func gitCommit(t *testing.T, msg, script string) {
 	t.Helper()
 	kubectl(t, "-n", "kwoi-e2e", "exec", "deploy/git-server", "-c", "git-daemon", "--", "sh", "-c",
-		fmt.Sprintf("cd /git/repo && %s && git add -A && git -c user.email=e2e@kwoi.dev -c user.name=kwoi-e2e commit -q -m %q", script, msg))
+		fmt.Sprintf("set -e\ncd /git/repo\n%s\ngit add -A\ngit -c user.email=e2e@kwoi.dev -c user.name=kwoi-e2e commit -q -m %q", script, msg))
 }
 
 // gitReset restores the initial repository content (makes the suite re-runnable).
@@ -234,6 +235,22 @@ func syncedRevision(t *testing.T, app string) string {
 	}
 	rev, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "operation", "sync", "revision")
 	return rev
+}
+
+// waitNewRevision waits until a sync operation for a revision other than before succeeded and
+// the Application is Synced+Healthy (the state before the new commit does not count).
+func waitNewRevision(t *testing.T, app, before, what string) {
+	t.Helper()
+	eventually(t, 3*time.Minute, what, func() (bool, string) {
+		u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, app, metav1.GetOptions{})
+		if err != nil {
+			return false, err.Error()
+		}
+		rev, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "operation", "sync", "revision")
+		phase, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "phase")
+		s, _ := getApp(t, app)
+		return rev != before && phase == "Succeeded" && synced(s), fmt.Sprintf("revision=%.8s phase=%s %+v", rev, phase, s)
+	})
 }
 
 // waitSyncFailure waits until Argo CD runs a sync operation for a revision newer than
@@ -484,6 +501,107 @@ func TestArgoCDScenarios(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitApp(t, apps(2), 3*time.Minute, synced, "Synced+Healthy after node recovery")
+	})
+
+	t.Run("jobs", func(t *testing.T) {
+		// Task 25. (1) A PreSync hook Job and a plain Job: Argo CD waits for the hook to
+		// complete, syncs, and reports the completed Job Healthy.
+		gitCommit(t, "app-3: PreSync hook and a Job", `cat > apps/app-3/jobs.yaml <<'EOF'
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: migrate
+        image: busybox:1.36
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: report
+spec:
+  completions: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: report
+        image: busybox:1.36
+EOF`)
+		before := syncedRevision(t, apps(3))
+		refresh(t, apps(3))
+		waitNewRevision(t, apps(3), before, "Synced+Healthy with a completed hook and Job")
+		j, err := sim.BatchV1().Jobs("app-3").Get(ctx, "report", metav1.GetOptions{})
+		if err != nil || j.Status.Succeeded != 2 {
+			t.Fatalf("report job: %v %+v", err, j)
+		}
+		if h, err := sim.BatchV1().Jobs("app-3").Get(ctx, "migrate", metav1.GetOptions{}); err != nil || h.Status.Succeeded != 1 {
+			t.Fatalf("hook job: %v %+v", err, h)
+		}
+
+		// (2) Container starts fail (pod-failure scenario): the hook exceeds its backoff limit
+		// and Argo CD reports the sync operation as failed.
+		sc, err := admin.StartScenario(scenario.Spec{Type: scenario.PodFailure, Names: []string{cl}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		before = syncedRevision(t, apps(3))
+		gitCommit(t, "app-3: report v2", `sed -i 's/name: report$/name: report-v2/' apps/app-3/jobs.yaml`)
+		refresh(t, apps(3))
+		var seen string
+		eventually(t, 3*time.Minute, "sync failed because the PreSync hook failed", func() (bool, string) {
+			u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, apps(3), metav1.GetOptions{})
+			if err != nil {
+				return false, err.Error()
+			}
+			rev, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "operation", "sync", "revision")
+			phase, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "phase")
+			msg, _, _ := unstructured.NestedString(u.Object, "status", "operationState", "message")
+			retries, _, _ := unstructured.NestedInt64(u.Object, "status", "operationState", "retryCount")
+			seen = fmt.Sprintf("revision=%.8s (before %.8s) phase=%s retries=%d msg=%q", rev, before, phase, retries, msg)
+			// The app retries (limit 10): the first failed attempt is enough evidence.
+			return rev != before && phase != "Succeeded" && (retries > 0 || phase == "Failed") &&
+				strings.Contains(msg, "completed unsuccessfully"), seen
+		})
+		t.Logf("observed: %s", seen)
+		if _, err := sim.BatchV1().Jobs("app-3").Get(ctx, "report-v2", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+			t.Fatalf("report-v2 must not be applied while the PreSync hook fails: %v", err)
+		}
+		if err := admin.StopScenario(sc.ID); err != nil {
+			t.Fatal(err)
+		}
+
+		// (3) A Job that never starts (unpullable image) exceeds activeDeadlineSeconds: the
+		// Job fails with DeadlineExceeded and Argo CD reports the Application Degraded.
+		gitCommit(t, "app-3: job with deadline and unpullable image", `cat >> apps/app-3/jobs.yaml <<'EOF'
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stuck
+spec:
+  activeDeadlineSeconds: 5
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: stuck
+        image: registry.kwoi.invalid/missing:1
+EOF`)
+		refresh(t, apps(3))
+		waitApp(t, apps(3), 3*time.Minute, func(s appStatus) bool { return s.health == "Degraded" }, "Degraded (Job DeadlineExceeded)")
+		before = syncedRevision(t, apps(3))
+		gitCommit(t, "app-3: remove jobs", `rm apps/app-3/jobs.yaml`)
+		refresh(t, apps(3))
+		waitNewRevision(t, apps(3), before, "Synced+Healthy after removing the Jobs")
 	})
 
 	t.Run("cluster-deletion", func(t *testing.T) {

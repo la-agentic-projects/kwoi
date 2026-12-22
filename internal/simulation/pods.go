@@ -111,6 +111,12 @@ func (e *Engine) syncPod(k key) error {
 		delay = crashBackoff(pod)
 	case stepTerminating:
 		delay = e.cfg.TerminationDelay
+	case stepReady:
+		if jobOf(pod) == nil {
+			e.steps.forget(k)
+			return nil
+		}
+		delay = e.cfg.JobPodDuration // the simulated workload of a Job finishes
 	default:
 		e.steps.forget(k)
 		return nil
@@ -199,11 +205,15 @@ func setCondition(p *corev1.Pod, t corev1.PodConditionType, s corev1.ConditionSt
 
 // failStart decides deterministically whether a container start attempt fails.
 func (e *Engine) failStart(k key, p *corev1.Pod, attempt int32) bool {
-	if e.cfg.PodFailureRate <= 0 {
+	rate := e.cfg.PodFailureRate
+	if w := k.c.Workload(); w != nil && w.PodFailureRate > rate {
+		rate = w.PodFailureRate
+	}
+	if rate <= 0 {
 		return false
 	}
 	h := registry.Hash64(e.cfg.Seed, k.c.Name, p.Namespace, p.Name, "start", strconv.Itoa(int(attempt)))
-	return float64(h%1_000_000)/1_000_000 < e.cfg.PodFailureRate
+	return float64(h%1_000_000)/1_000_000 < rate
 }
 
 // podIP allocates a cluster-unique synthetic address from 10.244.0.0/16 (unique for the first
@@ -255,8 +265,11 @@ func (e *Engine) advance(k key, p *corev1.Pod, step int) {
 			p.Status.ContainerStatuses = containerStatuses(p, func(c corev1.Container) corev1.ContainerState {
 				return corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 1, Reason: "Error", StartedAt: now, FinishedAt: now}}
 			}, false, restarts)
-			setCondition(p, corev1.ContainersReady, corev1.ConditionFalse, "PodFailed", now)
-			setCondition(p, corev1.PodReady, corev1.ConditionFalse, "PodFailed", now)
+			terminalConditions(p, "PodFailed", now)
+			for i := range p.Status.ContainerStatuses {
+				f := false
+				p.Status.ContainerStatuses[i].Started = &f
+			}
 			return
 		}
 		p.Status.Phase = corev1.PodRunning
@@ -277,6 +290,8 @@ func (e *Engine) advance(k key, p *corev1.Pod, step int) {
 		}, false, restarts)
 		setCondition(p, corev1.ContainersReady, corev1.ConditionFalse, "ContainersNotReady", now)
 		setCondition(p, corev1.PodReady, corev1.ConditionFalse, "ContainersNotReady", now)
+	case stepReady:
+		completeJobPod(p, now)
 	case stepRunning:
 		for i := range p.Status.ContainerStatuses {
 			p.Status.ContainerStatuses[i].Ready = true

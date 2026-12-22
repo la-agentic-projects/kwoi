@@ -84,7 +84,9 @@ type SimulationSpec struct {
 	PodStartupDelay  *Duration `json:"podStartupDelay,omitempty"`
 	ReadinessDelay   *Duration `json:"readinessDelay,omitempty"`
 	TerminationDelay *Duration `json:"terminationDelay,omitempty"`
-	PodFailureRate   float64   `json:"podFailureRate,omitempty"`
+	// JobPodDuration is how long a pod of a Job runs before it succeeds (default 1s).
+	JobPodDuration *Duration `json:"jobPodDuration,omitempty"`
+	PodFailureRate float64   `json:"podFailureRate,omitempty"`
 	// DefaultTolerationSeconds is added to new pods for the not-ready/unreachable NoExecute
 	// taints (kube-apiserver default 300): how long pods stay on an unreachable node.
 	DefaultTolerationSeconds *int64 `json:"defaultTolerationSeconds,omitempty"`
@@ -141,7 +143,7 @@ func (s *Simulation) Validate() error {
 		errs = append(errs, fmt.Sprintf("spec.storage.backend %q is not supported (only \"memory\")", s.Spec.Storage.Backend))
 	}
 	sim := s.Spec.Simulation
-	for name, d := range map[string]*Duration{"schedulingDelay": sim.SchedulingDelay, "podStartupDelay": sim.PodStartupDelay, "readinessDelay": sim.ReadinessDelay, "terminationDelay": sim.TerminationDelay} {
+	for name, d := range map[string]*Duration{"schedulingDelay": sim.SchedulingDelay, "podStartupDelay": sim.PodStartupDelay, "readinessDelay": sim.ReadinessDelay, "terminationDelay": sim.TerminationDelay, "jobPodDuration": sim.JobPodDuration} {
 		if d != nil && d.Duration < 0 {
 			errs = append(errs, "spec.simulation."+name+" must be >= 0")
 		}

@@ -319,6 +319,28 @@ func TestWorkloadScenarios(t *testing.T) {
 	if c3, _ := r.Get("c-0003"); c3.Workload().ImagePullFailureRate != 1 {
 		t.Fatal("image-pull-failure without images must fail all pulls")
 	}
+	if _, err := m.Start(Spec{Type: PodFailure, Names: []string{"c-0003"}}); err == nil {
+		t.Fatal("overlapping workload scenario must be rejected")
+	}
+	pf, err := m.Start(Spec{Type: PodFailure, Names: []string{"c-0001"}, Rate: 0.25})
+	if err == nil {
+		t.Fatal("c-0001 already has node-not-ready: expected conflict")
+	}
+	pf, err = m.Start(Spec{Type: PodFailure, Prefix: "none-"})
+	if err == nil {
+		t.Fatal("no matching clusters must be rejected")
+	}
+	if err := m.Stop(rate.ID); err != nil {
+		t.Fatal(err)
+	}
+	pf, err = m.Start(Spec{Type: PodFailure, Names: []string{"c-0003"}, Rate: 0.25})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c3, _ := r.Get("c-0003"); c3.Workload().PodFailureRate != 0.25 {
+		t.Fatalf("pod-failure: %+v", c3.Workload())
+	}
+	rate = pf
 	for _, id := range []string{nn.ID, ip.ID, rate.ID} {
 		if err := m.Stop(id); err != nil {
 			t.Fatal(err)

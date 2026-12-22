@@ -105,7 +105,8 @@ HPA).
 | Namespace | Default ServiceAccount + `kube-root-ca.crt`; deletion → Terminating, content deleted, finalizer removed. |
 | Garbage collection | ownerReferences with background, foreground and orphan propagation. |
 | Service | ClusterIP/NodePort allocated synthetically (collisions not checked). No Endpoints/EndpointSlices generated. |
-| StatefulSet, DaemonSet, Job, CronJob, HPA, PDB, Ingress, PVC/PV | Stored only (no controller): their status is not populated. |
+| Job | Simulated (task 25, below): pods from the template, completion after `jobPodDuration`, status and conditions as kube-controller-manager v1.37. |
+| StatefulSet, DaemonSet, CronJob, HPA, PDB, Ingress, PVC/PV | Stored only (no controller): their status is not populated. |
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
 | Events (core/v1 Event) | Stored; the simulator does not emit Events. |
 
@@ -127,20 +128,41 @@ stateDiagram-v2
   CrashLoopBackOff --> Running: back-off 10 s x 2^restarts, max 5 min
   CrashLoopBackOff --> CrashLoopBackOff: fails again
   Running --> Ready: readinessDelay
+  Ready --> Succeeded: pod of a Job, jobPodDuration
   Ready --> [*]
+  Succeeded --> [*]
   Failed --> [*]
 ```
 
 Deleting a pod in any state sets it to terminating; it is removed after `terminationDelay`.
-Pods never reach `Succeeded`, because no container runs and Jobs have no controller.
+Only pods owned by a Job reach `Succeeded`: no container runs, so other pods run until deleted.
+
+### Jobs (task 25)
+
+The Job controller follows kube-controller-manager v1.37 (compared with kind in
+`tests/compatibility`: defaults, completion, Indexed completion, backoff limit):
+
+| Behavior | Details |
+|---|---|
+| Defaults | `backoffLimit` 6, `completions`/`parallelism` 1, `completionMode` NonIndexed, `suspend` false, `manualSelector` false, `podReplacementPolicy` TerminatingOrFailed (Failed with a podFailurePolicy); generated selector `batch.kubernetes.io/controller-uid` and labels `batch.kubernetes.io/job-name`, `job-name`, `controller-uid` on Job and template |
+| Pods | `generateName` `<job>-`, finalizer `batch.kubernetes.io/job-tracking` until counted; Indexed: `<job>-<i>-`, completion index label and annotation, hostname `<job>-<i>`, `JOB_COMPLETION_INDEX` env. A pod succeeds `jobPodDuration` (`--job-pod-duration`, default 1 s) after it is Ready: container terminated `Completed` exit 0, conditions `PodCompleted`, PodReadyToStartContainers `False` `PodSandboxNotReady` |
+| Failures | `--pod-failure-rate`, per cluster `workload.podFailureRate` or the `pod-failure` scenario: container terminated `Error` exit 1, conditions `PodFailed`. New pods after a failure wait 10 s × 2^(failures−1), max 10 min |
+| Status | `active`, `ready`, `terminating`, `succeeded`, `failed`, `uncountedTerminatedPods` (finished pods recorded, finalizer removed, then counted), `startTime`, `completionTime`, `completedIndexes` (`0,1`, `0-2` like the controller) |
+| Conditions | Success: `SuccessCriteriaMet`, then `Complete` (`CompletionsReached`, `Reached expected number of succeeded pods`). Failure: `FailureTarget`, then `Failed` with `BackoffLimitExceeded` (`Job has reached the specified backoff limit`) or `DeadlineExceeded` (`Job was active longer than specified deadline`, `activeDeadlineSeconds`); remaining pods are deleted first |
+| Suspend | `Suspended` True (`JobSuspended`, `Job suspended`), pods deleted, `startTime` cleared; resume → False (`JobResumed`), `startTime` reset |
+| TTL, deletion | `ttlSecondsAfterFinished` deletes the Job (background propagation); deleting a Job releases the pods' tracking finalizers so garbage collection removes them |
+
+Not simulated: `podFailurePolicy` rules, `successPolicy`, `backoffLimitPerIndex`/`failedIndexes`,
+`maxFailedIndexes`, Pod `restartPolicy: OnFailure` restarts counting towards the backoff limit
+(the pod is restarted in place as CrashLoopBackOff), and Events. CronJob has no controller.
 
 ### Workload failures (task 17)
 
 Failures that show in resource state, not as API errors. Set per cluster with
-`kwoi update cluster NAME --not-ready-nodes 1 --failing-images 'nginx:1.99' --image-pull-failure-rate 0.1`
+`kwoi update cluster NAME --not-ready-nodes 1 --failing-images 'nginx:1.99' --image-pull-failure-rate 0.1 --pod-failure-rate 0.2`
 (`--clear-workload-faults` removes them), `workload` in the admin `ClusterSpec` or
 `spec.clusters.workload` in the Simulation file, or for a limited time with the scenario types
-`node-not-ready` and `image-pull-failure`.
+`node-not-ready`, `image-pull-failure` and `pod-failure`.
 
 | Failure | Behavior (compared with kind v1.37) |
 |---|---|
@@ -150,7 +172,7 @@ Failures that show in resource state, not as API errors. Set per cluster with
 | Rollout failure | Deployments respect `progressDeadlineSeconds`: Progressing `False`/`ProgressDeadlineExceeded` when new pods do not become available (image pull failures, CrashLoopBackOff, unreachable nodes) |
 
 Not simulated: `CreateContainerConfigError` for missing ConfigMap/Secret references (would break
-charts that expect Secrets from Jobs, which do not run), memory/disk pressure evictions, kubelet
+charts that expect Secrets created by Jobs, whose commands do not run), memory/disk pressure evictions, kubelet
 heartbeats and Leases.
 
 ## Defaulting and validation
@@ -214,6 +236,7 @@ time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012).
 | `latency` (`simulate latency`) | Latency profile `--latency ± --jitter` |
 | `node-not-ready` | `--nodes N` (default 1) unreachable nodes per cluster ([workload failures](#workload-failures-task-17)) |
 | `image-pull-failure` | Pulls of `--images` patterns fail, or `--rate` (default 1) of all pulls |
+| `pod-failure` | `--rate` (default 1) of container starts fail: CrashLoopBackOff, or Failed for `restartPolicy: Never` (Job pods count against `backoffLimit`) |
 
 - Selection: `--prefix`, `--selector` (labels) and cluster names (`--clusters a,b`) filter;
   `--clusters N` then takes N of the matching clusters, chosen by `--seed`. The same seed and

@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17) and the Argo CD infrastructure-stack comparison with KWOK. Remaining M6 work is optional or backlog.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17), Job simulation (task 25) and the Argo CD infrastructure-stack comparison with KWOK. Remaining M6 work is optional or backlog.
 
 ## Tasks
 
@@ -31,6 +31,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 | 15 watch disruption | done | docs/compatibility.md "Fault injection"; `tests/integration/watch_disruption_test.go`: client-go informers stay consistent with LIST after clean disconnects, abrupt drops, watch resets and expired history; 10,000 forced disconnects without goroutine/heap growth (12.6 → 13.0 MiB) |
 | 16 scenario CLI | done | ADR 0012; docs/compatibility.md "Scenarios", README "Failure scenarios", `examples/scenarios.sh` (executed); `internal/scenario` tests (selection, seed determinism, overlap 409, expiry, revert of manual profiles, removal + recovery with same UID/token, bound of 100); 1,000 clusters apply 4–19 ms / revert 2–6 ms; `TestScenarioOnHundredClusters` (HTTPS admin API, client-go); e2e `http-503-scenario-and-recovery`: Argo CD sync of the new revision fails with the injected 503 and applies it after the scenario. Not done (optional): `spec.scenarios` in the Simulation file |
 | 17 node/workload failures | done | ADR 0013; docs/compatibility.md "Workload failures"; reference run on kind (kubelet stopped: conditions, taints, pod readiness, full disruption); `internal/simulation/nodes_test.go`, `TestNodeNotReady` (eviction after tolerationSeconds, Terminating until recovery, replacement, full disruption), `TestImagePullAndProgressDeadline`; compatibility 37/37 incl. default tolerations and image pull failure + ProgressDeadlineExceeded; e2e `workload-failures`: Argo CD Degraded (progress deadline) and Progressing (all nodes NotReady), Healthy after recovery. Not simulated: CreateContainerConfigError, pressure evictions |
+| 25 Job simulation | done | docs/compatibility.md "Jobs"; reference run on kind (Job defaults, pods, success/backoff/deadline conditions); `internal/simulation/job_test.go`, `TestJobs` (completion, Indexed, backoff limit with 10 s back-off, activeDeadlineSeconds, suspend/resume, TTL, deletion releases finalizers); compatibility 41/41 incl. Job defaults, completion, Indexed completion, backoff limit; e2e `jobs`: PreSync hook + Job Healthy, failing hook (`pod-failure` scenario) fails the sync, DeadlineExceeded → Degraded. New: `--job-pod-duration`, `podFailureRate` workload fault, `pod-failure` scenario |
 | 10 delivery | done | Makefile, Dockerfile, deploy/, examples/, README quick start executed. Binary releases (ADR 0009): GoReleaser on tags, Homebrew cask in this repo, `install.sh`, SLSA provenance; latest release v0.2.0, verified from GitHub (install.sh, `brew install --cask kwoi` with `brew trust`, `gh attestation verify`). Hooks and CI layout (ADR 0010): pre-commit hooks, `ci.yaml` per push (docs-only skipped), `packaging.yaml` only on packaging changes (path filter confirmed on GitHub). Update notice (ADR 0011) |
 
 ## Verified functionality (automated tests)
@@ -49,21 +50,24 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
   failures, cluster deletion.
 - Scenarios (`kwoi simulate failure|latency|list|describe|stop`): time-limited faults on many
   clusters, seeded selection, cluster removal with recovery.
+- Jobs: completion after `jobPodDuration`, Indexed mode, backoff limit, active deadline,
+  suspend, TTL, tracking finalizers; Argo CD hooks complete.
 - Workload failures: unreachable nodes (Unknown, taints, NotReady pods, taint eviction with
   disruption modes), ErrImagePull/ImagePullBackOff, ProgressDeadlineExceeded; default
   not-ready/unreachable tolerations on new pods.
 
 ## Test status (2026-12-23, local macOS arm64 and GitHub Actions)
 
-- `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 17); CI green for
-  8115284 (task 16).
+- `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 25); CI green for
+  f252681 (task 17).
 - pre-commit hooks pass on all files; `packaging.yaml` (GoReleaser snapshot, install.sh, cask on
   macOS, Docker) pass for 25d95f4.
-- `make test-compatibility`: 37/37 match against kind v1.37.0 (incl. CRDs, default tolerations, image
-  pull failure + progress deadline) on 2026-12-23; CI ran the previous 32-scenario set green.
+- `make test-compatibility`: 41/41 match against kind v1.37.0 (incl. CRDs, default tolerations, image
+  pull failure + progress deadline, Jobs) on 2026-12-23; CI ran the previous 32-scenario set green.
 - Argo CD, Flux and Sveltos README quick examples executed on a fresh kind cluster (2026-12-22).
-- (2026-12-23) `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 12/12 pass (incl. CRD app, outage,
-  503 scenario, workload failures; failure checks require a failing sync operation of the new revision).
+- (2026-12-23) `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 13/13 pass (incl. CRD app, outage,
+  503 scenario, workload failures, Jobs/hooks; failure checks require a failing sync operation of the
+  new revision).
 - (2026-12-17) Argo CD scale: stages 1 (1/1), 2 (10/50), 3 (100/500), 4 (1,000/5,000, with scale-tuning.yaml) all Synced+Healthy.
 
 ## Benchmark results (measured; details docs/benchmarks/summary.md)
@@ -106,9 +110,9 @@ Clean matrix run 2026-12-17 (kind clusters paused), all 12 scenarios succeeded:
 ## Known defects / limitations
 
 See docs/compatibility.md. Notably: managedFields only for SSA-managed objects, pagination not snapshot-consistent,
-no Events emitted, no node heartbeats, StatefulSet/DaemonSet/Job have no controllers (Helm hook
-Jobs never complete; kube-prometheus-stack stays Progressing in Argo CD because DaemonSet status is
-not simulated), admission webhooks are stored but never called.
+no Events emitted, no node heartbeats, StatefulSet/DaemonSet have no controllers (kube-prometheus-stack
+stays Progressing in Argo CD because DaemonSet status is not simulated), Job commands do not run
+(nothing a Job would create exists), admission webhooks are stored but never called.
 
 ## Environmental constraints
 
@@ -120,11 +124,11 @@ not simulated), admission webhooks are stored but never called.
 
 ## Next eligible tasks (M6, order and dependencies in ROADMAP.md)
 
-1. Optional follow-ups: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding;
-   DaemonSet/StatefulSet/Job status simulation (would make infrastructure stacks Healthy and
-   let Helm hook Jobs complete); KWOI working set vs. heap (GOMEMLIMIT) and interning of
+1. Tasks 26 DaemonSet (in progress), 27 StatefulSet simulation (makes infrastructure stacks Healthy).
+2. Optional follow-ups: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding;
+   KWOI working set vs. heap (GOMEMLIMIT) and interning of
    identical CRD objects across clusters (task 22).
-2. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
+3. Backlog: 20 lifecycle rules, 21 hostname routing, 22 storage compression (optional);
    future: 23 etcd profile, 24 hybrid profiles.
 
 ## Reproduction

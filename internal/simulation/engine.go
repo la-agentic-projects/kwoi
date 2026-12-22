@@ -43,13 +43,16 @@ type Config struct {
 	// DefaultTolerationSeconds is added to new pods as not-ready/unreachable NoExecute
 	// tolerations (kube-apiserver's DefaultTolerationSeconds admission, default 300).
 	DefaultTolerationSeconds int64
+	// JobPodDuration is how long a pod owned by a Job runs before it succeeds.
+	JobPodDuration time.Duration
 }
 
 // DefaultConfig returns defaults suitable for interactive use.
 func DefaultConfig() Config {
 	return Config{Seed: 1, Workers: 8, SchedulingDelay: 100 * time.Millisecond, PodStartupDelay: 500 * time.Millisecond,
 		ReadinessDelay: 200 * time.Millisecond, NodeCPU: "8", NodeMemory: "32Gi", NodePods: "110",
-		NodeNamePrefix: "kwoi-node", ContainerRuntime: "kwoi://simulated", DefaultTolerationSeconds: 300}
+		NodeNamePrefix: "kwoi-node", ContainerRuntime: "kwoi://simulated", DefaultTolerationSeconds: 300,
+		JobPodDuration: time.Second}
 }
 
 type ctrl uint8
@@ -65,10 +68,11 @@ const (
 	ctrlOwnerFinal    // terminating owner with orphan/foreground finalizers
 	ctrlCRD           // per-cluster CustomResourceDefinition controller
 	ctrlNodeLifecycle // pods of a node whose kubelet stopped or came back (task 17)
+	ctrlJob           // batch/v1 Job (task 25)
 	numCtrls
 )
 
-var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle"}
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job"}
 
 // key identifies a unit of work. Keys are de-duplicated by the queue.
 type key struct {
@@ -88,7 +92,7 @@ type Engine struct {
 	queue workqueue.TypedRateLimitingInterface[key]
 	log   *slog.Logger
 
-	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds *resources.Resource
+	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds, jobs *resources.Resource
 
 	steps stepTracker
 	wg    sync.WaitGroup
@@ -114,6 +118,7 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 		replicasets: c.MustGVR("apps", "v1", "replicasets"), deployments: c.MustGVR("apps", "v1", "deployments"),
 		services: c.MustGVR("", "v1", "services"), serviceaccounts: c.MustGVR("", "v1", "serviceaccounts"),
 		configmaps: c.MustGVR("", "v1", "configmaps"), crds: c.MustGVR("apiextensions.k8s.io", "v1", "customresourcedefinitions"),
+		jobs:  c.MustGVR("batch", "v1", "jobs"),
 		steps: stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
 	}
 	for i := ctrl(0); i < numCtrls; i++ {
@@ -177,6 +182,9 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 		}
 		if ref := o.ControllerRef(); ref != nil && ref.Kind == "ReplicaSet" {
 			e.add(key{c: c, kind: ctrlReplicaSet, ns: o.Namespace, name: ref.Name})
+		} else if ref != nil && ref.Kind == "Job" {
+			// Same key as Job events: one worker per Job at a time (the queue de-duplicates).
+			e.add(key{c: c, kind: ctrlJob, ns: o.Namespace, name: ref.Name})
 		}
 	case e.replicasets.ID:
 		if ev.Type != watch.Deleted {
@@ -199,6 +207,12 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 		}
 	case e.crds.ID:
 		e.add(key{c: c, kind: ctrlCRD})
+	case e.jobs.ID:
+		k := key{c: c, kind: ctrlJob, ns: o.Namespace, name: o.Name}
+		if ev.Type == watch.Deleted {
+			k.uid = o.UID // release the pods' tracking finalizers
+		}
+		e.add(k)
 	}
 	switch ev.Type {
 	case watch.Deleted:
@@ -256,6 +270,8 @@ func (e *Engine) process(k key) error {
 		return e.syncCRDs(k)
 	case ctrlNodeLifecycle:
 		return e.syncNodeLifecycle(k)
+	case ctrlJob:
+		return e.syncJob(k)
 	}
 	return nil
 }

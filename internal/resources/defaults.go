@@ -107,6 +107,7 @@ func Default(obj runtime.Object) {
 		}
 		defaultPodSpec(&o.Spec.Template.Spec)
 	case *batchv1.Job:
+		defaultJob(o)
 		if o.Spec.BackoffLimit == nil {
 			o.Spec.BackoffLimit = ptr(int32(6))
 		}
@@ -323,6 +324,62 @@ func defaultWebhook(fp **admissionregistrationv1.FailurePolicyType, mp **admissi
 	for i := range rules {
 		if rules[i].Scope == nil {
 			rules[i].Scope = ptr(admissionregistrationv1.AllScopes)
+		}
+	}
+}
+
+// Job labels (batch/v1).
+const (
+	JobControllerUIDLabel       = "batch.kubernetes.io/controller-uid"
+	JobNameLabel                = "batch.kubernetes.io/job-name"
+	LegacyJobControllerUIDLabel = "controller-uid"
+	LegacyJobNameLabel          = "job-name"
+)
+
+// defaultJob applies kube-apiserver's Job defaults and, for a Job with a UID and without
+// manualSelector, generates the selector and template labels (job strategy generateSelector).
+func defaultJob(o *batchv1.Job) {
+	if o.Spec.CompletionMode == nil {
+		m := batchv1.NonIndexedCompletion
+		o.Spec.CompletionMode = &m
+	}
+	if o.Spec.Suspend == nil {
+		o.Spec.Suspend = ptr(false)
+	}
+	if o.Spec.PodReplacementPolicy == nil {
+		p := batchv1.TerminatingOrFailed
+		if o.Spec.PodFailurePolicy != nil {
+			p = batchv1.Failed
+		}
+		o.Spec.PodReplacementPolicy = &p
+	}
+	if o.Spec.ManualSelector != nil && *o.Spec.ManualSelector {
+		return
+	}
+	if o.Spec.ManualSelector == nil {
+		o.Spec.ManualSelector = ptr(false)
+	}
+	if o.UID == "" || o.Spec.Selector != nil {
+		return
+	}
+	l := o.Spec.Template.Labels
+	if l == nil {
+		l = map[string]string{}
+	}
+	if _, ok := l[LegacyJobNameLabel]; !ok {
+		l[LegacyJobNameLabel] = o.Name
+	}
+	l[JobNameLabel] = o.Name
+	if _, ok := l[LegacyJobControllerUIDLabel]; !ok {
+		l[LegacyJobControllerUIDLabel] = string(o.UID)
+	}
+	l[JobControllerUIDLabel] = string(o.UID)
+	o.Spec.Template.Labels = l
+	o.Spec.Selector = &metav1.LabelSelector{MatchLabels: map[string]string{JobControllerUIDLabel: string(o.UID)}}
+	if len(o.Labels) == 0 {
+		o.Labels = map[string]string{}
+		for k, v := range l {
+			o.Labels[k] = v
 		}
 	}
 }

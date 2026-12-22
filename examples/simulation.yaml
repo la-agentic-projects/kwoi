@@ -16,5 +16,6 @@ spec:
     schedulingDelay: 100ms
     podStartupDelay: 500ms
     readinessDelay: 200ms
+    jobPodDuration: 1s       # a pod of a Job succeeds this long after it is Ready
   metrics:
     enabled: true

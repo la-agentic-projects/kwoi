@@ -22,13 +22,17 @@ type WorkloadFaults struct {
 	// ImagePullFailureRate (0–1) is the share of containers whose image pull fails, decided per
 	// pod and container from Seed.
 	ImagePullFailureRate float64 `json:"imagePullFailureRate,omitempty"`
+	// PodFailureRate (0–1) is the share of container starts that fail in this cluster
+	// (CrashLoopBackOff, or Failed with restartPolicy Never), in addition to the global
+	// --pod-failure-rate.
+	PodFailureRate float64 `json:"podFailureRate,omitempty"`
 	// Seed for ImagePullFailureRate decisions (0: the simulation seed).
 	Seed int64 `json:"seed,omitempty"`
 }
 
 // IsZero reports whether nothing is injected.
 func (w *WorkloadFaults) IsZero() bool {
-	return w == nil || (w.NotReadyNodes == 0 && len(w.FailingImages) == 0 && w.ImagePullFailureRate == 0)
+	return w == nil || (w.NotReadyNodes == 0 && len(w.FailingImages) == 0 && w.ImagePullFailureRate == 0 && w.PodFailureRate == 0)
 }
 
 // Validate checks counts, rates and patterns.
@@ -41,6 +45,9 @@ func (w *WorkloadFaults) Validate() error {
 	}
 	if w.ImagePullFailureRate < 0 || w.ImagePullFailureRate > 1 {
 		return errors.New("workload.imagePullFailureRate must be between 0 and 1")
+	}
+	if w.PodFailureRate < 0 || w.PodFailureRate > 1 {
+		return errors.New("workload.podFailureRate must be between 0 and 1")
 	}
 	for _, p := range w.FailingImages {
 		if _, err := path.Match(p, ""); err != nil {

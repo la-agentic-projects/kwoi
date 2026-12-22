@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 
 	"kwoi.dev/kwoi/internal/app"
+	"kwoi.dev/kwoi/internal/cluster"
 )
 
 type target struct {
@@ -327,6 +329,31 @@ func TestCompatibility(t *testing.T) {
 			return d
 		}, []string{"pods", "progressing", "available", "unavailableReplicas", "phase", "podReady", "podContainersReady", "podPodScheduled",
 			"podInitialized", "podPodReadyToStartContainers", "waiting", "container"}},
+		{"create job defaults", func(tg *target) result {
+			r := tg.do("POST", "/apis/batch/v1/namespaces/"+tg.ns+"/jobs", jsonCT, jobJSON("defaults", "", "exit 0"))
+			uid := field(r.Fields, "metadata", "uid")
+			sel, _ := field(r.Fields, "spec", "selector", "matchLabels").(map[string]any)
+			tl, _ := field(r.Fields, "spec", "template", "metadata", "labels").(map[string]any)
+			ml, _ := field(r.Fields, "metadata", "labels").(map[string]any)
+			r.Fields["selectorIsUID"] = len(sel) == 1 && sel["batch.kubernetes.io/controller-uid"] == uid
+			r.Fields["templateLabels"] = labelKeys(tl, uid)
+			r.Fields["jobLabels"] = labelKeys(ml, uid)
+			return r
+		}, []string{"selectorIsUID", "templateLabels", "jobLabels", "spec.backoffLimit", "spec.completions", "spec.parallelism",
+			"spec.completionMode", "spec.suspend", "spec.manualSelector", "spec.podReplacementPolicy"}},
+		{"job completes", func(tg *target) result {
+			return runJob(tg, jobJSON("done", `"completions":2,"parallelism":1,`, "exit 0"), "Complete")
+		}, jobCompare},
+		{"indexed job completes", func(tg *target) result {
+			return runJob(tg, jobJSON("indexed", `"completions":2,"parallelism":2,"completionMode":"Indexed",`, "exit 0"), "Complete")
+		}, append([]string{"status.completedIndexes", "podHostname", "podEnv", "podIndexLabel"}, jobCompare...)},
+		{"job backoff limit", func(tg *target) result {
+			if tg.name == "kwoi" { // the simulator runs no commands: make container starts fail
+				_, _ = sim.Clusters.Update(c.Name, func(cfg *cluster.Config) error { cfg.Workload = &cluster.WorkloadFaults{PodFailureRate: 1}; return nil })
+				defer sim.Clusters.Update(c.Name, func(cfg *cluster.Config) error { cfg.Workload = nil; return nil })
+			}
+			return runJob(tg, jobJSON("fail", `"backoffLimit":1,`, "exit 1"), "Failed")
+		}, jobCompare},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
 		}, []string{"message"}},
@@ -382,4 +409,81 @@ func lookup(m map[string]any, parts []string) any {
 		}
 	}
 	return cur
+}
+
+// jobJSON is a Job whose container runs cmd on kind (KWOI only simulates it).
+func jobJSON(name, spec, cmd string) string {
+	return fmt.Sprintf(`{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":%q},"spec":{%s"template":{"spec":{"restartPolicy":"Never",
+"containers":[{"name":"c","image":"nginx:latest","imagePullPolicy":"IfNotPresent","command":["sh","-c",%q]}]}}}}`, name, spec, cmd)
+}
+
+// labelKeys lists label keys, with the Job's UID shown as "UID".
+func labelKeys(m map[string]any, uid any) string {
+	var out []string
+	for k, v := range m {
+		if v == uid {
+			v = "UID"
+		}
+		out = append(out, fmt.Sprintf("%s=%v", k, v))
+	}
+	sort.Strings(out)
+	return strings.Join(out, ",")
+}
+
+var jobCompare = []string{"status.succeeded", "status.failed", "status.active", "status.ready", "status.terminating",
+	"status.uncountedTerminatedPods", "hasStartTime", "hasCompletionTime", "conditions", "pods", "podPhase", "podFinalizers",
+	"podGenerateName", "podConditions", "podContainer"}
+
+// runJob creates a Job, waits up to 90 s for the condition and summarizes Job and pod state.
+func runJob(tg *target, body, cond string) result {
+	r := tg.do("POST", "/apis/batch/v1/namespaces/"+tg.ns+"/jobs", "application/json", body)
+	if r.Code != http.StatusCreated {
+		return r
+	}
+	name, _ := field(r.Fields, "metadata", "name").(string)
+	var j result
+	conds := func() string {
+		cs, _ := field(j.Fields, "status", "conditions").([]any)
+		var out []string
+		for _, c := range cs {
+			m, _ := c.(map[string]any)
+			out = append(out, fmt.Sprintf("%v=%v/%v/%v", m["type"], m["status"], m["reason"], m["message"]))
+		}
+		return strings.Join(out, "; ")
+	}
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		j = tg.do("GET", "/apis/batch/v1/namespaces/"+tg.ns+"/jobs/"+name, "", "")
+		if strings.Contains(conds(), cond+"=True") {
+			break
+		}
+	}
+	j.Fields["conditions"] = conds()
+	j.Fields["hasStartTime"] = field(j.Fields, "status", "startTime") != nil
+	j.Fields["hasCompletionTime"] = field(j.Fields, "status", "completionTime") != nil
+	pods := tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/pods?labelSelector=batch.kubernetes.io%2Fjob-name%3D"+name, "", "")
+	items, _ := pods.Fields["items"].([]any)
+	j.Fields["pods"] = len(items)
+	if len(items) > 0 {
+		p, _ := items[0].(map[string]any)
+		j.Fields["podPhase"] = field(p, "status", "phase")
+		j.Fields["podFinalizers"] = field(p, "metadata", "finalizers")
+		gn, _ := field(p, "metadata", "generateName").(string)
+		j.Fields["podGenerateName"] = strings.TrimPrefix(gn, name)
+		j.Fields["podHostname"] = field(p, "spec", "hostname") != nil
+		j.Fields["podEnv"] = lookup(p, []string{"spec", "containers", "0", "env"})
+		labels, _ := field(p, "metadata", "labels").(map[string]any)
+		_, j.Fields["podIndexLabel"] = labels["batch.kubernetes.io/job-completion-index"]
+		var pc []string
+		cs, _ := field(p, "status", "conditions").([]any)
+		for _, c := range cs {
+			m, _ := c.(map[string]any)
+			pc = append(pc, fmt.Sprintf("%v=%v/%v/%v", m["type"], m["status"], m["reason"], m["message"]))
+		}
+		sort.Strings(pc)
+		j.Fields["podConditions"] = strings.Join(pc, "; ")
+		st, _ := lookup(p, []string{"status", "containerStatuses", "0"}).(map[string]any)
+		term, _ := field(st, "state", "terminated").(map[string]any)
+		j.Fields["podContainer"] = fmt.Sprintf("ready=%v started=%v exit=%v reason=%v", st["ready"], st["started"], term["exitCode"], term["reason"])
+	}
+	return j
 }

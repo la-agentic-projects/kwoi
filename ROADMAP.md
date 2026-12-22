@@ -38,7 +38,7 @@ marked "sufficient for downstream" in PROGRESS.md).
 
 Done: CRDs (ADR 0008), Sveltos evaluation, 11 Sveltos scale, 12 Sveltos rollouts, 13 Sveltos
 pull mode, 18 Sveltos policyRefs reference, 19 Flux CD, 14 API fault injection, 15 watch
-disruption, 16 scenario CLI, 17 node/workload failures. Order of the remaining tasks (status in PROGRESS.md):
+disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation. Order of the remaining tasks (status in PROGRESS.md):
 
 | Order | Task | Depends on | Notes |
 |---|---|---|---|
@@ -48,6 +48,9 @@ disruption, 16 scenario CLI, 17 node/workload failures. Order of the remaining t
 | 4 | 15 Watch disruption | 05, 14 | §25 part 2 |
 | 5 | 16 Scenario CLI `kwoi simulate` | 14, 15 | §25 part 3 |
 | 6 | 17 Node and workload failures | 06, 16 | §25 part 4 |
+| 7 | 25 Job simulation | 06 | lifts the "no Jobs" limitation (Helm hooks) |
+| 8 | 26 DaemonSet simulation | 06, 17 | node agents in infrastructure stacks |
+| 9 | 27 StatefulSet simulation | 06 | stateful charts |
 | backlog | 20 Declarative lifecycle rules | 06 | §13 |
 | backlog | 21 Hostname-based routing | 01, 02 | §8 |
 | backlog | 22 Compressed object storage (optional) | 03, 09 | only if profiling justifies it |
@@ -62,6 +65,8 @@ flowchart LR
   t14 --> t15["15 watch disruption"] --> t16["16 scenario CLI"] --> t17["17 node/workload failures"]
   t06["06 workload simulation"] --> t17
   t06 --> t20["20 lifecycle rules"]
+  t06 --> t25["25 Job"] & t27["27 StatefulSet"]
+  t06 & t17 --> t26["26 DaemonSet"]
   t03["03 storage"] & t05["05 watch engine"] & t08["08 scale testing"] --> t23["23 etcd profile"]
   t20 & t23 --> t24["24 hybrid profiles"]
   t01["01 vertical slice"] & t02 --> t21["21 hostname routing"]

@@ -216,7 +216,7 @@ activity rather than the number of clusters.
 | `kwoi update cluster NAME --nodes 5 --available=false` | Reconfigure (availability simulates an outage) |
 | `kwoi update cluster NAME --not-ready-nodes 1 --failing-images 'nginx:1.99'` | Unreachable nodes and failing image pulls ([workload failures](docs/compatibility.md#workload-failures-task-17)); `--clear-workload-faults` removes them |
 | `kwoi update cluster NAME --latency 200ms --jitter 50ms --error-rate 0.1 --error-code 429` | Inject API latency, errors and timeouts ([fault injection](docs/compatibility.md#fault-injection-tasks-14-15)); `--clear-faults` removes them |
-| `kwoi simulate failure --type http-503 --clusters 100 --duration 5m --seed 1` | Time-limited failure scenario on many clusters: `api-unreachable`, `http-429\|500\|503`, `timeout`, `watch-disconnect`, `cluster-removal [--recover]`, `node-not-ready [--nodes N]`, `image-pull-failure [--images P]` ([scenarios](docs/compatibility.md#scenarios-task-16)) |
+| `kwoi simulate failure --type http-503 --clusters 100 --duration 5m --seed 1` | Time-limited failure scenario on many clusters: `api-unreachable`, `http-429\|500\|503`, `timeout`, `watch-disconnect`, `cluster-removal [--recover]`, `node-not-ready [--nodes N]`, `image-pull-failure [--images P]`, `pod-failure [--rate R]` ([scenarios](docs/compatibility.md#scenarios-task-16)) |
 | `kwoi simulate latency --clusters all --latency 200ms --jitter 50ms --duration 10m` | Time-limited latency scenario; `simulate list`, `describe ID`, `stop ID\|--all` |
 | `kwoi simulate watch-reset --prefix p`, `simulate expire-history --clusters a,b` | Close open watches / force clients to relist (410 Gone); profile flags `--watch-disconnect-after`, `--watch-drop-rate` |
 | `kwoi reset cluster NAME`, `delete cluster NAME`, `delete clusters --all` | Reset / delete |
@@ -246,6 +246,8 @@ kwoi simulate latency --clusters all --latency 200ms --jitter 50ms
 kwoi simulate failure --type node-not-ready --nodes 1 --clusters 50 --duration 15m
 # rollouts to nginx:1.99 stall in ImagePullBackOff (Argo CD: Degraded after the progress deadline)
 kwoi simulate failure --type image-pull-failure --images 'nginx:1.99' --duration 30m
+# a third of container starts fail: CrashLoopBackOff, Jobs and Argo CD hooks fail
+kwoi simulate failure --type pod-failure --rate 0.3 --clusters 10 --duration 10m
 
 kwoi simulate list            # active scenarios, remaining time
 kwoi simulate stop --all      # revert now
@@ -385,11 +387,13 @@ KWOI is a test simulator, not a Kubernetes distribution:
 - no admission webhooks
 - no schema validation for custom resources
 - no container execution, logs and exec are not real
-- no Jobs: Job, StatefulSet and DaemonSet have no simulated controllers, so Jobs never complete.
-  Charts that rely on Jobs, e.g. Helm hooks that generate certificates or Secrets, must be
-  adapted. Example kube-prometheus-stack: turn off the admission-webhook certgen Job
+- Jobs complete (or fail, with `--pod-failure-rate` or the `pod-failure` scenario) after
+  `--job-pod-duration`, so Argo CD hooks and Helm hook Jobs finish, but their commands do not run.
+  Charts that rely on what a Job produces, e.g. certificates or Secrets, must be adapted.
+  Example kube-prometheus-stack: turn off the admission-webhook certgen Job
   (`prometheusOperator.admissionWebhooks.enabled=false`, `patch.enabled=false`, `tls.enabled=false`);
   see [examples/argocd/stack/applicationsets.yaml](examples/argocd/stack/applicationsets.yaml)
+- StatefulSet and DaemonSet have no simulated controllers yet: their pods are not created
 
 See [docs/compatibility.md](docs/compatibility.md) for details.
 

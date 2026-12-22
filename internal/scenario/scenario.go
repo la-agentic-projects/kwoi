@@ -37,11 +37,12 @@ const (
 	// Workload failures (task 17): visible in resource state, not as API errors.
 	NodeNotReady     = "node-not-ready"     // Nodes nodes per cluster lose their kubelet
 	ImagePullFailure = "image-pull-failure" // pulls of Images (or a Rate of all pulls) fail
+	PodFailure       = "pod-failure"        // Rate (default 1) of container starts fail
 )
 
 // Types lists all scenario types.
 var Types = []string{APIUnreachable, HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect, ClusterRemoval, Latency,
-	NodeNotReady, ImagePullFailure}
+	NodeNotReady, ImagePullFailure, PodFailure}
 
 // DefaultMaxActive bounds the number of concurrently active scenarios.
 const DefaultMaxActive = 100
@@ -132,7 +133,7 @@ func invalid(format string, a ...any) error {
 // validate checks the spec and returns the per-type fault to apply.
 func (s *Spec) validate() error {
 	switch s.Type {
-	case HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect, ImagePullFailure:
+	case HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect, ImagePullFailure, PodFailure:
 		if s.Rate < 0 || s.Rate > 1 {
 			return invalid("rate must be between 0 and 1")
 		}
@@ -189,6 +190,11 @@ func (s *Spec) workload(name string, prev *cluster.WorkloadFaults) *cluster.Work
 	switch s.Type {
 	case NodeNotReady:
 		w.NotReadyNodes = max(s.Nodes, 1)
+	case PodFailure:
+		w.PodFailureRate = s.Rate
+		if w.PodFailureRate == 0 {
+			w.PodFailureRate = 1
+		}
 	case ImagePullFailure:
 		w.Seed = clusterSeed(s.Seed, name)
 		if len(s.Images) > 0 {
@@ -381,7 +387,7 @@ func (m *Manager) apply(a *active, name string) error {
 		if _, err := m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Available = false; return nil }); err != nil {
 			return err
 		}
-	case NodeNotReady, ImagePullFailure:
+	case NodeNotReady, ImagePullFailure, PodFailure:
 		if _, err := m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Workload = a.Spec.workload(name, cfg.Workload); return nil }); err != nil {
 			return err
 		}
@@ -426,7 +432,7 @@ func (m *Manager) revertLocked(a *active) {
 			}
 		case APIUnreachable:
 			_, _ = m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Available = sv.cfg.Available; return nil })
-		case NodeNotReady, ImagePullFailure:
+		case NodeNotReady, ImagePullFailure, PodFailure:
 			_, _ = m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Workload = sv.cfg.Workload; return nil })
 		default:
 			_, _ = m.clusters.Update(name, func(cfg *cluster.Config) error { cfg.Faults = sv.cfg.Faults; return nil })
