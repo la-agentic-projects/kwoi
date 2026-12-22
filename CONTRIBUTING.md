@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/astral/emoji-128/kwoi-astral-hello.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/brand/classic/emoji-128/kwoi-classic-hello.png">
-    <img src="docs/brand/classic/emoji-128/kwoi-classic-hello.png" width="96" alt="KWOI mascot waving">
-  </picture>
+  <img src="docs/brand/classic/emoji-128/kwoi-classic-hello.png#gh-light-mode-only" width="96" alt="KWOI mascot waving"><img src="docs/brand/astral/emoji-128/kwoi-astral-hello.png#gh-dark-mode-only" width="96" alt="KWOI mascot waving">
 </p>
 
 # Contributing to KWOI
