@@ -102,6 +102,21 @@ func Default(obj runtime.Object) {
 		if o.Spec.UpdateStrategy.Type == "" {
 			o.Spec.UpdateStrategy.Type = appsv1.RollingUpdateDaemonSetStrategyType
 		}
+		if o.Spec.UpdateStrategy.Type == appsv1.RollingUpdateDaemonSetStrategyType {
+			ru := o.Spec.UpdateStrategy.RollingUpdate
+			if ru == nil {
+				ru = &appsv1.RollingUpdateDaemonSet{}
+				o.Spec.UpdateStrategy.RollingUpdate = ru
+			}
+			if ru.MaxUnavailable == nil {
+				v := intstr.FromInt32(1)
+				ru.MaxUnavailable = &v
+			}
+			if ru.MaxSurge == nil {
+				v := intstr.FromInt32(0)
+				ru.MaxSurge = &v
+			}
+		}
 		if o.Spec.RevisionHistoryLimit == nil {
 			o.Spec.RevisionHistoryLimit = ptr(int32(10))
 		}

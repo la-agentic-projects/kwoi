@@ -99,14 +99,15 @@ HPA).
 |---|---|
 | Node | Created per cluster config; status (capacity, allocatable, conditions Ready, addresses, nodeInfo) set once. **No heartbeats/Leases.** Unreachable nodes (workload faults, below): conditions Unknown, `unreachable` taints, pods NotReady and evicted. |
 | Pod | Pending → scheduled (PodScheduled) → Running (containers running, IPs, startTime) → Ready, with configurable delays; deterministic failure probability → CrashLoopBackOff with exponential back-off (restartPolicy Always/OnFailure) or Failed (Never); failing image pulls → ErrImagePull/ImagePullBackOff (below). Graceful deletion honoured with configurable termination delay. New pods get the default not-ready/unreachable NoExecute tolerations (300 s, `--default-toleration-seconds`), like kube-apiserver's DefaultTolerationSeconds admission. Init containers, probes, resource accounting not simulated. |
-| Scheduler | Ready + schedulable nodes, nodeSelector, NoSchedule/NoExecute taints vs tolerations; deterministic hash choice. Affinity, topology spread, resource requests/capacity are **not** evaluated. |
+| Scheduler | Ready nodes, `spec.unschedulable` unless the `unschedulable` taint is tolerated, nodeSelector, required node affinity (matchExpressions on labels, matchFields `metadata.name`), NoSchedule/NoExecute taints vs tolerations; deterministic hash choice. Preferred affinity, pod (anti-)affinity, topology spread, resource requests/capacity are **not** evaluated. |
 | ReplicaSet | Creates/deletes pods to match replicas; status replicas/ready/available (minReadySeconds)/observedGeneration. |
-| Deployment | New ReplicaSet per template (pod-template-hash differs from kube-controller-manager's value), RollingUpdate (maxSurge/maxUnavailable) and Recreate, rollback detection, revision annotations, revisionHistoryLimit cleanup, conditions Available/Progressing incl. ProgressDeadlineExceeded, paused. Proportional scaling during rollouts is simplified. |
+| Deployment | New ReplicaSet per template (pod-template-hash computed like kube-controller-manager, identical value in the reference comparison), RollingUpdate (maxSurge/maxUnavailable) and Recreate, rollback detection, revision annotations, revisionHistoryLimit cleanup, conditions Available/Progressing incl. ProgressDeadlineExceeded, paused. Proportional scaling during rollouts is simplified. |
 | Namespace | Default ServiceAccount + `kube-root-ca.crt`; deletion → Terminating, content deleted, finalizer removed. |
-| Garbage collection | ownerReferences with background, foreground and orphan propagation. |
+| Garbage collection | ownerReferences with background, foreground and orphan propagation. Pod GC: pods bound to a deleted node are marked Failed (`DisruptionTarget` `DeletionByPodGC`, `PodGC: node no longer exists`) and force-deleted after 40 s. Terminated-pod threshold GC is not simulated. |
 | Service | ClusterIP/NodePort allocated synthetically (collisions not checked). No Endpoints/EndpointSlices generated. |
 | Job | Simulated (task 25, below): pods from the template, completion after `jobPodDuration`, status and conditions as kube-controller-manager v1.37. |
-| StatefulSet, DaemonSet, CronJob, HPA, PDB, Ingress, PVC/PV | Stored only (no controller): their status is not populated. |
+| DaemonSet | Simulated (task 26, below): one pod per eligible node, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
+| StatefulSet, CronJob, HPA, PDB, Ingress, PVC/PV | Stored only (no controller): their status is not populated. |
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
 | Events (core/v1 Event) | Stored; the simulator does not emit Events. |
 
@@ -155,6 +156,25 @@ The Job controller follows kube-controller-manager v1.37 (compared with kind in
 Not simulated: `podFailurePolicy` rules, `successPolicy`, `backoffLimitPerIndex`/`failedIndexes`,
 `maxFailedIndexes`, Pod `restartPolicy: OnFailure` restarts counting towards the backoff limit
 (the pod is restarted in place as CrashLoopBackOff), and Events. CronJob has no controller.
+
+### DaemonSets (task 26)
+
+The DaemonSet controller follows kube-controller-manager v1.37's daemon controller (compared
+with single-node kind in `tests/compatibility`: defaults, pod labels, tolerations and pinning,
+status, ControllerRevision names and data before and after a template update, all identical):
+
+| Behavior | Details |
+|---|---|
+| Defaults | `updateStrategy` RollingUpdate with `maxUnavailable` 1, `maxSurge` 0; `revisionHistoryLimit` 10; annotation `deprecated.daemonset.template.generation` (1, incremented on template changes) |
+| Eligible nodes | `spec.template.spec.nodeName`, nodeSelector, required node affinity, NoSchedule/NoExecute taints against the template tolerations plus the daemon tolerations. A pod on a node that is no longer eligible keeps running while it tolerates the NoExecute taints (counted in `numberMisscheduled`), otherwise it is deleted. Unreachable nodes (task 17) carry `unreachable:NoSchedule`, which daemon pods do not tolerate: such nodes leave `desiredNumberScheduled`, their pods stay |
+| Pods | `generateName` `<ds>-`, labels `controller-revision-hash` (same hash as kube-controller-manager) and `pod-template-generation`, required node affinity `matchFields metadata.name In [node]` (merged into existing terms), tolerations not-ready/unreachable NoExecute, disk/memory/pid-pressure and unschedulable NoSchedule, network-unavailable NoSchedule with hostNetwork. Failed or succeeded pods are replaced, surplus pods deleted |
+| Revisions | ControllerRevision `<ds>-<hash>` with the template as a `$patch: replace` patch, increasing `revision` (a rollback re-numbers the old revision), cleanup beyond `revisionHistoryLimit` of revisions no pod uses |
+| Updates | RollingUpdate with `maxUnavailable` (old unavailable pods first, then up to the budget, nodes in name order) or `maxSurge` (new pod next to the old one, old pod deleted when the new one is available); OnDelete replaces pods only when they are deleted |
+| Status | `desiredNumberScheduled`, `currentNumberScheduled`, `numberMisscheduled`, `numberReady`, `numberAvailable` (minReadySeconds), `numberUnavailable`, `updatedNumberScheduled`, `observedGeneration`, from the oldest pod per node |
+| Nodes | Node additions, removals, label and taint changes re-sync every DaemonSet of the cluster |
+
+Not simulated: the failed-pod back-off before deleting a failed daemon pod, Events, hash
+collisions (`collisionCount` is kept but never increased).
 
 ### Workload failures (task 17)
 

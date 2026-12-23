@@ -393,7 +393,7 @@ KWOI is a test simulator, not a Kubernetes distribution:
   Example kube-prometheus-stack: turn off the admission-webhook certgen Job
   (`prometheusOperator.admissionWebhooks.enabled=false`, `patch.enabled=false`, `tls.enabled=false`);
   see [examples/argocd/stack/applicationsets.yaml](examples/argocd/stack/applicationsets.yaml)
-- StatefulSet and DaemonSet have no simulated controllers yet: their pods are not created
+- StatefulSet has no simulated controller yet: its pods are not created
 
 See [docs/compatibility.md](docs/compatibility.md) for details.
 

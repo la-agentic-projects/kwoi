@@ -1,0 +1,52 @@
+{
+  "label": "jobs-daemonsets-10",
+  "controllerMemoryLimit": "none",
+  "controllerShards": 1,
+  "shardingAlgorithm": "legacy",
+  "argocdVersion": "quay.io/argoproj/argocd:v3.6.4",
+  "charts": "podinfo 7.1.0, kube-prometheus-stack 96.9.1, external-secrets 3.0.0, cert-manager v1.22.0",
+  "apps": [
+    "podinfo",
+    "kps",
+    "eso",
+    "cert-manager"
+  ],
+  "started": "2026-12-23T00:28:24.440897Z",
+  "steps": [
+    {
+      "clusters": 10,
+      "applications": 40,
+      "started": "2026-12-23T00:28:24.442776Z",
+      "generated": 40,
+      "synced": 40,
+      "healthy": 30,
+      "progressing": 10,
+      "allSyncedSeconds": 40.385392,
+      "controllerPeakMiB": 2074.01171875,
+      "controllerShardPeakMiB": 2074.01171875,
+      "controllerCpuPeakCores": 6.656626429,
+      "repoServerPeakMiB": 103.125,
+      "kwoiPeakMiB": 503.69140625,
+      "kwoiCpuPeakCores": 1.481032444,
+      "nodeAvailableMinMiB": 42578.02734375,
+      "controllerRestarts": 0,
+      "oomKilled": false,
+      "simulatorStats": {
+        "clusters": 10,
+        "objects": 2710,
+        "goroutines": 968,
+        "heapAllocBytes": 149912320,
+        "heapInuseBytes": 217776128,
+        "sysBytes": 909767144,
+        "totalAllocBytes": 17504666696,
+        "numGC": 190,
+        "gcPauseTotalNs": 331808533,
+        "queueDepth": 0,
+        "inFlightTransitions": 0,
+        "watchConnections": 720,
+        "tcpConnections": 112
+      },
+      "success": true
+    }
+  ]
+}

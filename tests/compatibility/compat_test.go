@@ -103,7 +103,9 @@ func TestCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sim.Stop(context.Background())
-	c, err := sim.Clusters.Create("compat", sim.Clusters.Defaults())
+	ccfg := sim.Clusters.Defaults()
+	ccfg.Nodes = 1 // like the single-node kind reference (DaemonSet counts)
+	c, err := sim.Clusters.Create("compat", ccfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,6 +356,76 @@ func TestCompatibility(t *testing.T) {
 			}
 			return runJob(tg, jobJSON("fail", `"backoffLimit":1,`, "exit 1"), "Failed")
 		}, jobCompare},
+		{"deployment pod-template-hash", func(tg *target) result {
+			r := tg.do("POST", "/apis/apps/v1/namespaces/"+tg.ns+"/deployments", jsonCT, `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"hash"},
+"spec":{"replicas":1,"selector":{"matchLabels":{"app":"hash"}},"template":{"metadata":{"labels":{"app":"hash"}},"spec":{"containers":[{"name":"c","image":"nginx:latest","imagePullPolicy":"IfNotPresent"}]}}}}`)
+			if r.Code != http.StatusCreated {
+				return r
+			}
+			out := result{Code: r.Code, Fields: map[string]any{}}
+			for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+				rs := tg.do("GET", "/apis/apps/v1/namespaces/"+tg.ns+"/replicasets?labelSelector=app%3Dhash", "", "")
+				if items, _ := rs.Fields["items"].([]any); len(items) == 1 {
+					m, _ := items[0].(map[string]any)
+					out.Fields["replicaSetName"] = field(m, "metadata", "name")
+					out.Fields["podTemplateHash"] = field(m, "metadata", "labels", "pod-template-hash")
+					break
+				}
+			}
+			return out
+		}, []string{"replicaSetName", "podTemplateHash"}},
+		{"daemonset rollout", func(tg *target) result {
+			// Task 26: one pod per node, revisions and the RollingUpdate of a template change.
+			body := `{"apiVersion":"apps/v1","kind":"DaemonSet","metadata":{"name":"agent"},"spec":{"selector":{"matchLabels":{"app":"agent"}},
+"template":{"metadata":{"labels":{"app":"agent"}},"spec":{"containers":[{"name":"c","image":"nginx:latest","imagePullPolicy":"IfNotPresent"}]}}}}`
+			r := tg.do("POST", "/apis/apps/v1/namespaces/"+tg.ns+"/daemonsets", jsonCT, body)
+			if r.Code != http.StatusCreated {
+				return r
+			}
+			out := result{Code: r.Code, Fields: map[string]any{}}
+			out.Fields["updateStrategy"] = field(r.Fields, "spec", "updateStrategy")
+			out.Fields["revisionHistoryLimit"] = field(r.Fields, "spec", "revisionHistoryLimit")
+			for gen, patch := range []string{"", `{"spec":{"template":{"metadata":{"labels":{"v":"2"}}}}}`} {
+				if patch != "" {
+					tg.do("PATCH", "/apis/apps/v1/namespaces/"+tg.ns+"/daemonsets/agent", "application/merge-patch+json", patch)
+				}
+				p := fmt.Sprintf("rev%d_", gen+1)
+				ds := waitDaemonSet(tg, "agent")
+				out.Fields[p+"status"] = field(ds.Fields, "status")
+				out.Fields[p+"templateGeneration"] = field(ds.Fields, "metadata", "annotations", "deprecated.daemonset.template.generation")
+				pods := tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/pods?labelSelector=app%3Dagent", "", "")
+				items, _ := pods.Fields["items"].([]any)
+				var live []map[string]any
+				for _, it := range items {
+					if m, _ := it.(map[string]any); field(m, "metadata", "deletionTimestamp") == nil {
+						live = append(live, m)
+					}
+				}
+				out.Fields[p+"pods"] = len(live)
+				if len(live) > 0 {
+					pod := live[0]
+					out.Fields[p+"podLabels"] = field(pod, "metadata", "labels")
+					out.Fields[p+"podTolerations"] = field(pod, "spec", "tolerations")
+					aff, _ := json.Marshal(field(pod, "spec", "affinity"))
+					out.Fields[p+"podAffinityPinned"] = strings.Contains(string(aff), `"matchFields":[{"key":"metadata.name","operator":"In"`)
+					gn, _ := field(pod, "metadata", "generateName").(string)
+					out.Fields[p+"podGenerateName"] = gn
+				}
+				crs := tg.do("GET", "/apis/apps/v1/namespaces/"+tg.ns+"/controllerrevisions?labelSelector=app%3Dagent", "", "")
+				var revs []string
+				ci, _ := crs.Fields["items"].([]any)
+				for _, it := range ci {
+					m, _ := it.(map[string]any)
+					data, _ := json.Marshal(m["data"])
+					revs = append(revs, fmt.Sprintf("%v rev=%v labels=%v data=%s", field(m, "metadata", "name"), m["revision"], field(m, "metadata", "labels"), data))
+				}
+				sort.Strings(revs)
+				out.Fields[p+"revisions"] = strings.Join(revs, "; ")
+			}
+			return out
+		}, []string{"updateStrategy", "revisionHistoryLimit", "rev1_status", "rev1_templateGeneration", "rev1_pods", "rev1_podLabels",
+			"rev1_podTolerations", "rev1_podAffinityPinned", "rev1_podGenerateName", "rev1_revisions", "rev2_status", "rev2_templateGeneration",
+			"rev2_pods", "rev2_podLabels", "rev2_podTolerations", "rev2_podAffinityPinned", "rev2_revisions"}},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
 		}, []string{"message"}},
@@ -486,4 +558,23 @@ func runJob(tg *target, body, cond string) result {
 		j.Fields["podContainer"] = fmt.Sprintf("ready=%v started=%v exit=%v reason=%v", st["ready"], st["started"], term["exitCode"], term["reason"])
 	}
 	return j
+}
+
+// waitDaemonSet waits up to 90 s until a DaemonSet observed its generation and all its pods
+// are updated and available, then returns it.
+func waitDaemonSet(tg *target, name string) result {
+	var ds result
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		ds = tg.do("GET", "/apis/apps/v1/namespaces/"+tg.ns+"/daemonsets/"+name, "", "")
+		st, _ := ds.Fields["status"].(map[string]any)
+		gen := field(ds.Fields, "metadata", "generation")
+		if st != nil && st["observedGeneration"] == gen && st["desiredNumberScheduled"] != nil && st["desiredNumberScheduled"] == st["numberAvailable"] &&
+			st["desiredNumberScheduled"] == st["updatedNumberScheduled"] && st["numberAvailable"] != float64(0) {
+			pods := tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/pods?labelSelector=app%3D"+name, "", "")
+			if items, _ := pods.Fields["items"].([]any); len(items) == int(st["desiredNumberScheduled"].(float64)) {
+				break
+			}
+		}
+	}
+	return ds
 }

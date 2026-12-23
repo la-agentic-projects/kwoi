@@ -191,12 +191,17 @@ little, so the controller's own limits become measurable.
 
 ## Deviations and limits
 
-- Helm hook Jobs never complete in KWOI (Jobs are stored, not run), so the kps admission
-  webhooks/operator TLS and cert-manager's startupapicheck are disabled
-  ([applicationsets.yaml](../../examples/argocd/stack/applicationsets.yaml)). The KWOK run
-  used its own values; they are not recorded here.
-- kube-prometheus-stack stays Progressing in KWOI: DaemonSet status is not simulated, and
-  Prometheus/Alertmanager custom resources get no status because no operator runs.
+- At the time of these runs Helm hook Jobs never completed in KWOI (Jobs were stored, not
+  run), so the kps admission webhooks/operator TLS and cert-manager's startupapicheck are
+  disabled ([applicationsets.yaml](../../examples/argocd/stack/applicationsets.yaml)). Since
+  task 25 Jobs complete, but their commands still do not run, so the certificates they would
+  create do not exist and the values stay. The KWOK run used its own values; they are not
+  recorded here.
+- kube-prometheus-stack stays Progressing in KWOI: Prometheus/Alertmanager custom resources get
+  no status because no operator runs. In these runs DaemonSet status was not simulated either;
+  a rerun at 10 clusters after task 26 (2026-12-23,
+  [result](results/20261223T002824Z-argocd-stack-jobs-daemonsets-10.json)) shows the
+  node-exporter DaemonSet Healthy and Argo CD naming the Alertmanager as the remaining cause.
   podinfo, external-secrets and cert-manager are Healthy.
 - Webhook configurations are stored but webhooks are never called.
 - KWOI was not pushed beyond 100 clusters here: one unlimited controller already used

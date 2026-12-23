@@ -45,6 +45,9 @@ type Config struct {
 	DefaultTolerationSeconds int64
 	// JobPodDuration is how long a pod owned by a Job runs before it succeeds.
 	JobPodDuration time.Duration
+	// OrphanQuarantine is how long pods of a deleted node wait before the pod GC deletes
+	// them (kube-controller-manager: 40 s).
+	OrphanQuarantine time.Duration
 }
 
 // DefaultConfig returns defaults suitable for interactive use.
@@ -52,7 +55,7 @@ func DefaultConfig() Config {
 	return Config{Seed: 1, Workers: 8, SchedulingDelay: 100 * time.Millisecond, PodStartupDelay: 500 * time.Millisecond,
 		ReadinessDelay: 200 * time.Millisecond, NodeCPU: "8", NodeMemory: "32Gi", NodePods: "110",
 		NodeNamePrefix: "kwoi-node", ContainerRuntime: "kwoi://simulated", DefaultTolerationSeconds: 300,
-		JobPodDuration: time.Second}
+		JobPodDuration: time.Second, OrphanQuarantine: 40 * time.Second}
 }
 
 type ctrl uint8
@@ -69,10 +72,12 @@ const (
 	ctrlCRD           // per-cluster CustomResourceDefinition controller
 	ctrlNodeLifecycle // pods of a node whose kubelet stopped or came back (task 17)
 	ctrlJob           // batch/v1 Job (task 25)
+	ctrlDaemonSet     // apps/v1 DaemonSet (task 26)
+	ctrlPodGC         // pods bound to a deleted node (PodGC gcOrphaned)
 	numCtrls
 )
 
-var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job"}
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job", "daemonset", "podgc"}
 
 // key identifies a unit of work. Keys are de-duplicated by the queue.
 type key struct {
@@ -92,7 +97,7 @@ type Engine struct {
 	queue workqueue.TypedRateLimitingInterface[key]
 	log   *slog.Logger
 
-	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds, jobs *resources.Resource
+	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds, jobs, daemonsets, revisions *resources.Resource
 
 	steps stepTracker
 	wg    sync.WaitGroup
@@ -118,8 +123,10 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 		replicasets: c.MustGVR("apps", "v1", "replicasets"), deployments: c.MustGVR("apps", "v1", "deployments"),
 		services: c.MustGVR("", "v1", "services"), serviceaccounts: c.MustGVR("", "v1", "serviceaccounts"),
 		configmaps: c.MustGVR("", "v1", "configmaps"), crds: c.MustGVR("apiextensions.k8s.io", "v1", "customresourcedefinitions"),
-		jobs:  c.MustGVR("batch", "v1", "jobs"),
-		steps: stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
+		jobs:       c.MustGVR("batch", "v1", "jobs"),
+		daemonsets: c.MustGVR("apps", "v1", "daemonsets"),
+		revisions:  c.MustGVR("apps", "v1", "controllerrevisions"),
+		steps:      stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
 	}
 	for i := ctrl(0); i < numCtrls; i++ {
 		e.procOK[i] = metrics.SimEvents.WithLabelValues(ctrlNames[i], "ok")
@@ -185,6 +192,8 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 		} else if ref != nil && ref.Kind == "Job" {
 			// Same key as Job events: one worker per Job at a time (the queue de-duplicates).
 			e.add(key{c: c, kind: ctrlJob, ns: o.Namespace, name: ref.Name})
+		} else if ref != nil && ref.Kind == "DaemonSet" {
+			e.add(key{c: c, kind: ctrlDaemonSet, ns: o.Namespace, name: ref.Name})
 		}
 	case e.replicasets.ID:
 		if ev.Type != watch.Deleted {
@@ -200,6 +209,16 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 	case e.nodes.ID:
 		if ev.Type == watch.Added {
 			e.add(key{c: c, kind: ctrlNode, name: o.Name})
+		}
+		if ev.Type == watch.Deleted {
+			e.addAfter(key{c: c, kind: ctrlPodGC, name: o.Name}, e.cfg.OrphanQuarantine)
+		}
+		// Node added, removed, relabelled, tainted or unreachable: re-sync every DaemonSet.
+		// onEvent runs under the store lock, so the marker key is resolved by a worker.
+		e.add(key{c: c, kind: ctrlDaemonSet})
+	case e.daemonsets.ID:
+		if ev.Type != watch.Deleted {
+			e.add(key{c: c, kind: ctrlDaemonSet, ns: o.Namespace, name: o.Name})
 		}
 	case e.namespaces.ID:
 		if ev.Type != watch.Deleted {
@@ -272,6 +291,10 @@ func (e *Engine) process(k key) error {
 		return e.syncNodeLifecycle(k)
 	case ctrlJob:
 		return e.syncJob(k)
+	case ctrlDaemonSet:
+		return e.syncDaemonSet(k)
+	case ctrlPodGC:
+		return e.syncOrphanedPods(k)
 	}
 	return nil
 }

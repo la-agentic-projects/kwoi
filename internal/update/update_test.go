@@ -137,9 +137,12 @@ func TestCheckerOfflineAndSlow(t *testing.T) {
 	// Slow server: Notice returns after wait instead of blocking the CLI.
 	block := make(chan struct{})
 	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-block }))
-	t.Cleanup(func() { close(block); slow.Close() })
+	t.Cleanup(slow.Close)
 	c = newTestChecker(t, "0.1.1", slow.URL, now)
 	c.Start(context.Background())
+	// Registered after the checker's TempDir, so it runs first: unblock the server and wait
+	// for the background refresh to write its cache file before the directory is removed.
+	t.Cleanup(func() { close(block); <-c.done })
 	start := time.Now()
 	if msg := c.Notice(100*time.Millisecond, "x"); msg != "" || time.Since(start) > time.Second {
 		t.Fatalf("slow: msg %q after %v", msg, time.Since(start))

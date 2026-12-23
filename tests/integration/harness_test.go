@@ -32,6 +32,7 @@ func TestMain(m *testing.M) {
 	cfg.Simulation.PodStartupDelay = 20 * time.Millisecond
 	cfg.Simulation.ReadinessDelay = 20 * time.Millisecond
 	cfg.Simulation.Workers = 4
+	cfg.Simulation.OrphanQuarantine = 200 * time.Millisecond
 	var err error
 	sim, err = app.Start(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

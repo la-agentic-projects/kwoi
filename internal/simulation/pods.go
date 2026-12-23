@@ -2,6 +2,7 @@ package simulation
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -446,7 +447,10 @@ func (e *Engine) schedule(k key, pod *corev1.Pod) error {
 }
 
 func nodeFits(n *corev1.Node, p *corev1.Pod) bool {
-	if n.Spec.Unschedulable || n.DeletionTimestamp != nil {
+	if n.DeletionTimestamp != nil || (n.Spec.Unschedulable && !toleratesTaint(p.Spec.Tolerations, &unschedulableTaint)) {
+		return false
+	}
+	if !nodeAffinityMatches(n, p) {
 		return false
 	}
 	ready := false
@@ -465,16 +469,81 @@ func nodeFits(n *corev1.Node, p *corev1.Pod) bool {
 		if t.Effect != corev1.TaintEffectNoSchedule && t.Effect != corev1.TaintEffectNoExecute {
 			continue
 		}
-		tolerated := false
-		for _, tol := range p.Spec.Tolerations {
-			if tol.ToleratesTaint(klog.Background(), &t, false) {
-				tolerated = true
-				break
-			}
-		}
-		if !tolerated {
+		if !toleratesTaint(p.Spec.Tolerations, &t) {
 			return false
 		}
 	}
 	return true
+}
+
+// unschedulableTaint is how the scheduler treats spec.unschedulable (NodeUnschedulable plugin).
+var unschedulableTaint = corev1.Taint{Key: corev1.TaintNodeUnschedulable, Effect: corev1.TaintEffectNoSchedule}
+
+func toleratesTaint(tols []corev1.Toleration, t *corev1.Taint) bool {
+	for i := range tols {
+		if tols[i].ToleratesTaint(klog.Background(), t, false) {
+			return true
+		}
+	}
+	return false
+}
+
+// nodeAffinityMatches evaluates requiredDuringSchedulingIgnoredDuringExecution: the terms are
+// ORed, the expressions and fields of a term ANDed (fields: metadata.name only).
+func nodeAffinityMatches(n *corev1.Node, p *corev1.Pod) bool {
+	a := p.Spec.Affinity
+	if a == nil || a.NodeAffinity == nil || a.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution == nil {
+		return true
+	}
+	for _, term := range a.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms {
+		if len(term.MatchExpressions) == 0 && len(term.MatchFields) == 0 {
+			continue // an empty term matches nothing
+		}
+		if nodeSelectorTermMatches(term, n) {
+			return true
+		}
+	}
+	return false
+}
+
+func nodeSelectorTermMatches(term corev1.NodeSelectorTerm, n *corev1.Node) bool {
+	for _, r := range term.MatchExpressions {
+		if !nodeRequirementMatches(r, n.Labels) {
+			return false
+		}
+	}
+	for _, r := range term.MatchFields {
+		if r.Key != "metadata.name" || !nodeRequirementMatches(r, map[string]string{"metadata.name": n.Name}) {
+			return false
+		}
+	}
+	return true
+}
+
+func nodeRequirementMatches(r corev1.NodeSelectorRequirement, l map[string]string) bool {
+	v, ok := l[r.Key]
+	switch r.Operator {
+	case corev1.NodeSelectorOpIn:
+		return ok && slices.Contains(r.Values, v)
+	case corev1.NodeSelectorOpNotIn:
+		return !ok || !slices.Contains(r.Values, v)
+	case corev1.NodeSelectorOpExists:
+		return ok
+	case corev1.NodeSelectorOpDoesNotExist:
+		return !ok
+	case corev1.NodeSelectorOpGt, corev1.NodeSelectorOpLt:
+		if !ok || len(r.Values) != 1 {
+			return false
+		}
+		have, err1 := strconv.ParseInt(v, 10, 64)
+		want, err2 := strconv.ParseInt(r.Values[0], 10, 64)
+		if err1 != nil || err2 != nil {
+			return false
+		}
+		if r.Operator == corev1.NodeSelectorOpGt {
+			return have > want
+		}
+		return have < want
+	}
+	return false
 }

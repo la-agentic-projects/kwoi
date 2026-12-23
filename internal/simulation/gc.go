@@ -3,6 +3,7 @@ package simulation
 import (
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -13,6 +14,7 @@ import (
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/registry"
 	"kwoi.dev/kwoi/internal/resources"
+	"kwoi.dev/kwoi/internal/storage/memory"
 )
 
 // syncDependents handles dependents of a deleted owner (background propagation): dependents
@@ -167,4 +169,52 @@ func (e *Engine) syncOwnerFinalizers(k key) error {
 		return cur, nil
 	})
 	return err
+}
+
+// syncOrphanedPods is the pod GC's gcOrphaned: after the quarantine, pods bound to a node that
+// no longer exists are marked Failed (DisruptionTarget DeletionByPodGC) and force-deleted.
+func (e *Engine) syncOrphanedPods(k key) error {
+	cs := k.c.Store
+	if _, err := cs.Get(e.nodes.ID, "", k.name); err == nil {
+		return nil // the node came back
+	}
+	lr, err := cs.List(e.pods.ID, memory.ListOptions{})
+	if err != nil {
+		return err
+	}
+	now := metav1.NewTime(time.Now().Truncate(time.Second))
+	zero := int64(0)
+	for _, o := range lr.Items {
+		obj, err := registry.DecodeStored(e.pods, o)
+		if err != nil {
+			continue
+		}
+		p := obj.(*corev1.Pod)
+		if p.Spec.NodeName != k.name {
+			continue
+		}
+		if p.Status.Phase != corev1.PodSucceeded && p.Status.Phase != corev1.PodFailed {
+			if _, err := e.reg.GuaranteedUpdate(cs, e.pods, p.Namespace, p.Name, registry.WriteOptions{FieldManager: "kube-controller-manager", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
+				cp := cur.(*corev1.Pod)
+				if cp.UID != p.UID {
+					return cp, nil
+				}
+				cp.Status.Phase = corev1.PodFailed
+				setCondition(cp, corev1.DisruptionTarget, corev1.ConditionTrue, "DeletionByPodGC", now)
+				for i := range cp.Status.Conditions {
+					if cp.Status.Conditions[i].Type == corev1.DisruptionTarget {
+						cp.Status.Conditions[i].Message = "PodGC: node no longer exists"
+					}
+				}
+				return cp, nil
+			}); err != nil && !apierrors.IsNotFound(err) {
+				return err
+			}
+		}
+		if _, _, err := e.reg.Delete(cs, e.pods, p.Namespace, p.Name, registry.DeleteOptions{GracePeriod: &zero, Preconditions: &metav1.Preconditions{UID: &p.UID}}); err != nil &&
+			!apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+			return err
+		}
+	}
+	return nil
 }

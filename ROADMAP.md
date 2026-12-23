@@ -38,7 +38,7 @@ marked "sufficient for downstream" in PROGRESS.md).
 
 Done: CRDs (ADR 0008), Sveltos evaluation, 11 Sveltos scale, 12 Sveltos rollouts, 13 Sveltos
 pull mode, 18 Sveltos policyRefs reference, 19 Flux CD, 14 API fault injection, 15 watch
-disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation. Order of the remaining tasks (status in PROGRESS.md):
+disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation, 26 DaemonSet simulation. Order of the remaining tasks (status in PROGRESS.md):
 
 | Order | Task | Depends on | Notes |
 |---|---|---|---|

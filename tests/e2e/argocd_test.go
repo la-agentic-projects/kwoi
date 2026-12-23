@@ -604,6 +604,57 @@ EOF`)
 		waitNewRevision(t, apps(3), before, "Synced+Healthy after removing the Jobs")
 	})
 
+	t.Run("daemonsets", func(t *testing.T) {
+		// Task 26. A DaemonSet runs one pod per node; Argo CD reports it Healthy after the
+		// rollout and again after a template update (RollingUpdate).
+		ds := func(image string) string {
+			return fmt.Sprintf(`cat > apps/app-2/daemonset.yaml <<'EOF'
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent
+spec:
+  selector:
+    matchLabels: {app: node-agent}
+  template:
+    metadata:
+      labels: {app: node-agent}
+    spec:
+      containers:
+      - name: agent
+        image: %s
+EOF`, image)
+		}
+		before := syncedRevision(t, apps(2))
+		gitCommit(t, "app-2: node agent DaemonSet", ds("busybox:1.36"))
+		refresh(t, apps(2))
+		waitNewRevision(t, apps(2), before, "Synced+Healthy with a DaemonSet")
+		nodes, err := sim.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := sim.AppsV1().DaemonSets("app-2").Get(ctx, "node-agent", metav1.GetOptions{})
+		if err != nil || int(d.Status.NumberAvailable) != len(nodes.Items) || d.Status.DesiredNumberScheduled != d.Status.NumberAvailable {
+			t.Fatalf("daemonset: %v %+v (%d nodes)", err, d.Status, len(nodes.Items))
+		}
+		before = syncedRevision(t, apps(2))
+		gitCommit(t, "app-2: node agent v2", ds("busybox:1.37"))
+		refresh(t, apps(2))
+		waitNewRevision(t, apps(2), before, "Synced+Healthy after the DaemonSet rollout")
+		eventually(t, time.Minute, "all daemon pods updated", func() (bool, string) {
+			d, err := sim.AppsV1().DaemonSets("app-2").Get(ctx, "node-agent", metav1.GetOptions{})
+			if err != nil {
+				return false, err.Error()
+			}
+			s := d.Status
+			return s.ObservedGeneration == d.Generation && s.UpdatedNumberScheduled == s.DesiredNumberScheduled && s.NumberAvailable == s.DesiredNumberScheduled, fmt.Sprintf("%+v", s)
+		})
+		before = syncedRevision(t, apps(2))
+		gitCommit(t, "app-2: remove DaemonSet", `rm apps/app-2/daemonset.yaml`)
+		refresh(t, apps(2))
+		waitNewRevision(t, apps(2), before, "Synced+Healthy after removing the DaemonSet")
+	})
+
 	t.Run("cluster-deletion", func(t *testing.T) {
 		// A deleted cluster answers 404 for every path; Argo CD must stop reporting the
 		// Application as Synced+Healthy (observed: OutOfSync/Missing).

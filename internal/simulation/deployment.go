@@ -1,9 +1,7 @@
 package simulation
 
 import (
-	"encoding/json"
 	"fmt"
-	"hash/fnv"
 	"sort"
 	"strconv"
 	"time"
@@ -15,7 +13,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
-	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
 	"kwoi.dev/kwoi/internal/registry"
 )
@@ -27,16 +24,10 @@ const (
 	podTemplateHashLabel      = appsv1.DefaultDeploymentUniqueLabelKey
 )
 
-// templateHash computes a pod-template-hash (FNV-32a of the JSON template and collision
-// count; the value differs from kube-controller-manager's spew-based hash).
+// templateHash computes the pod-template-hash like kube-controller-manager
+// (controller.ComputeHash, see computeHash).
 func templateHash(t *corev1.PodTemplateSpec, collision *int32) string {
-	h := fnv.New32a()
-	b, _ := json.Marshal(t)
-	h.Write(b)
-	if collision != nil {
-		fmt.Fprintf(h, "%d", *collision)
-	}
-	return utilrand.SafeEncodeString(fmt.Sprint(h.Sum32()))
+	return computeHash(t, collision)
 }
 
 func equalIgnoreHash(a, b *corev1.PodTemplateSpec) bool {

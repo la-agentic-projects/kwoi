@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strconv"
 	"time"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -169,6 +171,9 @@ func (r *Registry) Create(cs *memory.ClusterStore, res *resources.Resource, obj 
 	if svc, ok := obj.(*corev1.Service); ok {
 		allocateServiceIPs(svc, r.Seed, m.GetNamespace(), m.GetName())
 	}
+	if ds, ok := obj.(*appsv1.DaemonSet); ok {
+		setTemplateGeneration(ds, 1)
+	}
 	resources.Default(obj)
 	if errs := Validate(res, obj, nil); len(errs) > 0 {
 		return nil, apierrors.NewInvalid(res.GVK.GroupKind(), m.GetName(), errs)
@@ -297,6 +302,14 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 		}
 		if res.HasGeneration && !apiequality.Semantic.DeepEqual(specField(newObj), specField(curObj)) {
 			nm.SetGeneration(om.GetGeneration() + 1)
+		}
+		if ds, ok := newObj.(*appsv1.DaemonSet); ok {
+			old := curObj.(*appsv1.DaemonSet)
+			gen := templateGeneration(old)
+			if !apiequality.Semantic.DeepEqual(ds.Spec.Template, old.Spec.Template) {
+				gen++
+			}
+			setTemplateGeneration(ds, gen)
 		}
 		if errs := Validate(res, newObj, curObj); len(errs) > 0 {
 			return nil, apierrors.NewInvalid(res.GVK.GroupKind(), om.GetName(), errs)
@@ -558,4 +571,23 @@ func resetStatus(obj runtime.Object) {
 	if f.IsValid() && f.CanSet() {
 		f.Set(reflect.Zero(f.Type()))
 	}
+}
+
+// DaemonSetTemplateGenerationKey stores the DaemonSet's template generation (apps/v1 keeps
+// the internal spec.templateGeneration in this annotation).
+const DaemonSetTemplateGenerationKey = "deprecated.daemonset.template.generation"
+
+func templateGeneration(ds *appsv1.DaemonSet) int64 {
+	g, err := strconv.ParseInt(ds.Annotations[DaemonSetTemplateGenerationKey], 10, 64)
+	if err != nil || g < 1 {
+		return 1
+	}
+	return g
+}
+
+func setTemplateGeneration(ds *appsv1.DaemonSet, g int64) {
+	if ds.Annotations == nil {
+		ds.Annotations = map[string]string{}
+	}
+	ds.Annotations[DaemonSetTemplateGenerationKey] = strconv.FormatInt(g, 10)
 }
