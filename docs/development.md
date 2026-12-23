@@ -11,6 +11,7 @@ make benchmark            # simulator-only scenarios -> docs/benchmarks/results
 make docker-build
 make release-snapshot     # local dry run of the release (GoReleaser) -> dist/
 scripts/test-homebrew-cask.sh   # install the generated cask from dist/ (macOS, Homebrew)
+make demos                # re-record docs/demo/*.gif (VHS; gitops.gif needs scripts/e2e-argocd.sh setup)
 ```
 
 CI (`.github/workflows/`): `ci.yaml` runs the pre-commit hooks, tests, race tests and the kind

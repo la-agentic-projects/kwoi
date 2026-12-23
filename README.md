@@ -46,6 +46,8 @@ multi-cluster operators, at a scale that would otherwise need thousands of real 
 
 You need `kubectl` and a few seconds.
 
+![Quick start: start KWOI, create a cluster, deploy with kubectl, create 1,000 clusters](docs/demo/quickstart.gif)
+
 **1. Install**
 
 ```bash
@@ -60,7 +62,7 @@ No Homebrew? `curl -fsSL https://raw.githubusercontent.com/la-agentic-projects/k
 **2. Start the simulator**
 
 ```bash
-kwoi serve &
+kwoi serve > kwoi.log 2>&1 &     # runs in the background, logs to kwoi.log
 ```
 
 **3. Create a cluster and use it**
@@ -138,8 +140,11 @@ kwoi create clusters --replicas 3                # cluster-00000 … cluster-000
 kwoi argocd clusters | kubectl apply -f -        # one Argo CD cluster Secret per cluster
 ```
 
-Argo CD now lists three more clusters and syncs Applications to them like to real ones. Flux,
-Sveltos and deploying apps: [docs/gitops.md](docs/gitops.md).
+Argo CD now lists three more clusters and syncs Applications to them like to real ones:
+
+![GitOps: register simulated clusters in Argo CD, deploy an app to each, all Synced and Healthy](docs/demo/gitops.gif)
+
+Flux, Sveltos and the full setup: [docs/gitops.md](docs/gitops.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-how-it-works.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-how-it-works.png#gh-dark-mode-only" width="32" align="top" alt=""> How it works
 

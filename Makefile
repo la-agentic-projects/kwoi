@@ -6,7 +6,7 @@ VERSION   ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 LDFLAGS   := -s -w -X main.version=$(VERSION)
 
 .PHONY: all build build-etcd test test-race test-unit test-integration test-compatibility test-e2e \
-        fmt vet lint benchmark benchmark-go benchmark-scale docker-build release-snapshot hooks clean
+        fmt vet lint benchmark benchmark-go benchmark-scale docker-build release-snapshot hooks demos clean
 
 all: fmt vet build test
 
@@ -60,6 +60,12 @@ benchmark: build
 
 benchmark-scale: build
 	scripts/benchmark.sh large extended primary
+
+# README demo GIFs (VHS, https://github.com/charmbracelet/vhs) with the kwoi on PATH.
+# quickstart needs port 6443 free; gitops needs the e2e environment (scripts/e2e-argocd.sh setup).
+demos:
+	vhs docs/demo/quickstart.tape
+	vhs docs/demo/gitops.tape
 
 docker-build:
 	docker build -t $(IMAGE) --build-arg VERSION=$(VERSION) .
