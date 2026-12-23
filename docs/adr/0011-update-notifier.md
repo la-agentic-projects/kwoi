@@ -21,7 +21,8 @@ without disturbing scripts, CI or the long-running server.
   commands, so v0.2.0 and v0.3.0 showed the notice only after successful commands and, when a
   command failed fast, exited before the check had written its cache (fixed 2026-12-23).
 - Upgrade hint by install method: binary resolved into a Homebrew `Caskroom/kwoi/` →
-  `brew upgrade --cask kwoi`; otherwise the install script, with `KWOI_INSTALL_DIR` set to the
+  `brew update && brew upgrade --cask kwoi` (Homebrew refreshes taps before `upgrade` only once
+  a day, so right after a release a plain upgrade reports "already installed"); otherwise the install script, with `KWOI_INSTALL_DIR` set to the
   binary's directory unless it is `/usr/local/bin`.
 - Off for `kwoi serve` and shell completion, development and snapshot builds (versions with
   pre-release or build metadata, `dev`), when `CI` is set, when stderr is not a terminal, and

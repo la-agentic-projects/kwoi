@@ -162,7 +162,7 @@ func TestUpgradeHint(t *testing.T) {
 	if err := os.Symlink(cask, link); err != nil {
 		t.Fatal(err)
 	}
-	if got := UpgradeHint(link); got != "brew upgrade --cask kwoi" {
+	if got := UpgradeHint(link); got != "brew update && brew upgrade --cask kwoi" {
 		t.Fatalf("brew: %q", got)
 	}
 	if got := UpgradeHint("/usr/local/bin/kwoi"); !strings.HasSuffix(got, "install.sh | sh") {

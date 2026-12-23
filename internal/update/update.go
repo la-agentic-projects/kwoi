@@ -150,7 +150,9 @@ func UpgradeHint(exe string) string {
 		exe = resolved
 	}
 	if strings.Contains(filepath.ToSlash(exe), "/Caskroom/kwoi/") {
-		return "brew upgrade --cask kwoi"
+		// brew refreshes taps before upgrade only if the last refresh is a day old: right after
+		// a release, a plain upgrade reports the old version as the latest.
+		return "brew update && brew upgrade --cask kwoi"
 	}
 	cmd := "curl -fsSL https://raw.githubusercontent.com/" + Repo + "/main/scripts/install.sh | "
 	// Reinstall into the same directory, so the upgraded binary replaces this one.
