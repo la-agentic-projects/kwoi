@@ -251,6 +251,76 @@ done.
   addon-controller: the shard Deployments select only `control-plane: addon-controller`, which
   the default pod also carries. Read logs by pod name.
 
+### How shards, agents and groups relate
+
+Three decisions are made per cluster, independently of each other:
+
+1. **Shard: which controllers are responsible.** A SveltosCluster without the annotation
+   `sharding.projectsveltos.io/key` belongs to the default controllers (`addon-controller`,
+   `classifier-manager`, ...). For every shard key the shard-controller starts a copy of these
+   controllers (`addon-controller-shard-a`, ...) that handles only the clusters with that key.
+2. **Agent grouping: how many clusters share one agent pod.** Each controller starts the agents
+   for its clusters and packs up to `agent-clusters-per-instance` clusters into one pod (first
+   fit, in the order the clusters are reconciled). A full group gets a new index.
+3. **Which agent.** The two agents are grouped differently:
+   - `drift-detection-manager` is started by the addon-controller of the cluster's shard, so a
+     group never mixes shards: grouped by namespace **and** shard.
+   - `sveltos-agent` is grouped by namespace only. In this run its groups mixed clusters of all
+     shards, so the classifier-managers apparently fill the same namespace groups; which
+     classifier instance created which group was not determined.
+
+Names are `<agent>-<hash>-<index>`: `c4d17251` is the hash of namespace `grouping`; shard groups
+of drift-detection have their own hash and the label `agentgroup.projectsveltos.io/shard`.
+`sveltos-agent-74963b32-0` serves the management cluster itself (namespace `mgmt`).
+
+State before `grp-00000` was moved to shard-a (see the shard change above):
+
+```mermaid
+flowchart LR
+  subgraph S0["default shard: no annotation"]
+    direction LR
+    c0["addon-controller<br>classifier-manager"] -- starts --> d0["drift-detection<br>c4d17251-0, -1, -2"]
+    d0 -- watches --> k0a["grp 0-19"]
+    d0 -- watches --> k0b["grp 20-29"]
+  end
+  subgraph SA["shard-a"]
+    direction LR
+    ca["addon-controller-shard-a<br>classifier-manager-shard-a"] -- starts --> da["drift-detection<br>dd97918a-0"]
+    da -- watches --> ka["grp 30-39"]
+  end
+  subgraph SB["shard-b"]
+    direction LR
+    cb["addon-controller-shard-b<br>classifier-manager-shard-b"] -- starts --> db["drift-detection<br>0da6724d-0"]
+    db -- watches --> kb["grp 40-49"]
+  end
+  subgraph AG["sveltos-agent groups: per namespace, across shards"]
+    direction TB
+    a0["c4d17251-0: grp 0-9"]
+    a1["c4d17251-1: grp 10-19"]
+    a2["c4d17251-2: grp 20-26 + 30, 32, 34"]
+    a3["c4d17251-3: grp 27-29 + 31, 33, 35-39"]
+    a4["c4d17251-4: grp 40-49"]
+  end
+  k0a -. "watched by" .-> a0
+  k0a -. "watched by" .-> a1
+  k0b -. "watched by" .-> a2
+  k0b -. "watched by" .-> a3
+  ka -. "watched by" .-> a2
+  ka -. "watched by" .-> a3
+  kb -. "watched by" .-> a4
+```
+
+Observed membership (from the group ConfigMaps):
+
+| Group | Clusters |
+|---|---|
+| `sveltos-agent-c4d17251-0` / `-1` / `-4` | grp 0–9 / 10–19 / 40–49 |
+| `sveltos-agent-c4d17251-2` | grp 20–26 (no shard) and 30, 32, 34 (shard-a) |
+| `sveltos-agent-c4d17251-3` | grp 27–29 (no shard) and 31, 33, 35–39 (shard-a) |
+| `drift-detection-c4d17251-0` / `-1` / `-2` | the 30 unsharded clusters, 10 each, in reconcile order (not by number) |
+| `drift-detection-dd97918a-0` | grp 30–39 (shard-a) |
+| `drift-detection-0da6724d-0` | grp 40–49 (shard-b) |
+
 ## Limitations relevant to Sveltos users
 
 - Features that require code running *inside* managed clusters need centralized agent mode
