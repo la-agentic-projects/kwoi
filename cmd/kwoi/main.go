@@ -191,6 +191,11 @@ func serveCmd() *cobra.Command {
 	f.DurationVar(&cfg.Store.HistoryTTL, "watch-history-ttl", cfg.Store.HistoryTTL, "max age of retained watch events")
 	f.IntVar(&cfg.Store.WatchBuffer, "watch-buffer", cfg.Store.WatchBuffer, "max undelivered events per watch before it is terminated")
 	f.BoolVar(&cfg.Store.Compress, "compress-objects", cfg.Store.Compress, "store objects compressed (zstd with a built-in dictionary): less memory, slightly more CPU per read and write")
+	f.StringSliceVar(&cfg.Etcd.Endpoints, "etcd-endpoints", nil, "etcd storage profile: also write every change to this etcd (binaries built with -tags etcd; see docs/storage-etcd.md)")
+	f.StringVar(&cfg.Etcd.Prefix, "etcd-prefix", cfg.Etcd.Prefix, "etcd storage profile: key prefix")
+	f.BoolVar(&cfg.Etcd.Reset, "etcd-reset", false, "etcd storage profile: delete all keys under --etcd-prefix at startup")
+	f.DurationVar(&cfg.Etcd.CompactionInterval, "etcd-compaction-interval", cfg.Etcd.CompactionInterval, "etcd storage profile: compaction interval like kube-apiserver (0 disables)")
+	f.BoolVar(&cfg.Etcd.Watch, "etcd-watch", cfg.Etcd.Watch, "etcd storage profile: consume an etcd watch over all keys like a kube-apiserver watch cache")
 	return c
 }
 

@@ -55,6 +55,12 @@ type Object struct {
 	pending bool
 	// terminating: the JSON contains "deletionTimestamp" (set in PrepareObject).
 	terminating bool
+	// persist is the external storage encoding of a pending object (etcd profile, task 23).
+	persist []byte
+
+	// StoreRev is the revision of the object in an external store (etcd mod_revision in the
+	// etcd profile; 0 otherwise). Set by the store before the object is published.
+	StoreRev int64
 	// jsonRV, if set, is the resourceVersion rendered into a compressed object's JSON instead
 	// of RV (DELETED events keep the deleted object's resourceVersion in their JSON).
 	jsonRV uint64
@@ -130,7 +136,7 @@ func NewObject(data []byte, namespace, name string, uid types.UID, rv uint64, ow
 func (o *Object) Finalize(rv uint64) *Object {
 	o.Compress()
 	if o.z {
-		return &Object{data: o.data, n: o.n, z: true, terminating: o.terminating, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
+		return &Object{data: o.data, n: o.n, z: true, terminating: o.terminating, StoreRev: o.StoreRev, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
 	}
 	i := bytes.Index(o.data, sentinelField)
 	rvs := strconv.FormatUint(rv, 10)
@@ -139,13 +145,19 @@ func (o *Object) Finalize(rv uint64) *Object {
 	out = append(out, o.data[:i+prefix]...)
 	out = append(out, rvs...)
 	out = append(out, o.data[i+prefix+len(RVSentinel):]...)
-	return &Object{data: out, n: int32(len(out)), terminating: o.terminating, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
+	return &Object{data: out, n: int32(len(out)), terminating: o.terminating, StoreRev: o.StoreRev, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
 }
+
+// SetPersistData sets the external storage encoding of a pending object.
+func (o *Object) SetPersistData(b []byte) { o.persist = b }
+
+// PersistData is the external storage encoding of a pending object (nil if none was set).
+func (o *Object) PersistData() []byte { return o.persist }
 
 // WithRV returns a copy of the stored object o with resourceVersion rv whose JSON still shows
 // o's resourceVersion (DELETED events and delete responses).
 func (o *Object) WithRV(rv uint64) *Object {
-	c := &Object{data: o.data, n: o.n, z: o.z, terminating: o.terminating, jsonRV: o.jsonRV, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
+	c := &Object{data: o.data, n: o.n, z: o.z, terminating: o.terminating, StoreRev: o.StoreRev, jsonRV: o.jsonRV, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
 	if o.z && c.jsonRV == 0 {
 		c.jsonRV = o.RV
 	}

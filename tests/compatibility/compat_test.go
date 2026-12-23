@@ -24,6 +24,7 @@ import (
 
 	"kwoi.dev/kwoi/internal/app"
 	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/testenv"
 )
 
 type target struct {
@@ -98,6 +99,7 @@ func TestCompatibility(t *testing.T) {
 	}
 	cfg := app.DefaultConfig()
 	cfg.API.Listen = "127.0.0.1:0"
+	t.Logf("storage: %s", testenv.Storage(&cfg, "compatibility"))
 	sim, err := app.Start(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

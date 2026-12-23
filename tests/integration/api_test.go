@@ -228,13 +228,18 @@ func TestPatchTypesAndSubresources(t *testing.T) {
 	if err != nil || u.Status.Replicas == 42 || u.Generation != 2 || u.Labels["x"] != "y" {
 		t.Fatalf("status leaked into main update: %v %+v gen=%d", err, u.Status, u.Generation)
 	}
-	// Scale subresource.
-	sc, err := cs.AppsV1().Deployments("default").GetScale(ctx, "sm", metav1.GetOptions{})
+	// Scale subresource (the deployment controller may write status in between: retry like
+	// kubectl scale does on conflicts).
+	err = retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		sc, err := cs.AppsV1().Deployments("default").GetScale(ctx, "sm", metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		sc.Spec.Replicas = 4
+		_, err = cs.AppsV1().Deployments("default").UpdateScale(ctx, "sm", sc, metav1.UpdateOptions{})
+		return err
+	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	sc.Spec.Replicas = 4
-	if _, err := cs.AppsV1().Deployments("default").UpdateScale(ctx, "sm", sc, metav1.UpdateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := cs.AppsV1().Deployments("default").Get(ctx, "sm", metav1.GetOptions{})

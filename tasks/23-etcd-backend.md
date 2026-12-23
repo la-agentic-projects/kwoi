@@ -1,4 +1,4 @@
-# Task 23: Real etcd storage profile (backlog, future)
+# Task 23: Real etcd storage profile (done)
 
 ## Objective
 "Real storage benchmark" profile (SPECIFICATION §24): simulated API and controllers on top of
@@ -32,3 +32,13 @@ Backend, ADR, benchmark report.
 
 ## Non-goals
 Default mode change (memory stays default). etcd clustering/HA.
+
+## Outcome (2026-12-23)
+Done as a write-through profile (ADR 0017, docs/storage-etcd.md), with two deliberate
+deviations from the scope above: the key prefix defaults to `/kwoi` and `/registry` is refused
+(KWOI must never write into a real cluster's key space; below the prefix the layout is
+kube-apiserver's, with the cluster inserted), and resourceVersions stay per-cluster counters
+instead of the global etcd revision (one etcd serves all clusters; each object keeps its etcd
+mod_revision for the update preconditions). The storage tests run with a persister
+(`TestPersister`), the integration suite and the compatibility comparison run on both profiles
+(`KWOI_STORAGE=etcd`, build tag `etcd`).

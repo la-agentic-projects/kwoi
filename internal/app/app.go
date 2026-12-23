@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/config"
+	"kwoi.dev/kwoi/internal/etcdstore"
 	"kwoi.dev/kwoi/internal/metrics"
 	"kwoi.dev/kwoi/internal/registry"
 	"kwoi.dev/kwoi/internal/resources"
@@ -24,9 +26,11 @@ import (
 
 // Config configures the simulator.
 type Config struct {
-	API             apiserver.Options
-	Simulation      simulation.Config
-	Store           memory.Options
+	API        apiserver.Options
+	Simulation simulation.Config
+	Store      memory.Options
+	// Etcd enables the etcd storage profile (binaries built with -tags etcd).
+	Etcd            etcdstore.Config
 	ClusterDefaults cluster.Config
 	// CompactInterval is the period of the shared watch-history sweeper.
 	CompactInterval time.Duration
@@ -40,6 +44,7 @@ func DefaultConfig() Config {
 		Store:           memory.DefaultOptions(),
 		ClusterDefaults: cluster.Config{Nodes: 3, Available: true},
 		CompactInterval: 30 * time.Second,
+		Etcd:            etcdstore.Config{Prefix: "/kwoi", CompactionInterval: 5 * time.Minute, Watch: true},
 	}
 }
 
@@ -96,7 +101,12 @@ type App struct {
 	Catalog   *resources.Catalog
 	cancel    context.CancelFunc
 	log       *slog.Logger
+	etcd      *etcdstore.Backend
+	etcdCfg   etcdstore.Config
 }
+
+// EtcdConfig returns the etcd storage profile configuration (zero if disabled).
+func (a *App) EtcdConfig() etcdstore.Config { return a.etcdCfg }
 
 // Start builds and starts the simulator.
 func Start(cfg Config, log *slog.Logger) (*App, error) {
@@ -112,10 +122,27 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	reg.NotReadyTolerationSeconds = cfg.Simulation.DefaultTolerationSeconds
 	reg.UnreachableTolerationSeconds = cfg.Simulation.DefaultTolerationSeconds
 	eng := simulation.New(cfg.Simulation, reg, log)
-	clusters := cluster.NewRegistry(cat, cfg.Store, cfg.ClusterDefaults, eng.ClusterHooks())
+	hooks := eng.ClusterHooks()
+	var etcd *etcdstore.Backend
+	if cfg.Etcd.Enabled() {
+		cfg.Etcd.Log = log
+		var err error
+		if etcd, err = etcdstore.Open(cfg.Etcd); err != nil {
+			return nil, err
+		}
+		hooks.Persister = etcd.ForCluster
+		log.Info("etcd storage profile", "endpoints", cfg.Etcd.Endpoints, "prefix", cfg.Etcd.Prefix)
+	}
+	clusters := cluster.NewRegistry(cat, cfg.Store, cfg.ClusterDefaults, hooks)
 	cfg.API.Logger = log
+	closeEtcd := func() {
+		if etcd != nil {
+			_ = etcd.Close()
+		}
+	}
 	srv, err := apiserver.New(cfg.API, cat, reg, clusters)
 	if err != nil {
+		closeEtcd()
 		return nil, err
 	}
 	simulation.RootCA = string(srv.CA.CertPEM)
@@ -126,9 +153,13 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	eng.Start(ctx)
 	if err := srv.Start(); err != nil {
 		cancel()
+		closeEtcd()
 		return nil, err
 	}
-	a := &App{Server: srv, Engine: eng, Clusters: clusters, Scenarios: scenarios, Catalog: cat, cancel: cancel, log: log}
+	a := &App{Server: srv, Engine: eng, Clusters: clusters, Scenarios: scenarios, Catalog: cat, cancel: cancel, log: log, etcd: etcd}
+	if etcd != nil {
+		a.etcdCfg = cfg.Etcd
+	}
 	metrics.WatchQueuedFunc = func() int {
 		n := 0
 		for _, c := range clusters.List() {
@@ -161,6 +192,9 @@ func (a *App) Stop(ctx context.Context) error {
 	err := a.Server.Shutdown(ctx)
 	a.cancel()
 	a.Engine.Wait()
+	if a.etcd != nil {
+		err = errors.Join(err, a.etcd.Close())
+	}
 	return err
 }
 

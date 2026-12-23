@@ -54,3 +54,26 @@ jobs:
         run: |
           kind get kubeconfig --name kwoi-ref > ref.kubeconfig
           KWOI_REFERENCE_KUBECONFIG=$PWD/ref.kubeconfig go test -count=1 -v ./tests/compatibility/
+  etcd:
+    # etcd storage profile (task 23): binary built with -tags etcd, the backend tests and the
+    # integration suite with every write going to a real etcd (the version Kubernetes v1.37
+    # uses).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-kubectl@v5
+      - name: start etcd
+        run: |
+          docker run -d --name etcd -p 127.0.0.1:2379:2379 registry.k8s.io/etcd:3.7.0-0 etcd --data-dir /var/lib/etcd \
+            --listen-client-urls http://0.0.0.0:2379 --advertise-client-urls http://127.0.0.1:2379
+          for _ in $(seq 1 50); do curl -sf http://127.0.0.1:2379/health && break; sleep 0.2; done
+      - name: build and vet with -tags etcd
+        run: make build-etcd && go vet -tags etcd ./...
+      - name: etcd profile tests
+        env:
+          KWOI_STORAGE: etcd
+          KWOI_ETCD_ENDPOINTS: http://127.0.0.1:2379
+        run: go test -tags etcd -count=1 ./internal/etcdstore/ ./tests/integration/

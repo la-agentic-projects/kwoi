@@ -1,0 +1,14 @@
+etcd_debugging_mvcc_keys_total 0
+etcd_disk_backend_commit_duration_seconds_sum 15.569800089999958
+etcd_disk_backend_commit_duration_seconds_count 4914
+etcd_disk_wal_fsync_duration_seconds_sum 401.51224246702
+etcd_disk_wal_fsync_duration_seconds_count 746934
+etcd_mvcc_db_total_size_in_bytes 2.428153856e+09
+etcd_mvcc_db_total_size_in_use_in_bytes 2.428153856e+09
+etcd_mvcc_delete_total 120000
+etcd_mvcc_put_total 2.011e+06
+etcd_mvcc_range_total 2.011003e+06
+etcd_mvcc_txn_total 15000
+etcd_network_client_grpc_received_bytes_total 1.964917978e+09
+etcd_network_client_grpc_sent_bytes_total 1.925106e+09
+etcd_server_proposals_committed_total 2.026004e+06

@@ -2,9 +2,11 @@ package integration
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -43,12 +45,14 @@ func TestMergedKubeconfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		nodes, err := cs.CoreV1().Nodes().List(context.Background(), metav1.ListOptions{})
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if len(nodes.Items) != wantNodes {
-			t.Fatalf("%s: %d nodes, want %d (context reached the wrong cluster?)", name, len(nodes.Items), wantNodes)
-		}
+		// Nodes are created asynchronously after the cluster; a context that reaches the
+		// other cluster never shows the expected count.
+		eventually(t, 10*time.Second, name+": node count of its own cluster (context reached the wrong cluster?)", func() (bool, error) {
+			nodes, err := cs.CoreV1().Nodes().List(context.Background(), metav1.ListOptions{})
+			if err != nil {
+				return false, err
+			}
+			return len(nodes.Items) == wantNodes, fmt.Errorf("%d nodes, want %d", len(nodes.Items), wantNodes)
+		})
 	}
 }

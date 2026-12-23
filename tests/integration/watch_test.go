@@ -22,6 +22,11 @@ func cmName(i int) string { return fmt.Sprintf("w-%03d", i) }
 func TestWatchEventsOrderAndResume(t *testing.T) {
 	_, rc := newCluster(t, 0)
 	cs, _ := clients(t, rc)
+	// Bootstrap objects are created asynchronously; watch only the test's own changes.
+	eventually(t, 10*time.Second, "bootstrap ConfigMap", func() (bool, error) {
+		_, err := cs.CoreV1().ConfigMaps("default").Get(ctx, "kube-root-ca.crt", metav1.GetOptions{})
+		return err == nil, err
+	})
 	l, err := cs.CoreV1().ConfigMaps("default").List(ctx, metav1.ListOptions{})
 	if err != nil {
 		t.Fatal(err)

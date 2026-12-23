@@ -60,6 +60,8 @@ type ClusterStore struct {
 
 	opts Options
 	hook Hook
+	// persist mirrors changes to an external store (etcd profile); nil by default.
+	persist Persister
 
 	mu        sync.RWMutex
 	rv        uint64
@@ -76,10 +78,11 @@ type ClusterStore struct {
 }
 
 var (
-	opCreate   = metrics.StorageOps.WithLabelValues("create", "ok")
-	opUpdate   = metrics.StorageOps.WithLabelValues("update", "ok")
-	opDelete   = metrics.StorageOps.WithLabelValues("delete", "ok")
-	opConflict = metrics.StorageOps.WithLabelValues("write", "conflict")
+	opCreate        = metrics.StorageOps.WithLabelValues("create", "ok")
+	opUpdate        = metrics.StorageOps.WithLabelValues("update", "ok")
+	opDelete        = metrics.StorageOps.WithLabelValues("delete", "ok")
+	opConflict      = metrics.StorageOps.WithLabelValues("write", "conflict")
+	persistFailures = metrics.StorageOps.WithLabelValues("persist", "error")
 )
 
 // NewClusterStore creates an empty store. numResources is the catalog size.
@@ -227,8 +230,16 @@ func (s *ClusterStore) Create(res resources.ID, pending *storage.Object) (*stora
 	if s.getLocked(res, pending.Namespace, pending.Name) != nil {
 		return nil, storage.ErrExists
 	}
+	var srev int64
+	if s.persist != nil {
+		var err error
+		if srev, err = s.persist.Create(res, pending.Namespace, pending.Name, persistData(pending)); err != nil {
+			return nil, &PersistError{err}
+		}
+	}
 	s.rv++
 	o := pending.Finalize(s.rv)
+	o.StoreRev = srev
 	s.putLocked(res, o, nil)
 	s.objects++
 	metrics.Resources.Inc()
@@ -252,8 +263,16 @@ func (s *ClusterStore) Update(res resources.ID, pending *storage.Object, expecte
 		opConflict.Inc()
 		return nil, storage.ErrConflict
 	}
+	var srev int64
+	if s.persist != nil {
+		var err error
+		if srev, err = s.persist.Update(res, pending.Namespace, pending.Name, persistData(pending), cur.StoreRev); err != nil {
+			return nil, &PersistError{err}
+		}
+	}
 	s.rv++
 	o := pending.Finalize(s.rv)
+	o.StoreRev = srev
 	s.putLocked(res, o, cur)
 	opUpdate.Inc()
 	s.emitLocked(&storage.Event{Type: watch.Modified, Resource: res, Object: o, Prev: cur})
@@ -276,6 +295,11 @@ func (s *ClusterStore) Delete(res resources.ID, namespace, name string, expected
 	if expectedRV != 0 && cur.RV != expectedRV {
 		opConflict.Inc()
 		return nil, storage.ErrConflict
+	}
+	if s.persist != nil {
+		if _, err := s.persist.Delete(res, namespace, name, cur.StoreRev); err != nil {
+			return nil, &PersistError{err}
+		}
 	}
 	s.rv++
 	var o *storage.Object
@@ -461,6 +485,13 @@ func (s *ClusterStore) Close() {
 	if s.closed {
 		return
 	}
+	if s.persist != nil {
+		// The cluster is gone either way; a failed external delete leaves keys behind that
+		// a later create of the same name reports as conflicts.
+		if err := s.persist.DeleteCluster(); err != nil {
+			persistFailures.Inc()
+		}
+	}
 	s.closed = true
 	metrics.Resources.Sub(float64(s.objects))
 	s.objects = 0
@@ -482,6 +513,11 @@ func (s *ClusterStore) Reset() {
 	defer s.mu.Unlock()
 	if s.closed {
 		return
+	}
+	if s.persist != nil {
+		if err := s.persist.DeleteCluster(); err != nil {
+			persistFailures.Inc()
+		}
 	}
 	metrics.Resources.Sub(float64(s.objects))
 	s.objects = 0
@@ -541,6 +577,11 @@ func (s *ClusterStore) DeleteAll(res resources.ID) {
 	t := s.table(res)
 	if t == nil || s.closed {
 		return
+	}
+	if s.persist != nil {
+		if err := s.persist.DeleteResource(res); err != nil {
+			persistFailures.Inc()
+		}
 	}
 	for ns, m := range t.byNS {
 		for name, o := range m {

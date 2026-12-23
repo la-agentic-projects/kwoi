@@ -5,13 +5,17 @@ IMAGE     ?= kwoi:dev
 VERSION   ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 LDFLAGS   := -s -w -X main.version=$(VERSION)
 
-.PHONY: all build test test-race test-unit test-integration test-compatibility test-e2e \
+.PHONY: all build build-etcd test test-race test-unit test-integration test-compatibility test-e2e \
         fmt vet lint benchmark benchmark-go benchmark-scale docker-build release-snapshot hooks clean
 
 all: fmt vet build test
 
 build:
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/kwoi
+
+# Binary with the etcd storage profile (task 23; adds the etcd/gRPC client).
+build-etcd:
+	CGO_ENABLED=0 $(GO) build -tags etcd -trimpath -ldflags '$(LDFLAGS)' -o bin/kwoi-etcd ./cmd/kwoi
 
 fmt:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi

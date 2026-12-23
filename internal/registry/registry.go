@@ -178,7 +178,7 @@ func (r *Registry) Create(cs *memory.ClusterStore, res *resources.Resource, obj 
 	if errs := Validate(res, obj, nil); len(errs) > 0 {
 		return nil, apierrors.NewInvalid(res.GVK.GroupKind(), m.GetName(), errs)
 	}
-	pending, err := encodeForStore(obj)
+	pending, err := encode(cs, res, obj)
 	if err != nil {
 		return nil, apierrors.NewInternalError(err)
 	}
@@ -325,7 +325,7 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 		if opts.DryRun {
 			return cur, nil
 		}
-		final, err := encodeForStore(newObj)
+		final, err := encode(cs, res, newObj)
 		if err != nil {
 			return nil, apierrors.NewInternalError(err)
 		}
@@ -335,7 +335,7 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 		}
 		return o, MapError(res, cur.Name, err)
 	}
-	pending, err := encodeForStore(newObj)
+	pending, err := encode(cs, res, newObj)
 	if err != nil {
 		return nil, apierrors.NewInternalError(err)
 	}
@@ -455,7 +455,7 @@ func (r *Registry) Delete(cs *memory.ClusterStore, res *resources.Resource, ns, 
 			if !changed {
 				return cur, false, nil
 			}
-			pending, err := encodeForStore(obj)
+			pending, err := encode(cs, res, obj)
 			if err != nil {
 				return nil, false, apierrors.NewInternalError(err)
 			}
@@ -472,7 +472,7 @@ func (r *Registry) Delete(cs *memory.ClusterStore, res *resources.Resource, ns, 
 		if opts.DryRun {
 			return cur, true, nil
 		}
-		final, err := encodeForStore(obj)
+		final, err := encode(cs, res, obj)
 		if err != nil {
 			return nil, false, apierrors.NewInternalError(err)
 		}

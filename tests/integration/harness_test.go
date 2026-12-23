@@ -22,9 +22,13 @@ import (
 	"kwoi.dev/kwoi/internal/app"
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/storage/memory"
+	"kwoi.dev/kwoi/internal/testenv"
 )
 
 var sim *app.App
+
+// storageProfile is "memory" or the etcd profile description (KWOI_STORAGE=etcd).
+var storageProfile string
 
 func TestMain(m *testing.M) {
 	cfg := app.DefaultConfig()
@@ -35,6 +39,7 @@ func TestMain(m *testing.M) {
 	cfg.Simulation.ReadinessDelay = 20 * time.Millisecond
 	cfg.Simulation.Workers = 4
 	cfg.Simulation.OrphanQuarantine = 200 * time.Millisecond
+	storageProfile = testenv.Storage(&cfg, "integration")
 	var err error
 	sim, err = app.Start(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

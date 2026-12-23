@@ -223,6 +223,7 @@ activity rather than the number of clusters.
 | `kwoi reset cluster NAME`, `delete cluster NAME`, `delete clusters --all` | Reset / delete |
 | `kwoi kubeconfig NAME...` | Kubeconfig for one or more clusters (`--all`, `--prefix` select many) |
 | `kwoi serve --cluster-domain kwoi.localhost` + `kwoi kubeconfig NAME --routing host` | Hostname routing: `https://NAME.kwoi.localhost:6443` instead of `/clusters/NAME`, for clients that cannot use a path in the server URL ([endpoints](docs/compatibility.md#endpoints)) |
+| `make build-etcd` + `bin/kwoi-etcd serve --etcd-endpoints URL` | etcd storage profile: every change also goes to a real etcd as kube-apiserver writes it, for etcd capacity and latency tests ([docs/storage-etcd.md](docs/storage-etcd.md)) |
 | `kwoi kubeconfig --all --merge` | Merge all clusters into `~/.kube/config` (or `$KUBECONFIG`, `--file`); `--context-prefix kwoi-` avoids name clashes |
 | `kwoi apply -f examples/simulation.yaml` | Create clusters declared in a Simulation file |
 | `kwoi bench --scenario initial` | Simulator-only load generator / benchmark |

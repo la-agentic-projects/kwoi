@@ -201,6 +201,8 @@ type Hooks struct {
 	Deleted func(c *Cluster)
 	// StoreHook receives storage events of all clusters.
 	StoreHook memory.Hook
+	// Persister, if set, returns the external store mirror of a new cluster (etcd profile).
+	Persister func(c *Cluster) memory.Persister
 }
 
 // Registry holds all clusters.
@@ -289,6 +291,9 @@ func (r *Registry) create(name string, cfg Config, uid, token string) (*Cluster,
 	c.rules.Store(rs)
 	c.view.Store(r.base.BaseView())
 	c.Store = memory.NewClusterStore(r.base.Len(), r.storeOpts, r.hooks.StoreHook, c)
+	if r.hooks.Persister != nil {
+		c.Store.SetPersister(r.hooks.Persister(c))
+	}
 	r.mu.Lock()
 	if _, ok := r.clusters[name]; ok {
 		r.mu.Unlock()

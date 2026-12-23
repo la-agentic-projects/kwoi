@@ -1,0 +1,1 @@
+revision=2026001 db_size_before=1545875456 db_in_use_before=1123790848 compaction_s=29.607 db_in_use_after_compaction=28672 defrag_s=.136 db_size_after_defrag=32768

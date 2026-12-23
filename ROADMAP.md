@@ -54,7 +54,7 @@ disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation, 26 Da
 | backlog | 20 Declarative lifecycle rules | 06 | §13 |
 | backlog | 21 Hostname-based routing | 01, 02 | §8 |
 | backlog | 22 Compressed object storage (optional) | 03, 09 | only if profiling justifies it |
-| future | 23 Real etcd storage profile | 03, 05, 08 | §24 |
+| done | 23 Real etcd storage profile | 03, 05, 08 | §24, ADR 0017 |
 | future | 24 Additional hybrid profiles evaluation | 20, 23 | §24, research only |
 
 ```mermaid
