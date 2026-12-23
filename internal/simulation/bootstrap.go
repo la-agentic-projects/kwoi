@@ -120,6 +120,10 @@ func (e *Engine) syncNode(k key) error {
 	cs := k.c.Store
 	_, err := e.reg.GuaranteedUpdate(cs, e.nodes, "", k.name, registry.WriteOptions{FieldManager: "kubelet", Subresource: "status"}, func(cur runtime.Object) (runtime.Object, error) {
 		n := cur.(*corev1.Node)
+		if _, ok := n.Annotations[cluster.KWOKNodeAnnotation]; ok {
+			k.c.SetExternalNode(n.Name, true) // KWOK reports its status (task 29)
+			return n, nil
+		}
 		if len(n.Status.Conditions) > 0 {
 			return n, nil
 		}

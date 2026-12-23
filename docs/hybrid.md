@@ -34,3 +34,33 @@ Verified 2026-12-23: the scheduler's informers sync without errors, its pods are
 fit: `0/3 nodes are available: 3 Insufficient cpu`), pods for unknown schedulers stay Pending.
 Simulated nodes report a fixed capacity (8 CPUs, 32Gi memory, 110 pods), against which the
 real scheduler evaluates requests; nodes created by hand can carry any capacity.
+
+## KWOK for selected nodes (ADR 0021, task 29)
+Nodes created with the annotation `kwok.x-k8s.io/node` are left to the KWOK controller: KWOI
+writes no node status, applies no lifecycle rules to them and runs no simulated kubelet for
+pods bound to them (scheduling, DaemonSets, ReplicaSets and pod GC stay KWOI's, as they are
+control-plane work). The annotation counts when the node is created; deleting the node ends
+it. KWOK v0.8 needs stages:
+
+```bash
+B=https://raw.githubusercontent.com/kubernetes-sigs/kwok/v0.8.0/kustomize/stage
+for f in node/fast/node-initialize node/heartbeat-with-lease/node-heartbeat-with-lease \
+         pod/fast/pod-ready pod/fast/pod-complete pod/fast/pod-delete; do
+  curl -sfL "$B/$f.yaml"; echo ---; done > kwok/stages.yaml
+kwoi kubeconfig c1 > kwok/kubeconfig
+docker run -d --name c1-kwok --network host -v $PWD/kwok:/etc/kwok:ro registry.k8s.io/kwok/kwok:v0.8.0 \
+  --kubeconfig /etc/kwok/kubeconfig --config /etc/kwok/stages.yaml \
+  --manage-nodes-with-annotation-selector=kwok.x-k8s.io/node=fake --node-lease-duration-seconds=40
+kubectl --kubeconfig kwok/kubeconfig apply -f - <<'YAML'
+apiVersion: v1
+kind: Node
+metadata: {name: kwok-node-0, annotations: {kwok.x-k8s.io/node: fake}, labels: {type: kwok}}
+spec: {taints: [{key: kwok.x-k8s.io/node, value: fake, effect: NoSchedule}]}
+YAML
+```
+
+Verified 2026-12-23: KWOK runs without errors, renews the node's Lease, sets the node Ready;
+a Deployment pinned to the node (nodeSelector `type: kwok` plus the toleration) became 3/3
+with pod IPs from KWOK's CIDR (`10.0.0.x`), while pods on simulated nodes kept KWOI's
+(`10.244.x`). Without `--node-lease-duration-seconds` KWOK writes no Lease; the `fast` node
+stage sets conditions only (no addresses or nodeInfo).

@@ -107,6 +107,10 @@ type Cluster struct {
 	// rules is the compiled form of config.LifecycleRules (nil: none), shared between clusters
 	// with identical rules.
 	rules atomic.Pointer[lifecycle.Set]
+
+	// extNodes holds the names of nodes simulated by KWOK (nil: none), see SetExternalNode.
+	extNodes atomic.Pointer[map[string]struct{}]
+	extMu    sync.Mutex
 }
 
 // Rules returns the cluster's compiled lifecycle rules (nil: none).

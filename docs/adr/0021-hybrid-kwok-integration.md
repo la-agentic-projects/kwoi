@@ -1,6 +1,6 @@
 # ADR 0021: Hybrid profile "KWOK integration" (evaluated: go, opt-in per node)
 
-Status: Accepted (2026-12-23, task 24); implementation: task 29
+Status: Accepted (2026-12-23, task 24); implemented in task 29 (docs/hybrid.md)
 
 ## Context
 SPECIFICATION §24 lists KWOK integration. KWOK's controller simulates kubelets for nodes

@@ -92,6 +92,11 @@ func (e *Engine) syncPod(k key) error {
 	}
 	pod := obj.(*corev1.Pod)
 	step := podStep(pod)
+	if k.c.ExternalNode(pod.Spec.NodeName) {
+		// The node's kubelet is simulated by KWOK (task 29): it owns the pod from binding on.
+		e.steps.forget(k)
+		return nil
+	}
 	if step != stepUnscheduled && k.c.Rules().HasPodRules() {
 		// Pod lifecycle rules replace the simulated kubelet; scheduling stays built in.
 		e.steps.forget(k)

@@ -1,4 +1,4 @@
-# Task 29: Leave KWOK-managed nodes to KWOK
+# Task 29: Leave KWOK-managed nodes to KWOK (done)
 
 ## Objective
 Run the real KWOK controller against a simulated cluster for selected nodes without KWOI
@@ -32,3 +32,10 @@ Code, tests, docs (compatibility.md "Nodes", guide section).
 
 ## Non-goals
 Bundling or managing KWOK; making KWOK a requirement.
+
+## Outcome (2026-12-23)
+Done as scoped, plus: terminating pods on KWOK nodes are left to KWOK's pod-delete stage, and
+lifecycle rules skip KWOK nodes and their pods. The annotation is read when the node is
+created (KWOK users create nodes with it); adding it later has no effect until the node is
+re-created. Validation: `TestKWOKManagedNodes`, `TestExternalNodes`, a real KWOK v0.8.0 run
+(docs/hybrid.md).

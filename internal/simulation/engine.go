@@ -220,6 +220,7 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 			e.add(key{c: c, kind: ctrlNode, name: o.Name})
 		}
 		if ev.Type == watch.Deleted {
+			c.SetExternalNode(o.Name, false)
 			e.addAfter(key{c: c, kind: ctrlPodGC, name: o.Name}, e.cfg.OrphanQuarantine)
 		}
 		// Node added, removed, relabelled, tainted or unreachable: re-sync every DaemonSet.

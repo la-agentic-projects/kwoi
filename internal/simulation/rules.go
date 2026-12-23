@@ -51,9 +51,20 @@ func (e *Engine) syncRules(k key) error {
 		e.steps.forget(k)
 		return nil
 	}
+	if res.ID == e.nodes.ID && k.c.ExternalNode(k.name) {
+		e.steps.forget(k) // KWOK-managed node (task 29)
+		return nil
+	}
 	var obj map[string]any
 	if err := json.Unmarshal(registry.FullJSON(res, o), &obj); err != nil {
 		return err
+	}
+	if res.ID == e.pods.ID {
+		spec, _ := obj["spec"].(map[string]any)
+		if n, _ := spec["nodeName"].(string); k.c.ExternalNode(n) {
+			e.steps.forget(k)
+			return nil
+		}
 	}
 	i, rule := lifecycle.First(rules, obj)
 	if rule == nil {
