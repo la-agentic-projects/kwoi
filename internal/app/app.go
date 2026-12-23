@@ -205,14 +205,21 @@ type AdminFile struct {
 	Token  string `json:"token"`
 	// PID of the `kwoi serve` process that wrote the file.
 	PID int `json:"pid,omitempty"`
+	// UI is the address of the read-only web UI (kwoi serve --ui), empty without it.
+	UI string `json:"ui,omitempty"`
 }
 
 // WriteAdminFile stores admin credentials for the CLI.
 func (a *App) WriteAdminFile(dir string) (string, error) {
+	return a.WriteAdminFileUI(dir, "")
+}
+
+// WriteAdminFileUI stores admin credentials and the web UI address for the CLI.
+func (a *App) WriteAdminFileUI(dir, ui string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	b, err := json.MarshalIndent(AdminFile{Server: a.Server.URL(), CAData: a.Server.CA.CertPEM, Token: a.Server.AdminToken(), PID: os.Getpid()}, "", "  ")
+	b, err := json.MarshalIndent(AdminFile{Server: a.Server.URL(), CAData: a.Server.CA.CertPEM, Token: a.Server.AdminToken(), PID: os.Getpid(), UI: ui}, "", "  ")
 	if err != nil {
 		return "", err
 	}

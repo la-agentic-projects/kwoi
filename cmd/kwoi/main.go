@@ -109,7 +109,7 @@ func rootCmd() *cobra.Command {
 	reset := &cobra.Command{Use: "reset", Short: "Reset cluster state"}
 	reset.AddCommand(resetClusterCmd())
 	root.AddCommand(simulateCmd())
-	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd(), benchCmd(), argocdCmd(), initCACmd(), stopCmd())
+	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd(), benchCmd(), argocdCmd(), initCACmd(), stopCmd(), uiCmd())
 	return root
 }
 
@@ -118,6 +118,8 @@ func serveCmd() *cobra.Command {
 	var cfgFile, logLevel, memLimit string
 	var hosts []string
 	var initial int
+	var uiOn bool
+	var uiListen string
 	c := &cobra.Command{
 		Use:   "serve",
 		Short: "Run the simulator (shared HTTPS API server and simulation engine)",
@@ -158,7 +160,17 @@ func serveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			p, err := a.WriteAdminFile(dataDir)
+			uiURL := ""
+			if uiOn || cmd.Flags().Changed("ui-listen") {
+				u, err := startUI(a, uiListen, log)
+				if err != nil {
+					_ = a.Stop(context.Background())
+					return err
+				}
+				defer func() { _ = u.Shutdown(context.Background()) }()
+				uiURL = u.URL()
+			}
+			p, err := a.WriteAdminFileUI(dataDir, uiURL)
 			if err != nil {
 				return err
 			}
@@ -198,6 +210,8 @@ func serveCmd() *cobra.Command {
 	f.StringVar(&cfgFile, "config", "", "Simulation configuration file")
 	f.StringVar(&logLevel, "log-level", "info", "log level (debug, info, warn, error)")
 	f.StringVar(&memLimit, "memory-limit", "", "Go soft memory limit, e.g. 4Gi (trades GC CPU for lower peak RSS; like GOMEMLIMIT)")
+	f.BoolVar(&uiOn, "ui", false, "serve the read-only web UI (open it with `kwoi ui`)")
+	f.StringVar(&uiListen, "ui-listen", "127.0.0.1:6480", "web UI listen address (implies --ui; the UI has no authentication, keep it on loopback)")
 	f.IntVar(&initial, "clusters", 0, "number of clusters (cluster-00000...) to create at startup")
 	f.IntVar(&cfg.ClusterDefaults.Nodes, "default-nodes", cfg.ClusterDefaults.Nodes, "default nodes per cluster")
 	f.StringVar(&cfg.ClusterDefaults.KubernetesVersion, "default-kubernetes-version", "", "default reported Kubernetes version")

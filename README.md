@@ -63,7 +63,7 @@ No Homebrew? `curl -fsSL https://raw.githubusercontent.com/la-agentic-projects/k
 **2. Start the simulator**
 
 ```bash
-kwoi serve > kwoi.log 2>&1 &     # runs in the background, logs to kwoi.log
+kwoi serve --ui > kwoi.log 2>&1 &   # runs in the background, logs to kwoi.log; --ui: web UI
 ```
 
 **3. Create a cluster and use it**
@@ -84,6 +84,7 @@ kubectl get pods        # Running and Ready, without running a container
 kwoi create clusters --replicas 1000
 kwoi get clusters | head
 kwoi delete clusters --all
+kwoi ui                 # opens the read-only fleet UI in the browser
 kwoi stop               # shows the server and asks before stopping it (--force: no question)
 ```
 

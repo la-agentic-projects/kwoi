@@ -9,6 +9,7 @@ Every command talks to the simulator started with `kwoi serve` (credentials in `
 |---|---|
 | `kwoi serve [--config sim.yaml]` | Run the simulator (flags: delays, failure rate, workers, seed, watch limits, `--pprof`) |
 | `kwoi serve --memory-limit 3Gi` | Go soft memory limit (or `GOMEMLIMIT`): at ~1.5× the live heap (`heapAllocBytes` of `kwoi get stats`) about a third less peak memory for ~15 % more CPU ([measured](benchmarks/profiling.md#7-process-memory-vs-live-heap-soft-memory-limit-measured-2026-12-23)) |
+| `kwoi serve --ui [--ui-listen 127.0.0.1:6480]` + `kwoi ui` | Read-only web UI: fleet overview (counts, fleet map, scenarios, searchable cluster list) and a view per cluster (deployments, nodes, pods, fault profile). Plain HTTP on loopback, no credentials in the UI, no authentication; `kwoi ui` opens it (`--no-open`: print the address). Off by default ([ADR 0025](adr/0025-read-only-web-ui.md)) |
 | `kwoi stop [--force] [--timeout 15s]` | Stop the server of the data dir: shows PID, address, uptime and clusters and asks; `--force` stops without asking and kills the process if it has not exited after `--timeout`. The process is identified by the server itself (admin API with the token from `admin.json`), so another process with a reused PID is never signalled. Without a terminal it stops only with `--force` |
 | `kwoi create cluster NAME` / `create clusters --replicas N` | Create one / many clusters |
 | `kwoi get clusters`, `describe cluster NAME`, `get stats` | Inspect |
