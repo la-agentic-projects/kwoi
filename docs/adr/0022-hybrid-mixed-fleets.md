@@ -23,5 +23,7 @@ container runtimes where a test needs them; simulated clusters bring the count. 
 recommended way to get "real component" behavior for a few clusters (ADR 0018, 0020).
 
 ## Consequences
-No implementation task. The experiment can be repeated by hand on the e2e environment; a
-regression test would add a subtest to `TestArgoCDScenarios` (not done).
+No implementation task. Regression test since 2026-12-23: subtest `mixed-fleet` of
+`TestArgoCDScenarios` (same git path to the kind cluster and to a simulated cluster; both
+Synced/Healthy at the same revision, Deployments available with equal replicas, equal
+pod-template-hash; cleans up both).

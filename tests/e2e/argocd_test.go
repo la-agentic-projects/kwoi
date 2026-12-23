@@ -198,6 +198,9 @@ func available(d *appsv1.Deployment, n int32) bool {
 }
 
 func registerCluster(t *testing.T, name string, apps int, labels map[string]string, retry int) apiserver.Credentials {
+	// Applications left by an earlier, partial run still show the old cluster's Synced+Healthy
+	// status until Argo CD reconciles them against the re-created, empty cluster.
+	deleteAppsNoCascade(t, "kwoi.dev/cluster="+name)
 	_ = admin.DeleteCluster(name)
 	if _, err := admin.CreateCluster(apiserver.ClusterSpec{Name: name, Labels: labels}); err != nil {
 		t.Fatal(err)
@@ -759,6 +762,76 @@ EOF`, image)
 		}
 		if dest, _, _ := unstructured.NestedString(u.Object, "spec", "destination", "server"); dest != hostCr.Server {
 			t.Fatalf("destination %s", dest)
+		}
+	})
+
+	t.Run("mixed-fleet", func(t *testing.T) {
+		// ADR 0022: one Argo CD manages a real cluster (the kind management cluster itself,
+		// in-cluster destination) and a simulated cluster from the same git path; both converge
+		// to the same state, down to the ReplicaSet's pod-template-hash.
+		const name, realNS = "e2e-mixed", "e2e-mixed-real"
+		realApp := "e2e-mixed-real-app-0"
+		deleteAppsNoCascade(t, "kwoi.dev/e2e=mixed-fleet") // leftovers of an aborted run
+		_ = admin.DeleteCluster(name)
+		if _, err := admin.CreateCluster(apiserver.ClusterSpec{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+		cr, err := admin.Credentials(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		labels := map[string]string{"kwoi.dev/e2e": "mixed-fleet"}
+		opts := argocd.AppOptions{Namespace: argoNS, Repo: repoURL, Revision: "HEAD", PathTemplate: "apps/app-0",
+			Project: "default", PerCluster: 1, Automated: true, Prune: true, SelfHeal: true, RetryLimit: 5}
+		simApps := argocd.Applications(*cr, opts)
+		realApps := argocd.Applications(apiserver.Credentials{Name: "e2e-mixed-real", Server: "https://kubernetes.default.svc"}, opts)
+		for _, o := range append(simApps, realApps...) {
+			o["metadata"].(argocd.Obj)["labels"].(argocd.Obj)["kwoi.dev/e2e"] = "mixed-fleet"
+		}
+		realApps[0]["spec"].(argocd.Obj)["destination"].(argocd.Obj)["namespace"] = realNS
+		simApp := argocd.AppName(name, 0)
+		t.Cleanup(func() {
+			for _, app := range []string{simApp, realApp} { // the resources finalizer prunes both
+				_ = mgmtDyn.Resource(appsGVR).Namespace(argoNS).Delete(ctx, app, metav1.DeleteOptions{})
+			}
+			eventually(t, 3*time.Minute, "applications deleted", func() (bool, string) {
+				l, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).List(ctx, metav1.ListOptions{LabelSelector: "kwoi.dev/e2e=mixed-fleet"})
+				return err == nil && len(l.Items) == 0, fmt.Sprint(err)
+			})
+			_ = mgmt.CoreV1().Namespaces().Delete(ctx, realNS, metav1.DeleteOptions{})
+			_ = mgmt.CoreV1().Secrets(argoNS).Delete(ctx, "kwoi-"+name, metav1.DeleteOptions{})
+			_ = admin.DeleteCluster(name)
+		})
+		apply(t, []argocd.Obj{argocd.ClusterSecret(*cr, argoNS, "", labels)})
+		apply(t, append(simApps, realApps...))
+		waitApp(t, simApp, 5*time.Minute, synced, "simulated cluster Synced+Healthy")
+		waitApp(t, realApp, 5*time.Minute, synced, "real cluster Synced+Healthy")
+		if a, b := syncedRevision(t, simApp), syncedRevision(t, realApp); a != b {
+			t.Fatalf("synced revisions differ: simulated %s, real %s", a, b)
+		}
+		sc := simClient(t, name)
+		var simD, realD *appsv1.Deployment
+		eventually(t, 3*time.Minute, "deployments available in both clusters", func() (bool, string) {
+			simD, realD = deployment(t, sc, "app-0"), deployment(t, mgmt, realNS)
+			ok := simD != nil && realD != nil && *simD.Spec.Replicas == *realD.Spec.Replicas &&
+				available(simD, *simD.Spec.Replicas) && available(realD, *realD.Spec.Replicas)
+			return ok, fmt.Sprintf("simulated %+v, real %+v", simD, realD)
+		})
+		hashes := func(c *kubernetes.Clientset, ns string) string {
+			l, err := c.AppsV1().ReplicaSets(ns).List(ctx, metav1.ListOptions{LabelSelector: "app.kubernetes.io/name=web"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var hs []string
+			for _, rs := range l.Items {
+				if rs.Spec.Replicas != nil && *rs.Spec.Replicas > 0 {
+					hs = append(hs, rs.Labels["pod-template-hash"])
+				}
+			}
+			return strings.Join(hs, ",")
+		}
+		if a, b := hashes(sc, "app-0"), hashes(mgmt, realNS); a == "" || a != b {
+			t.Fatalf("pod-template-hash differs: simulated %q, real %q", a, b)
 		}
 	})
 
