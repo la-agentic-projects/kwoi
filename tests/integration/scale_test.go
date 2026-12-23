@@ -135,10 +135,16 @@ func TestThousandClusterIdentities(t *testing.T) {
 	if err != nil || len(creds) != 1000 {
 		t.Fatalf("credentials: %v %d", err, len(creds))
 	}
+	// Bootstrap writes of 1,000 clusters are queued behind each other; an external store bounds
+	// their rate (kine on SQLite: 47 s to create them, minutes until all nodes report status).
+	ready := 10 * time.Second
+	if storageProfile != "memory" {
+		ready = 3 * time.Minute
+	}
 	for _, i := range []int{0, 1, 499, 998, 999} {
 		c, _ := sim.Clusters.Get(apiserver.BulkName("k", i))
 		client, _ := clients(t, restConfig(c))
-		eventually(t, 10*time.Second, "3 ready nodes", func() (bool, error) {
+		eventually(t, ready, "3 ready nodes", func() (bool, error) {
 			l, err := client.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
 			return err == nil && len(l.Items) == 3 && len(l.Items[2].Status.Conditions) > 0, err
 		})

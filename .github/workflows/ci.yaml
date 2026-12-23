@@ -70,10 +70,17 @@ jobs:
           docker run -d --name etcd -p 127.0.0.1:2379:2379 registry.k8s.io/etcd:3.7.0-0 etcd --data-dir /var/lib/etcd \
             --listen-client-urls http://0.0.0.0:2379 --advertise-client-urls http://127.0.0.1:2379
           for _ in $(seq 1 50); do curl -sf http://127.0.0.1:2379/health && break; sleep 0.2; done
+          # kine (etcd API on SQLite) for the key-by-key delete path (task 30)
+          docker run -d --name kine -p 127.0.0.1:23800:2379 rancher/kine:v0.14.14 --listen-address 0.0.0.0:2379
       - name: build and vet with -tags etcd
         run: make build-etcd && go vet -tags etcd ./...
       - name: etcd profile tests
         env:
           KWOI_STORAGE: etcd
           KWOI_ETCD_ENDPOINTS: http://127.0.0.1:2379
+        run: go test -tags etcd -count=1 ./internal/etcdstore/ ./tests/integration/
+      - name: etcd profile tests on kine
+        env:
+          KWOI_STORAGE: etcd
+          KWOI_ETCD_ENDPOINTS: http://127.0.0.1:23800
         run: go test -tags etcd -count=1 ./internal/etcdstore/ ./tests/integration/

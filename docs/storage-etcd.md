@@ -41,6 +41,23 @@ Tests: `KWOI_STORAGE=etcd KWOI_ETCD_ENDPOINTS=http://127.0.0.1:2379 go test -tag
 kube-apiserver's encoding). The compatibility comparison against kind runs the same way
 (`KWOI_REFERENCE_KUBECONFIG=... go test -tags etcd ./tests/compatibility/`).
 
+## SQL databases through kine
+
+kine (k3s) serves the etcd API on SQLite, PostgreSQL, MySQL or NATS. KWOI's per-object
+transactions are the ones kube-apiserver sends, which kine supports; kine rejects range
+deletes, so KWOI deletes key by key (list, then one transaction per key) once kine has
+refused one (logged once at startup or first cluster deletion; ADR 0023, task 30).
+
+```bash
+docker run -d --name kwoi-kine -p 127.0.0.1:2379:2379 rancher/kine:v0.14.14 --listen-address 0.0.0.0:2379
+bin/kwoi-etcd serve --etcd-endpoints http://127.0.0.1:2379 --etcd-reset
+# PostgreSQL: add --endpoint "postgres://user:pass@host:5432/kine" to kine
+```
+
+Validated with kine v0.14.14 and SQLite (its default): the backend tests and the whole
+integration suite on the profile. Deleting a cluster costs one round trip per object instead
+of one per 100 resource types. The benchmark script starts etcd only; kine was not benchmarked.
+
 ## Results
 
 Measured 2026-12-23 with `scripts/benchmark-etcd.sh`: etcd 3.7.0 (`registry.k8s.io/etcd:3.7.0-0`,

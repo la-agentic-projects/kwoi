@@ -258,8 +258,14 @@ func TestKubectlWorkflow(t *testing.T) {
 		}
 		return out
 	}
-	if out := run("get", "nodes"); strings.Count(out, "Ready") != 3 {
-		t.Fatalf("nodes:\n%s", out)
+	// Node creation and status are asynchronous (slower with an external store, e.g. kine).
+	var nodes string
+	eventually(t, 10*time.Second, "3 Ready nodes", func() (bool, error) {
+		nodes = run("get", "nodes")
+		return strings.Count(nodes, " Ready ") == 3, nil
+	})
+	if strings.Count(nodes, "Ready") != 3 {
+		t.Fatalf("nodes:\n%s", nodes)
 	}
 	run("create", "deployment", "nginx", "--image=nginx", "--replicas=3")
 	run("rollout", "status", "deployment/nginx", "--timeout=20s")

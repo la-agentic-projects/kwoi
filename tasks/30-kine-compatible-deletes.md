@@ -1,4 +1,4 @@
-# Task 30: kine-compatible deletes in the etcd profile
+# Task 30: kine-compatible deletes in the etcd profile (done)
 
 ## Objective
 Make the etcd profile work with kine (SQLite/PostgreSQL/MySQL behind the etcd API) by not
@@ -32,3 +32,11 @@ Code, tests, documentation, optionally a kine run of `scripts/benchmark-etcd.sh`
 
 ## Non-goals
 Own SQL backends; other storage systems.
+
+## Outcome (2026-12-23)
+Done as scoped. The endpoint is marked as not supporting range deletes after the first
+rejection (gRPC Unimplemented, or InvalidArgument "unsupported operations"); other errors are
+logged and returned as before. Validation: backend tests and the integration suite on kine
+v0.14.14 (SQLite) and etcd 3.7.0, 46/46 each; the CI job `etcd` runs both. Two tests waited
+too briefly for an external store (`TestKubectlWorkflow` node readiness, `TestThousandClusterIdentities`
+bootstrap on kine) and now wait longer; their assertions are unchanged.

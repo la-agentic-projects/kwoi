@@ -38,7 +38,7 @@ marked "sufficient for downstream" in PROGRESS.md).
 
 Done: CRDs (ADR 0008), Sveltos evaluation, 11 Sveltos scale, 12 Sveltos rollouts, 13 Sveltos
 pull mode, 18 Sveltos policyRefs reference, 19 Flux CD, 14 API fault injection, 15 watch
-disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation, 26 DaemonSet simulation, 27 StatefulSet simulation, 20 lifecycle rules, 21 hostname routing, 22 compressed storage, 23 etcd profile, 24 hybrid profiles evaluation, 28 external scheduler, 29 KWOK-managed nodes. Order of the remaining tasks (status in PROGRESS.md):
+disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation, 26 DaemonSet simulation, 27 StatefulSet simulation, 20 lifecycle rules, 21 hostname routing, 22 compressed storage, 23 etcd profile, 24 hybrid profiles evaluation, 28 external scheduler, 29 KWOK-managed nodes, 30 kine-compatible deletes. Order of the remaining tasks (status in PROGRESS.md):
 
 | Order | Task | Depends on | Notes |
 |---|---|---|---|
@@ -58,7 +58,7 @@ disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation, 26 Da
 | done | 24 Additional hybrid profiles evaluation | 20, 23 | §24, ADRs 0018–0023 |
 | done | 28 External scheduler support | 24 | ADR 0019, docs/hybrid.md |
 | done | 29 Leave KWOK-managed nodes to KWOK | 24, 20 | ADR 0021, docs/hybrid.md |
-| backlog | 30 kine-compatible deletes (etcd profile) | 23, 24 | ADR 0023 |
+| done | 30 kine-compatible deletes (etcd profile) | 23, 24 | ADR 0023 |
 
 ```mermaid
 flowchart LR

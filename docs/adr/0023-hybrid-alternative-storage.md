@@ -1,6 +1,6 @@
 # ADR 0023: Hybrid profile "alternative storage systems" (evaluated: go via kine, small fix)
 
-Status: Accepted (2026-12-23, task 24); implementation: task 30
+Status: Accepted (2026-12-23, task 24); implemented in task 30 (docs/storage-etcd.md)
 
 ## Context
 SPECIFICATION §24 lists alternative storage systems. The etcd profile (ADR 0017) writes
@@ -25,11 +25,11 @@ default SQLite backend, `bin/kwoi-etcd serve --etcd-endpoints <kine>`:
 Go via kine, no own SQL backend: the etcd profile gets a delete path kine accepts (list the
 keys under each prefix and delete them one per transaction, as kube-apiserver deletes a
 namespace's objects), used when a range delete is rejected as unimplemented. Benchmarks of
-SQL databases behind kine are then possible with the existing benchmark script. Other systems
+SQL databases behind kine would need `scripts/benchmark-etcd.sh` to start kine instead of etcd
+(not done). Other systems
 (e.g. FoundationDB, Redis) are not evaluated: nothing in the specification asks for them and kine
 covers the common ones.
 
 ## Consequences
-Task 30: fallback delete path, backend tests against kine in CI or locally, a kine section in
-docs/storage-etcd.md. Until then, using kine needs an empty prefix and leaves keys of deleted
-clusters behind.
+Task 30 added the fallback delete path, tests against kine (locally and in CI) and a kine
+section in docs/storage-etcd.md.

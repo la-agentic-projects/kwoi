@@ -4,11 +4,11 @@ package etcdstore
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -46,6 +46,10 @@ type Backend struct {
 	cfg    Config
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	// noRangeDelete is set once the endpoint rejected a range delete (kine): deletes of key
+	// ranges then go key by key (delete.go).
+	noRangeDelete atomic.Bool
 }
 
 // Open connects to etcd and prepares the key prefix.
@@ -83,7 +87,7 @@ func Open(cfg Config) (*Backend, error) {
 			cli.Close()
 			return nil, fmt.Errorf("etcd prefix %s holds %d keys of an earlier run (KWOI does not restore state); start with --etcd-reset to delete them", cfg.Prefix, cr.Count)
 		}
-		if _, err := cli.Delete(ctx, cfg.Prefix+"/", clientv3.WithPrefix()); err != nil {
+		if err := b.deletePrefixes([]string{cfg.Prefix}); err != nil {
 			cli.Close()
 			return nil, err
 		}
@@ -249,28 +253,7 @@ func (p *persister) Delete(res resources.ID, ns, name string, prevRev int64) (in
 	return p.txn("delete", key, clientv3.Compare(clientv3.ModRevision(key), "=", prevRev), clientv3.OpDelete(key))
 }
 
-func (p *persister) deleteRanges(prefixes []string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), p.b.cfg.RequestTimeout)
-	defer cancel()
-	var errs []error
-	for len(prefixes) > 0 {
-		n := min(len(prefixes), 100) // etcd --max-txn-ops defaults to 128
-		ops := make([]clientv3.Op, n)
-		for i, pre := range prefixes[:n] {
-			ops[i] = clientv3.OpDelete(pre+"/", clientv3.WithPrefix())
-		}
-		start := time.Now()
-		_, err := p.b.cli.Txn(ctx).Then(ops...).Commit()
-		p.b.observe("delete_range", start, err)
-		if err != nil {
-			// The objects are gone from memory either way; the keys stay in etcd.
-			p.b.cfg.Log.Warn("etcd range delete failed, keys left behind", "prefixes", prefixes[:n], "err", err)
-		}
-		errs = append(errs, err)
-		prefixes = prefixes[n:]
-	}
-	return errors.Join(errs...)
-}
+func (p *persister) deleteRanges(prefixes []string) error { return p.b.deletePrefixes(prefixes) }
 
 func (p *persister) DeleteResource(res resources.ID) error {
 	pre, err := p.resourcePrefix(res)
