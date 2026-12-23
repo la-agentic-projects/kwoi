@@ -46,21 +46,18 @@ func Decode(r *resources.Resource, data []byte, strict bool) (obj runtime.Object
 
 // DecodeStored decodes a stored object.
 func DecodeStored(r *resources.Resource, o *storage.Object) (runtime.Object, error) {
-	obj, _, err := Decode(r, o.Data, false)
+	var obj runtime.Object
+	err := o.ReadTemp(func(b []byte) (err error) {
+		obj, _, err = Decode(r, b, false)
+		return err
+	})
 	return obj, err
 }
 
 // FullJSON returns the stored object including apiVersion and kind.
 func FullJSON(r *resources.Resource, o *storage.Object) []byte {
 	p := r.ObjectPrefix()
-	out := make([]byte, 0, len(p)+len(o.Data))
-	out = append(out, p...)
-	if len(o.Data) > 2 {
-		out = append(out, o.Data[1:]...)
-	} else {
-		out = append(out[:len(out)-1], '}')
-	}
-	return out
+	return o.AppendWithPrefix(make([]byte, 0, len(p)+o.Size()), p)
 }
 
 // encodeForStore encodes a typed object without TypeMeta and with the RV sentinel.
@@ -97,21 +94,23 @@ func encodeForStore(obj runtime.Object) (*storage.Object, error) {
 	return storage.PrepareObject(data, m.GetNamespace(), m.GetName(), m.GetUID(), owners)
 }
 
-// sameExceptRV reports whether pending (with sentinel) equals cur apart from resourceVersion.
-func sameExceptRV(pending, cur *storage.Object) bool {
+// sameExceptRV reports whether pending (with sentinel) equals cur, whose JSON is cd, apart from
+// resourceVersion.
+func sameExceptRV(pending, cur *storage.Object, cd []byte) bool {
 	sentinel := []byte(`"resourceVersion":"` + storage.RVSentinel + `"`)
-	i := bytes.Index(pending.Data, sentinel)
-	if i < 0 || len(cur.Data) <= i {
+	pd := pending.Bytes()
+	i := bytes.Index(pd, sentinel)
+	if i < 0 || len(cd) <= i {
 		return false
 	}
 	prefix := len(`"resourceVersion":"`)
-	if !bytes.Equal(pending.Data[:i+prefix], cur.Data[:i+prefix]) {
+	if !bytes.Equal(pd[:i+prefix], cd[:i+prefix]) {
 		return false
 	}
 	rvs := fmt.Sprintf("%d", cur.RV)
-	rest := cur.Data[i+prefix:]
+	rest := cd[i+prefix:]
 	if !bytes.HasPrefix(rest, []byte(rvs)) {
 		return false
 	}
-	return bytes.Equal(pending.Data[i+prefix+len(storage.RVSentinel):], rest[len(rvs):])
+	return bytes.Equal(pd[i+prefix+len(storage.RVSentinel):], rest[len(rvs):])
 }

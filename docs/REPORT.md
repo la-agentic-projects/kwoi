@@ -18,7 +18,8 @@ Highlights:
 - **Primary scale objective (simulator only), measured:** 15,000 clusters, 75,000 workloads,
   225,000 pods (765,000 objects), all Ready 20.2 s after creation, in one process: RSS 7.6 GiB
   at readiness, steady-state heap 3.8 GiB, GET p99 3.65 ms at 25k req/s, watch delivery p99
-  5.3 ms, idle CPU 0%.
+  5.3 ms, idle CPU 0%. Since compressed object storage (task 22, 2026-12-23): RSS 4.0 GiB
+  at readiness, Ready in 27.0 s, GET p99 4.35 ms (docs/benchmarks/profiling.md §6).
 - **Initial target, measured:** 1,000 clusters / 5,000 workloads, all Ready in about 2 s.
   Server RSS < 1 GiB (target < 4 GiB); 1,000 empty clusters < 100 MiB RSS (target < 1 GiB).
 - **Real Argo CD, tested:** all 9 GitOps scenarios pass (registration, sync, health,

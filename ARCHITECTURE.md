@@ -44,10 +44,12 @@ of served types, built from discovery/OpenAPI data captured from a real v1.37 cl
 - **Routing and isolation** (ADR 0002, 0006): the cluster is resolved from the URL path before
   authentication; its token is compared in constant time. All state lives in that cluster's
   `ClusterStore`; there is no code path from one cluster's request to another cluster's store.
-- **Stored objects** (ADR 0003): immutable JSON without TypeMeta. Reads write stored bytes
-  directly (`kind`/`apiVersion` prefixed for single objects and watch events); lists
-  concatenate item bytes. Writers encode outside the lock with an RV sentinel; the store
-  splices the assigned RV under the lock after a compare-and-swap check.
+- **Stored objects** (ADR 0003, 0016): immutable JSON without TypeMeta, by default as a zstd
+  frame against a built-in dictionary (~10x smaller). Reads decode straight into the response
+  buffer (`kind`/`apiVersion` prefixed for single objects and watch events); lists
+  concatenate items. Writers encode and compress outside the lock with an RV sentinel; the
+  store assigns the RV under the lock after a compare-and-swap check, and readers splice it in
+  (`--compress-objects=false`: the RV is spliced into plain JSON under the lock).
 - **Watch** (ADR 0003): watchers register atomically with their initial events (synthetic
   ADDED, or history replay after an RV). Per-watcher buffers are bounded; overflowing
   watchers are terminated (clients re-watch/relist). Resume before the retained window → HTTP
@@ -67,7 +69,7 @@ of served types, built from discovery/OpenAPI data captured from a real v1.37 cl
 | Cost driver | Where |
 |---|---|
 | Cluster identity | `Cluster` + `ClusterStore` structs, token, ~16 bootstrap objects (4 namespaces, service, per-namespace SA and CA ConfigMap) + nodes |
-| Stored objects | JSON bytes + small header (+ owner refs) |
+| Stored objects | compressed JSON (~150 bytes for a pod) + small header (+ owner refs) |
 | Watches | one goroutine (HTTP handler) + bounded buffer per watch |
 | Activity | queue items, transient step-tracker entries, event history (bounded) |
 | Idle cluster | no goroutines, timers or polling |

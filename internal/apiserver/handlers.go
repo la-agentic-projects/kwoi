@@ -281,7 +281,7 @@ func (x *reqCtx) list() error {
 	var buf bytes.Buffer
 	size := 128
 	for _, o := range lr.Items {
-		size += len(o.Data) + 1
+		size += o.Size() + 1
 	}
 	buf.Grow(size)
 	fmt.Fprintf(&buf, `{"kind":%q,"apiVersion":%q,"metadata":{"resourceVersion":%q`, x.res.ListKind, x.res.GVR.GroupVersion().String(), rv)
@@ -296,7 +296,7 @@ func (x *reqCtx) list() error {
 		if i > 0 {
 			buf.WriteByte(',')
 		}
-		buf.Write(o.Data)
+		buf.Write(o.AppendBytes(buf.AvailableBuffer()))
 	}
 	buf.WriteString("]}")
 	writeRaw(x.w, http.StatusOK, mimeJSON, buf.Bytes())
@@ -329,7 +329,7 @@ func partialMetadata(o *storage.Object) ([]byte, error) {
 	var v struct {
 		Metadata json.RawMessage `json:"metadata"`
 	}
-	if err := json.Unmarshal(o.Data, &v); err != nil {
+	if err := json.Unmarshal(o.Bytes(), &v); err != nil {
 		return nil, err
 	}
 	out := make([]byte, 0, len(v.Metadata)+80)

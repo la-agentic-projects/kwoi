@@ -185,6 +185,7 @@ func tlsGet(t *testing.T, rc *rest.Config, path, token string) (int, string) {
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM(rc.TLSClientConfig.CAData)
 	hc := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}}
+	defer hc.CloseIdleConnections()
 	req, _ := http.NewRequest(http.MethodGet, rc.Host+path, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := hc.Do(req)

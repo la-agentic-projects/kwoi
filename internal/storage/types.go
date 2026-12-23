@@ -20,7 +20,14 @@ import (
 // replaces it with the assigned resourceVersion while holding the cluster lock.
 const RVSentinel = "kwoi-rv-sentinel-0f3a9c"
 
-var sentinelField = []byte(`"resourceVersion":"` + RVSentinel + `"`)
+var (
+	sentinelField          = []byte(`"resourceVersion":"` + RVSentinel + `"`)
+	deletionTimestampField = []byte(`"deletionTimestamp"`)
+)
+
+// Terminating reports whether the object has metadata.deletionTimestamp (approximated, as
+// before, by the field name occurring in its JSON).
+func (o *Object) Terminating() bool { return o.terminating }
 
 // Errors returned by stores. The API layer maps them to Kubernetes Status errors.
 var (
@@ -32,11 +39,26 @@ var (
 	ErrClusterDeleted = errors.New("cluster deleted")
 )
 
-// Object is an immutable stored object. Data is the JSON encoding without apiVersion/kind
-// (see resources.Resource.ObjectPrefix). Objects must never be mutated after being stored and
-// can therefore be shared by readers and watchers without copying.
+// Object is an immutable stored object. Its JSON encoding without apiVersion/kind (see
+// resources.Resource.ObjectPrefix) is read with Bytes or AppendBytes; it may be stored
+// compressed (compress.go). Objects must never be mutated after being stored and can therefore
+// be shared by readers and watchers without copying.
 type Object struct {
-	Data      []byte
+	// data is the JSON, or with z a zstd frame of the JSON with the resourceVersion sentinel.
+	data []byte
+	// raw is the uncompressed JSON of a pending compressed object (nil once stored).
+	raw []byte
+	// n is the uncompressed length of a compressed object.
+	n int32
+	z bool
+	// pending marks an object from PrepareObject that has not been stored (Finalize).
+	pending bool
+	// terminating: the JSON contains "deletionTimestamp" (set in PrepareObject).
+	terminating bool
+	// jsonRV, if set, is the resourceVersion rendered into a compressed object's JSON instead
+	// of RV (DELETED events keep the deleted object's resourceVersion in their JSON).
+	jsonRV uint64
+
 	Namespace string
 	Name      string
 	UID       types.UID
@@ -93,19 +115,41 @@ func PrepareObject(data []byte, namespace, name string, uid types.UID, owners []
 	if bytes.Index(data, sentinelField) < 0 {
 		return nil, errors.New("encoded object lacks resourceVersion sentinel")
 	}
-	return &Object{Data: data, Namespace: namespace, Name: name, UID: uid, Owners: owners}, nil
+	return &Object{data: data, n: int32(len(data)), pending: true, terminating: bytes.Contains(data, deletionTimestampField), Namespace: namespace, Name: name, UID: uid, Owners: owners}, nil
 }
 
-// Finalize returns a copy of o with the sentinel replaced by rv. Only stores call this.
+// NewObject returns a stored object with the given JSON (tests and backends that build
+// objects directly).
+func NewObject(data []byte, namespace, name string, uid types.UID, rv uint64, owners []OwnerRef) *Object {
+	return &Object{data: data, n: int32(len(data)), terminating: bytes.Contains(data, deletionTimestampField), Namespace: namespace, Name: name, UID: uid, RV: rv, Owners: owners}
+}
+
+// Finalize returns the stored version of the pending object o with resourceVersion rv. Only
+// stores call this. A compressed object keeps its bytes (the resourceVersion is spliced in on
+// read); an uncompressed one gets a copy with the sentinel replaced.
 func (o *Object) Finalize(rv uint64) *Object {
-	i := bytes.Index(o.Data, sentinelField)
+	o.Compress()
+	if o.z {
+		return &Object{data: o.data, n: o.n, z: true, terminating: o.terminating, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
+	}
+	i := bytes.Index(o.data, sentinelField)
 	rvs := strconv.FormatUint(rv, 10)
 	prefix := len(`"resourceVersion":"`)
-	out := make([]byte, 0, len(o.Data)-len(RVSentinel)+len(rvs))
-	out = append(out, o.Data[:i+prefix]...)
+	out := make([]byte, 0, len(o.data)-len(RVSentinel)+len(rvs))
+	out = append(out, o.data[:i+prefix]...)
 	out = append(out, rvs...)
-	out = append(out, o.Data[i+prefix+len(RVSentinel):]...)
-	return &Object{Data: out, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
+	out = append(out, o.data[i+prefix+len(RVSentinel):]...)
+	return &Object{data: out, n: int32(len(out)), terminating: o.terminating, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
+}
+
+// WithRV returns a copy of the stored object o with resourceVersion rv whose JSON still shows
+// o's resourceVersion (DELETED events and delete responses).
+func (o *Object) WithRV(rv uint64) *Object {
+	c := &Object{data: o.data, n: o.n, z: o.z, terminating: o.terminating, jsonRV: o.jsonRV, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: rv, Owners: o.Owners}
+	if o.z && c.jsonRV == 0 {
+		c.jsonRV = o.RV
+	}
+	return c
 }
 
 // Event is a change notification.

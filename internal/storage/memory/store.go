@@ -26,12 +26,15 @@ type Options struct {
 	// WatchBuffer bounds the number of undelivered live events per watcher before the watch
 	// is terminated as too slow.
 	WatchBuffer int
+	// Compress stores objects as zstd frames against a fixed dictionary (process-wide, see
+	// storage.SetCompression; applied by the application at startup).
+	Compress bool
 }
 
 // DefaultOptions are tuned for many clusters with modest per-cluster activity.
 func DefaultOptions() Options {
 	// HistoryTTL matches kube-apiserver's watch cache event freshness (75s).
-	return Options{HistorySize: 128, HistoryTTL: 75 * time.Second, WatchBuffer: 1000}
+	return Options{HistorySize: 128, HistoryTTL: 75 * time.Second, WatchBuffer: 1000, Compress: true}
 }
 
 // Hook is invoked synchronously, under the cluster lock, for every committed change. It must
@@ -279,7 +282,7 @@ func (s *ClusterStore) Delete(res resources.ID, namespace, name string, expected
 	if final != nil {
 		o = final.Finalize(s.rv)
 	} else {
-		o = &storage.Object{Data: cur.Data, Namespace: cur.Namespace, Name: cur.Name, UID: cur.UID, RV: s.rv, Owners: cur.Owners}
+		o = cur.WithRV(s.rv)
 	}
 	t := s.tables[res]
 	m := t.byNS[namespace]
@@ -547,7 +550,7 @@ func (s *ClusterStore) DeleteAll(res resources.ID) {
 			t.count--
 			s.objects--
 			metrics.Resources.Dec()
-			s.emitLocked(&storage.Event{Type: watch.Deleted, Resource: res, Object: &storage.Object{Data: o.Data, Namespace: o.Namespace, Name: o.Name, UID: o.UID, RV: s.rv, Owners: o.Owners}})
+			s.emitLocked(&storage.Event{Type: watch.Deleted, Resource: res, Object: o.WithRV(s.rv)})
 		}
 		delete(t.byNS, ns)
 	}

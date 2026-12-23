@@ -5,7 +5,6 @@
 package simulation
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -183,8 +182,6 @@ func (e *Engine) QueueLen() int { return e.queue.Len() }
 func (e *Engine) add(k key)                       { e.queue.Add(k) }
 func (e *Engine) addAfter(k key, d time.Duration) { e.queue.AddAfter(k, d) }
 
-var deletionTimestampField = []byte(`"deletionTimestamp"`)
-
 // onEvent runs under the cluster store lock: it only enqueues keys.
 func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 	c, ok := cs.Owner.(*cluster.Cluster)
@@ -262,7 +259,7 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 	case watch.Deleted:
 		e.add(key{c: c, kind: ctrlGC, res: ev.Resource, ns: o.Namespace, name: o.Name, uid: o.UID})
 	case watch.Modified:
-		if bytes.Contains(o.Data, deletionTimestampField) {
+		if o.Terminating() {
 			e.add(key{c: c, kind: ctrlOwnerFinal, res: ev.Resource, ns: o.Namespace, name: o.Name})
 		}
 	}

@@ -34,8 +34,8 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.RV != 2 || string(o.Data) != `{"metadata":{"name":"a","namespace":"ns","resourceVersion":"2"},"x":"1"}` {
-		t.Fatalf("created: %d %s", o.RV, o.Data)
+	if o.RV != 2 || string(o.Bytes()) != `{"metadata":{"name":"a","namespace":"ns","resourceVersion":"2"},"x":"1"}` {
+		t.Fatalf("created: %d %s", o.RV, o.Bytes())
 	}
 	if _, err := s.Create(res, obj(t, "ns", "a", "1")); !errors.Is(err, storage.ErrExists) {
 		t.Fatalf("want exists, got %v", err)
@@ -181,7 +181,7 @@ func TestSlowConsumerTerminated(t *testing.T) {
 func TestWatchSelectorTransitions(t *testing.T) {
 	s := newStore(DefaultOptions())
 	attrs := func(o *storage.Object) (*storage.Attrs, error) {
-		if string(o.Data[len(o.Data)-4:len(o.Data)-2]) == "on" {
+		if b := o.Bytes(); string(b[len(b)-4:len(b)-2]) == "on" {
 			return &storage.Attrs{Labels: labels.Set{"sel": "on"}}, nil
 		}
 		return &storage.Attrs{Labels: labels.Set{}}, nil
@@ -327,7 +327,7 @@ func BenchmarkList100(b *testing.B) {
 func TestHistoryReplayWithSelectorWithoutPrev(t *testing.T) {
 	s := newStore(DefaultOptions())
 	attrs := func(o *storage.Object) (*storage.Attrs, error) {
-		if string(o.Data[len(o.Data)-4:len(o.Data)-2]) == "on" {
+		if b := o.Bytes(); string(b[len(b)-4:len(b)-2]) == "on" {
 			return &storage.Attrs{Labels: labels.Set{"sel": "on"}}, nil
 		}
 		return &storage.Attrs{Labels: labels.Set{}}, nil

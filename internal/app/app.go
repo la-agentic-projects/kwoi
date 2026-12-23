@@ -18,6 +18,7 @@ import (
 	"kwoi.dev/kwoi/internal/resources"
 	"kwoi.dev/kwoi/internal/scenario"
 	"kwoi.dev/kwoi/internal/simulation"
+	"kwoi.dev/kwoi/internal/storage"
 	"kwoi.dev/kwoi/internal/storage/memory"
 )
 
@@ -101,6 +102,9 @@ type App struct {
 func Start(cfg Config, log *slog.Logger) (*App, error) {
 	if log == nil {
 		log = slog.Default()
+	}
+	if err := storage.SetCompression(cfg.Store.Compress); err != nil {
+		return nil, err
 	}
 	cat := resources.DefaultCatalog()
 	reg := registry.New(cat)

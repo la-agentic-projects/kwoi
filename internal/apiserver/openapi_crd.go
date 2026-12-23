@@ -83,7 +83,7 @@ func (s *Server) crdSchemas(c *cluster.Cluster) (map[schema.GroupVersionKind]jso
 				} `json:"versions"`
 			} `json:"spec"`
 		}
-		if err := json.Unmarshal(o.Data, &doc); err != nil {
+		if err := json.Unmarshal(o.Bytes(), &doc); err != nil {
 			return nil, err
 		}
 		for _, ver := range doc.Spec.Versions {

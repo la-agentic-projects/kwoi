@@ -161,7 +161,7 @@ func (e *Engine) reconcileManagedNodes(k key, items []*storage.Object, want int)
 		if !ok || idx >= want {
 			continue
 		}
-		if (w == nil || w.NotReadyNodes == 0) && !bytes.Contains(o.Data, unreachableTaintKey) {
+		if (w == nil || w.NotReadyNodes == 0) && !bytes.Contains(o.Bytes(), unreachableTaintKey) {
 			continue
 		}
 		obj, err := registry.DecodeStored(e.nodes, o)

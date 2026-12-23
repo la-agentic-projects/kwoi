@@ -9,6 +9,8 @@ import (
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	utilnet "k8s.io/apimachinery/pkg/util/net"
+	"k8s.io/client-go/rest"
 
 	"kwoi.dev/kwoi/internal/adminclient"
 	"kwoi.dev/kwoi/internal/apiserver"
@@ -34,6 +36,20 @@ func TestClusterChurnNoLeak(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipped in -short mode")
 	}
+	// One client transport for all clusters. client-go (v0.37) caches transports only weakly:
+	// a GC between two clientsets drops the cached transport without closing its idle
+	// connections, so a new connection per cluster would linger until the 90 s idle timeout
+	// and count as goroutines here, although the server released everything.
+	shared, err := rest.TransportFor(&rest.Config{TLSClientConfig: rest.TLSClientConfig{CAData: sim.Server.CA.CertPEM}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer utilnet.CloseIdleConnectionsFor(shared)
+	churnConfig := func(c *cluster.Cluster) *rest.Config {
+		rc := restConfig(c)
+		rc.TLSClientConfig, rc.Transport = rest.TLSClientConfig{}, shared
+		return rc
+	}
 	base, _ := goroutinesSettled(0, 1<<30)
 	for round := 0; round < 3; round++ {
 		var cs []*cluster.Cluster
@@ -47,7 +63,7 @@ func TestClusterChurnNoLeak(t *testing.T) {
 				t.Fatal(err)
 			}
 			cs = append(cs, c)
-			client, _ := clients(t, restConfig(c))
+			client, _ := clients(t, churnConfig(c))
 			if _, err := client.AppsV1().Deployments("default").Create(ctx, newDeployment("app", 2), metav1.CreateOptions{}); err != nil {
 				t.Fatal(err)
 			}
@@ -63,7 +79,7 @@ func TestClusterChurnNoLeak(t *testing.T) {
 			}()
 		}
 		for _, c := range cs {
-			client, _ := clients(t, restConfig(c))
+			client, _ := clients(t, churnConfig(c))
 			eventually(t, 15*time.Second, "deployment available", func() (bool, error) {
 				d, err := client.AppsV1().Deployments("default").Get(ctx, "app", metav1.GetOptions{})
 				return err == nil && deploymentAvailable(d), err

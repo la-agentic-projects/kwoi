@@ -234,15 +234,20 @@ func (r *Registry) GuaranteedUpdate(cs *memory.ClusterStore, res *resources.Reso
 		if err != nil {
 			return nil, MapError(res, name, err)
 		}
-		curObj, err := DecodeStored(res, cur)
-		if err != nil {
-			return nil, apierrors.NewInternalError(err)
-		}
-		newObj, err := fn(curObj.DeepCopyObject())
-		if err != nil {
-			return nil, err
-		}
-		o, err := r.updateFrom(cs, res, cur, curObj, newObj, opts)
+		var o *storage.Object
+		// The stored JSON is decoded once for decoding and for the no-op check.
+		err = cur.ReadTemp(func(curData []byte) error {
+			curObj, _, err := Decode(res, curData, false)
+			if err != nil {
+				return apierrors.NewInternalError(err)
+			}
+			newObj, err := fn(curObj.DeepCopyObject())
+			if err != nil {
+				return err
+			}
+			o, err = r.updateFrom(cs, res, cur, curData, curObj, newObj, opts)
+			return err
+		})
 		if errors.Is(err, storage.ErrConflict) {
 			continue
 		}
@@ -253,7 +258,7 @@ func (r *Registry) GuaranteedUpdate(cs *memory.ClusterStore, res *resources.Reso
 
 // updateFrom writes newObj replacing cur. It returns storage.ErrConflict (unwrapped) when the
 // store changed concurrently so callers can retry.
-func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, cur *storage.Object, curObj, newObj runtime.Object, opts WriteOptions) (*storage.Object, error) {
+func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, cur *storage.Object, curData []byte, curObj, newObj runtime.Object, opts WriteOptions) (*storage.Object, error) {
 	nm, err := meta.Accessor(newObj)
 	if err != nil {
 		return nil, apierrors.NewBadRequest(err.Error())
@@ -334,12 +339,13 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 	if err != nil {
 		return nil, apierrors.NewInternalError(err)
 	}
-	if sameExceptRV(pending, cur) {
+	if sameExceptRV(pending, cur, curData) {
 		return cur, nil // no-op update: no new resourceVersion, no watch event
 	}
 	if opts.DryRun {
 		return pending.Finalize(cur.RV), nil
 	}
+	pending.Compress() // outside the store lock
 	o, err := cs.Update(res.ID, pending, cur.RV)
 	if errors.Is(err, storage.ErrConflict) {
 		return nil, err
@@ -456,6 +462,7 @@ func (r *Registry) Delete(cs *memory.ClusterStore, res *resources.Resource, ns, 
 			if opts.DryRun {
 				return pending.Finalize(cur.RV), false, nil
 			}
+			pending.Compress() // outside the store lock
 			o, err := cs.Update(res.ID, pending, cur.RV)
 			if errors.Is(err, storage.ErrConflict) {
 				continue

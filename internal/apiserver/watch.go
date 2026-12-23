@@ -221,8 +221,7 @@ func (e *eventWriter) write(ev *storage.Event) error {
 		}
 		b.Write(pm)
 	default:
-		b.Write(e.x.res.ObjectPrefix())
-		b.Write(ev.Object.Data[1:])
+		b.Write(ev.Object.AppendWithPrefix(b.AvailableBuffer(), e.x.res.ObjectPrefix()))
 	}
 	b.WriteString("}\n")
 	_, err := e.x.w.Write(b.Bytes())

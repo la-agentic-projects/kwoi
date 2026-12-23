@@ -190,6 +190,7 @@ func serveCmd() *cobra.Command {
 	f.IntVar(&cfg.Store.HistorySize, "watch-history-size", cfg.Store.HistorySize, "retained watch events per cluster")
 	f.DurationVar(&cfg.Store.HistoryTTL, "watch-history-ttl", cfg.Store.HistoryTTL, "max age of retained watch events")
 	f.IntVar(&cfg.Store.WatchBuffer, "watch-buffer", cfg.Store.WatchBuffer, "max undelivered events per watch before it is terminated")
+	f.BoolVar(&cfg.Store.Compress, "compress-objects", cfg.Store.Compress, "store objects compressed (zstd with a built-in dictionary): less memory, slightly more CPU per read and write")
 	return c
 }
 

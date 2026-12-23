@@ -56,11 +56,11 @@ client (Argo CD per cluster) downloads and parses this document.
 - Live objects: ~1.5 KB JSON per object plus map/header overhead (heap profile at steady
   state: `Object.Finalize` 62%, `putLocked` 11%). Primary scenario (765,000 objects):
   steady-state heap 3.8 GiB (includes allocator fragmentation; RSS is not returned to the OS
-  promptly by the Go runtime; use `--memory-limit` to cap peaks).
+  promptly by the Go runtime; use `--memory-limit` to cap peaks). Addressed by §6.
 - Peak memory during mass rollout is dominated by watch history of superseded versions (bounded
   by `--watch-history-size`, default 128 events per cluster, and `--watch-history-ttl` 75 s).
 - Candidate next optimization: compressing stored JSON (e.g. zstd with a shared dictionary);
-  trades read CPU for memory. Not implemented.
+  trades read CPU for memory. Implemented in §6.
 
 ## 5. Lifecycle rules (task 20, measured 2026-12-23)
 
@@ -81,3 +81,45 @@ transitions) and use 3 % more heap. `BenchmarkPodStartRule` (internal/simulation
 template output (YAML → JSON → map), the rest template execution and the typed ↔ map
 conversion. Not optimized: a faster YAML decoder changes number types for the converter, and
 the built-in pod simulation stays the fast default.
+
+## 6. Compressed object storage (task 22, measured 2026-12-23)
+
+**Profile** (`initial` method above, primary scenario, 20 s after readiness): heap in use
+4.05 GB, of which `storage.(*Object).Finalize` (stored object JSON) 3.29 GB = 81 %;
+`literalStore` 4.8 %, `putLocked` 4.5 %, everything else below 3 %. Options and the
+decision: ADR 0016 (zstd, fastest level, with a 28 KB built-in dictionary: ~10x on typical
+objects vs ~2x without dictionary or with protobuf).
+
+**First implementation** used zstd's concurrent Encoder/Decoder: RSS −52 %, but the mass
+rollout took 30.5 s instead of 21.8 s. CPU profile of the rollout: `zstd.(*Decoder).DecodeAll`
+21.9 s of 254 s samples, of which decoding itself 5.8 s, the rest channel hand-over between
+goroutines (`runtime.lock2` 29.7 s total). Fixes: encoders/decoders pooled per P (28.1 s), one
+decode per update instead of two plus pooled decode buffers (27.0 s). Remaining overhead in a
+20 s rollout profile: encode 6.0 s + decode 4.4 s, GC +13.7 s (the halved heap triggers GC
+cycles about twice as often at GOGC=100 while the pointer graph to scan stays the same).
+
+**Result**, `scripts/benchmark.sh primary` (15,000 clusters, 75,000 workloads, 225,000 pods),
+same binary, `--compress-objects=false` vs default, Apple M5 Pro, 64 GiB, go1.27.5, one fresh
+server per run:
+
+| | off | on | Δ |
+|---|---:|---:|---:|
+| RSS at empty clusters (240,000 objects) MiB | 696 | 536 | −23 % |
+| RSS at workloads-ready MiB | 8,188 | 4,037 | **−51 %** |
+| RSS after reads MiB | 9,554 | 4,345 | −55 % |
+| Heap at workloads-ready MiB | 5,544 | 2,473 | −55 % |
+| workload-create p99 ms | 5.23 | 6.18 | +18 % |
+| workload-ready s | 22.12 | 26.95 | +22 % |
+| GET p99 ms | 4.08 | 4.35 | **+7 %** |
+| LIST pods p99 ms | 5.50 | 6.00 | +9 % |
+| watch-open p99 ms (1,000 LIST+WATCH) | 5.08 | 4.37 | −14 % |
+| watch-delivery p99 ms | 6.48 | 6.78 | **+5 %** |
+| server CPU until after-idle s | 262 | 331 | +26 % |
+| Result | [md](results/20261223T032927Z-primary-compress-off.md) | [md](results/20261223T032825Z-primary-compress-on.md) | |
+
+Acceptance (task 22: ≥ 25 % lower RSS, GET/watch p99 within +20 %) is met; compression is the
+default. Cost: CPU for writes (~4–6 µs per object, outside the store lock) and reads
+(~0.3–1.5 µs per object, no allocation when writing a response) and more GC cycles, visible
+as a 22 % slower mass rollout. `--compress-objects=false` restores the previous
+representation. `BenchmarkObjectRead` (internal/storage) measures the codec per object.
+
