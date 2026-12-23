@@ -224,7 +224,7 @@ See [docs/compatibility.md](docs/compatibility.md) for details.
 | [GitOps integrations](docs/gitops.md) | Argo CD, Flux and Sveltos against simulated clusters |
 | [Testing with KWOI](docs/testing-with-kwoi.md) | Interpreting results, recommended test workflow |
 | [Compatibility](docs/compatibility.md) | Supported Kubernetes API surface and deviations |
-| [Benchmarks](docs/benchmarks/) | Measured results up to 15,000 clusters |
+| [Benchmarks](docs/benchmarks/) | Measured results, up to 350,000 empty clusters or 125,000 clusters with 625,000 workloads on one MacBook ([max-scale](docs/benchmarks/max-scale.md)) |
 | [Architecture](ARCHITECTURE.md) | Design overview, decisions in [docs/adr/](docs/adr/) |
 | [Development](docs/development.md) | Build, test, CI and releases |
 

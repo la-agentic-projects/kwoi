@@ -1,0 +1,165 @@
+{
+  "options": {
+    "scenario": "custom",
+    "prefix": "bench",
+    "clusters": 500000,
+    "nodesPerCluster": 3,
+    "workloads": 0,
+    "replicas": 3,
+    "concurrency": 64,
+    "readDuration": 10000000000,
+    "watchClusters": 1000,
+    "idleDuration": 10000000000,
+    "steadyWait": 0,
+    "timeout": 1800000000000,
+    "cleanup": true,
+    "serverPID": 14609
+  },
+  "environment": {
+    "cpu": "Apple M5 Pro",
+    "goarch": "arm64",
+    "goos": "darwin",
+    "loadgenGoVersion": "go1.27.5",
+    "memoryGiB": "64",
+    "numCPU": "18",
+    "uname": "Darwin 27.0.0 arm64"
+  },
+  "started": "2026-12-23T21:43:38.214349Z",
+  "phases": [
+    {
+      "name": "cluster-create",
+      "seconds": 32.535193625,
+      "ops": 500000,
+      "errors": 0,
+      "opsPerSecond": 15367.97370143206
+    },
+    {
+      "name": "cluster-bootstrap-settled",
+      "seconds": 42.872912334,
+      "ops": 0,
+      "errors": 0,
+      "opsPerSecond": 0,
+      "note": "nodes, namespaces, default ServiceAccounts/ConfigMaps"
+    },
+    {
+      "name": "get",
+      "seconds": 10,
+      "ops": 531717,
+      "errors": 531717,
+      "opsPerSecond": 53171.7,
+      "latency": {
+        "count": 531717,
+        "p50ms": 0.688,
+        "p95ms": 1.995,
+        "p99ms": 3.106,
+        "maxms": 271.398
+      }
+    },
+    {
+      "name": "list-pods",
+      "seconds": 10,
+      "ops": 177185,
+      "errors": 177185,
+      "opsPerSecond": 17718.5,
+      "latency": {
+        "count": 177185,
+        "p50ms": 0.684,
+        "p95ms": 1.985,
+        "p99ms": 3.08,
+        "maxms": 270.958
+      }
+    },
+    {
+      "name": "idle",
+      "seconds": 10,
+      "ops": 0,
+      "errors": 0,
+      "opsPerSecond": 0,
+      "note": "server CPU 0.00% of one core while idle"
+    }
+  ],
+  "samples": [
+    {
+      "after": "start",
+      "rssMiB": 86.6875,
+      "cpuSeconds": 0.2,
+      "heapInuseMiB": 12.6640625,
+      "heapAllocMiB": 10.461029052734375,
+      "heapIdleMiB": 46.3359375,
+      "heapReleasedMiB": 34.3515625,
+      "nextGCMiB": 21.298669815063477,
+      "sysMiB": 69.9905014038086,
+      "totalAllocMiB": 166.33495330810547,
+      "goroutines": 18,
+      "objects": 0,
+      "clusters": 0,
+      "watchConnections": 0,
+      "tcpConnections": 1,
+      "openFDs": 11,
+      "numGC": 21,
+      "gcPauseTotalMs": 1.099832
+    },
+    {
+      "after": "empty-clusters",
+      "rssMiB": 14661.46875,
+      "cpuSeconds": 286.25,
+      "heapInuseMiB": 10400.28125,
+      "heapAllocMiB": 8546.192405700684,
+      "heapIdleMiB": 4922.25,
+      "heapReleasedMiB": 9.3046875,
+      "nextGCMiB": 17092.76194190979,
+      "sysMiB": 15767.716270446777,
+      "totalAllocMiB": 53249.872871398926,
+      "goroutines": 18,
+      "objects": 8000000,
+      "clusters": 500000,
+      "watchConnections": 0,
+      "tcpConnections": 1,
+      "openFDs": 11,
+      "numGC": 60,
+      "gcPauseTotalMs": 8.005078
+    },
+    {
+      "after": "after-reads",
+      "rssMiB": 0,
+      "cpuSeconds": 0,
+      "heapInuseMiB": 0,
+      "heapAllocMiB": 0,
+      "heapIdleMiB": 0,
+      "heapReleasedMiB": 0,
+      "nextGCMiB": 0,
+      "sysMiB": 0,
+      "totalAllocMiB": 0,
+      "goroutines": 0,
+      "objects": 0,
+      "clusters": 0,
+      "watchConnections": 0,
+      "tcpConnections": 0,
+      "openFDs": 0,
+      "numGC": 0,
+      "gcPauseTotalMs": 0
+    },
+    {
+      "after": "after-idle",
+      "rssMiB": 0,
+      "cpuSeconds": 0,
+      "heapInuseMiB": 0,
+      "heapAllocMiB": 0,
+      "heapIdleMiB": 0,
+      "heapReleasedMiB": 0,
+      "nextGCMiB": 0,
+      "sysMiB": 0,
+      "totalAllocMiB": 0,
+      "goroutines": 0,
+      "objects": 0,
+      "clusters": 0,
+      "watchConnections": 0,
+      "tcpConnections": 0,
+      "openFDs": 0,
+      "numGC": 0,
+      "gcPauseTotalMs": 0
+    }
+  ],
+  "success": false,
+  "failure": "Delete \"https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-\": dial tcp 127.0.0.1:16443: connect: connection refused"
+}

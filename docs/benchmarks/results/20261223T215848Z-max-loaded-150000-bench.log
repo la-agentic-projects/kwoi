@@ -1,0 +1,46 @@
+22:58:49 sample start                    rss=80.1MiB heap=12.7MiB goroutines=18 objects=0 clusters=0 watches=0 tcp=1 fds=11 cpu=0.2s
+22:58:58 phase cluster-create           8.75s ops=150000 errors=0 rate=17135.0/s 
+22:59:01 phase cluster-bootstrap-settled 12.38s ops=0 errors=0 rate=0.0/s nodes, namespaces, default ServiceAccounts/ConfigMaps
+22:59:02 sample empty-clusters           rss=4468.2MiB heap=3164.0MiB goroutines=18 objects=2400000 clusters=150000 watches=0 tcp=1 fds=11 cpu=78.4s
+23:01:31 phase workload-create          145.17s ops=2250000 errors=0 rate=15499.0/s p50=2.70ms p95=10.46ms p99=25.19ms 750000 workloads (Deployment+Service+ConfigMap), 3 replicas each
+23:07:04 phase workload-ready           478.74s ops=750000 errors=0 rate=1566.6/s all 750000 Deployments available (2250000 pods Ready), verified by LIST
+23:07:04 phase list-deployments-verify  0.00s ops=150000 errors=0 rate=0.0/s p50=3.56ms p95=9.48ms p99=18.05ms 
+23:07:54 sample workloads-ready          rss=14320.2MiB heap=15416.5MiB goroutines=20 objects=7650000 clusters=150000 watches=0 tcp=2 fds=12 cpu=4694.8s
+23:08:04 phase get                      10.00s ops=249140 errors=169691 rate=24914.0/s p50=0.97ms p95=4.94ms p99=9.07ms 
+23:08:04 phase list-pods                10.00s ops=82547 errors=55834 rate=8254.7/s p50=0.99ms p95=8.25ms p99=13.78ms 
+23:08:04 sample after-reads              rss=0.0MiB heap=0.0MiB goroutines=0 objects=0 clusters=0 watches=0 tcp=0 fds=0 cpu=0.0s
+23:08:04 phase watch-open               0.01s ops=1000 errors=1000 rate=73646.1/s p50=0.29ms p95=0.81ms p99=1.15ms 0 concurrent watches (LIST+WATCH deployments)
+23:08:04 sample watches-open             rss=0.0MiB heap=0.0MiB goroutines=0 objects=0 clusters=0 watches=0 tcp=0 fds=0 cpu=0.0s
+23:08:04 phase patch                    0.01s ops=1000 errors=1000 rate=75260.1/s p50=0.33ms p95=0.88ms p99=1.25ms 
+23:08:04 phase watch-delivery           0.01s ops=0 errors=0 rate=0.0/s client-observed latency from PATCH send to MODIFIED receipt; 0/1000 delivered
+23:08:14 phase idle                     10.00s ops=0 errors=0 rate=0.0/s server CPU 0.00% of one core while idle
+23:08:14 sample after-idle               rss=0.0MiB heap=0.0MiB goroutines=0 objects=0 clusters=0 watches=0 tcp=0 fds=0 cpu=0.0s
+23:08:14 FAILED: Delete "https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-": dial tcp 127.0.0.1:16443: connect: connection refused
+### Scenario `custom`: 150000 clusters, 750000 workloads x 3 replicas, 3 nodes/cluster
+
+Started 2026-12-23T21:58:49Z, result: **FAILED: Delete "https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-": dial tcp 127.0.0.1:16443: connect: connection refused**
+
+| Phase | Seconds | Ops | Errors | Ops/s | p50 ms | p95 ms | p99 ms | Note |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| cluster-create | 8.75 | 150000 | 0 | 17135 |  |  |  |  |
+| cluster-bootstrap-settled | 12.38 | 0 | 0 |  |  |  |  | nodes, namespaces, default ServiceAccounts/ConfigMaps |
+| workload-create | 145.17 | 2250000 | 0 | 15499 | 2.70 | 10.46 | 25.19 | 750000 workloads (Deployment+Service+ConfigMap), 3 replicas each |
+| workload-ready | 478.74 | 750000 | 0 | 1567 |  |  |  | all 750000 Deployments available (2250000 pods Ready), verified by LIST |
+| list-deployments-verify | 0.00 | 150000 | 0 |  | 3.56 | 9.48 | 18.05 |  |
+| get | 10.00 | 249140 | 169691 | 24914 | 0.97 | 4.94 | 9.07 |  |
+| list-pods | 10.00 | 82547 | 55834 | 8255 | 0.99 | 8.25 | 13.78 |  |
+| watch-open | 0.01 | 1000 | 1000 | 73646 | 0.29 | 0.81 | 1.15 | 0 concurrent watches (LIST+WATCH deployments) |
+| patch | 0.01 | 1000 | 1000 | 75260 | 0.33 | 0.88 | 1.25 |  |
+| watch-delivery | 0.01 | 0 | 0 |  |  |  |  | client-observed latency from PATCH send to MODIFIED receipt; 0/1000 delivered |
+| idle | 10.00 | 0 | 0 |  |  |  |  | server CPU 0.00% of one core while idle |
+
+| After | RSS MiB | Heap in use MiB | Goroutines | Objects | Clusters | Watches | TCP conns | FDs | CPU s (cumulative) | GCs | GC pause total ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| start | 80.1 | 12.7 | 18 | 0 | 0 | 0 | 1 | 11 | 0.2 | 23 | 1.0 |
+| empty-clusters | 4468.2 | 3164.0 | 18 | 2400000 | 150000 | 0 | 1 | 11 | 78.4 | 55 | 5.6 |
+| workloads-ready | 14320.2 | 15416.5 | 20 | 7650000 | 150000 | 0 | 2 | 12 | 4694.8 | 147 | 113.0 |
+| after-reads | 0.0 | 0.0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 | 0 | 0.0 |
+| watches-open | 0.0 | 0.0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 | 0 | 0.0 |
+| after-idle | 0.0 | 0.0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 | 0 | 0.0 |
+
+error: benchmark failed: Delete "https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-": dial tcp 127.0.0.1:16443: connect: connection refused

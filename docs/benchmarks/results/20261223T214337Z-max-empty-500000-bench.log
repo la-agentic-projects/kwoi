@@ -1,0 +1,30 @@
+22:43:38 sample start                    rss=86.7MiB heap=12.7MiB goroutines=18 objects=0 clusters=0 watches=0 tcp=1 fds=11 cpu=0.2s
+22:44:10 phase cluster-create           32.54s ops=500000 errors=0 rate=15368.0/s 
+22:44:21 phase cluster-bootstrap-settled 42.87s ops=0 errors=0 rate=0.0/s nodes, namespaces, default ServiceAccounts/ConfigMaps
+22:44:23 sample empty-clusters           rss=14661.5MiB heap=10400.3MiB goroutines=18 objects=8000000 clusters=500000 watches=0 tcp=1 fds=11 cpu=286.2s
+22:44:48 phase get                      10.00s ops=531717 errors=531717 rate=53171.7/s p50=0.69ms p95=2.00ms p99=3.11ms 
+22:44:48 phase list-pods                10.00s ops=177185 errors=177185 rate=17718.5/s p50=0.68ms p95=1.99ms p99=3.08ms 
+22:44:48 sample after-reads              rss=0.0MiB heap=0.0MiB goroutines=0 objects=0 clusters=0 watches=0 tcp=0 fds=0 cpu=0.0s
+22:44:58 phase idle                     10.00s ops=0 errors=0 rate=0.0/s server CPU 0.00% of one core while idle
+22:44:58 sample after-idle               rss=0.0MiB heap=0.0MiB goroutines=0 objects=0 clusters=0 watches=0 tcp=0 fds=0 cpu=0.0s
+22:44:58 FAILED: Delete "https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-": dial tcp 127.0.0.1:16443: connect: connection refused
+### Scenario `custom`: 500000 clusters, 0 workloads x 3 replicas, 3 nodes/cluster
+
+Started 2026-12-23T21:43:38Z, result: **FAILED: Delete "https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-": dial tcp 127.0.0.1:16443: connect: connection refused**
+
+| Phase | Seconds | Ops | Errors | Ops/s | p50 ms | p95 ms | p99 ms | Note |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| cluster-create | 32.54 | 500000 | 0 | 15368 |  |  |  |  |
+| cluster-bootstrap-settled | 42.87 | 0 | 0 |  |  |  |  | nodes, namespaces, default ServiceAccounts/ConfigMaps |
+| get | 10.00 | 531717 | 531717 | 53172 | 0.69 | 2.00 | 3.11 |  |
+| list-pods | 10.00 | 177185 | 177185 | 17718 | 0.68 | 1.99 | 3.08 |  |
+| idle | 10.00 | 0 | 0 |  |  |  |  | server CPU 0.00% of one core while idle |
+
+| After | RSS MiB | Heap in use MiB | Goroutines | Objects | Clusters | Watches | TCP conns | FDs | CPU s (cumulative) | GCs | GC pause total ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| start | 86.7 | 12.7 | 18 | 0 | 0 | 0 | 1 | 11 | 0.2 | 21 | 1.1 |
+| empty-clusters | 14661.5 | 10400.3 | 18 | 8000000 | 500000 | 0 | 1 | 11 | 286.2 | 60 | 8.0 |
+| after-reads | 0.0 | 0.0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 | 0 | 0.0 |
+| after-idle | 0.0 | 0.0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 | 0 | 0.0 |
+
+error: benchmark failed: Delete "https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-": dial tcp 127.0.0.1:16443: connect: connection refused

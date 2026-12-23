@@ -1,0 +1,32 @@
+22:45:27 sample start                    rss=87.4MiB heap=12.6MiB goroutines=18 objects=0 clusters=0 watches=0 tcp=1 fds=11 cpu=0.2s
+22:45:48 phase cluster-create           20.47s ops=350000 errors=0 rate=17101.0/s 
+22:45:55 phase cluster-bootstrap-settled 27.39s ops=0 errors=0 rate=0.0/s nodes, namespaces, default ServiceAccounts/ConfigMaps
+22:45:56 sample empty-clusters           rss=10196.6MiB heap=7320.2MiB goroutines=18 objects=5600000 clusters=350000 watches=0 tcp=1 fds=11 cpu=183.7s
+22:46:16 phase get                      10.00s ops=267618 errors=0 rate=26761.8/s p50=1.47ms p95=3.83ms p99=6.33ms 
+22:46:16 phase list-pods                10.00s ops=89218 errors=0 rate=8921.8/s p50=1.45ms p95=3.73ms p99=6.08ms 
+22:46:24 sample after-reads              rss=8332.6MiB heap=7596.2MiB goroutines=20 objects=5600000 clusters=350000 watches=0 tcp=2 fds=12 cpu=251.6s
+22:46:34 phase idle                     10.00s ops=0 errors=0 rate=0.0/s server CPU 1.90% of one core while idle
+22:46:35 sample after-idle               rss=8467.4MiB heap=7232.3MiB goroutines=20 objects=5600000 clusters=350000 watches=0 tcp=2 fds=12 cpu=259.7s
+22:46:35 phase cluster-delete           0.19s ops=350000 errors=0 rate=1890724.2/s 
+22:46:37 sample after-cleanup            rss=8472.1MiB heap=142.3MiB goroutines=20 objects=0 clusters=0 watches=0 tcp=2 fds=12 cpu=261.3s
+### Scenario `custom`: 350000 clusters, 0 workloads x 3 replicas, 3 nodes/cluster
+
+Started 2026-12-23T21:45:27Z, result: **success**
+
+| Phase | Seconds | Ops | Errors | Ops/s | p50 ms | p95 ms | p99 ms | Note |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| cluster-create | 20.47 | 350000 | 0 | 17101 |  |  |  |  |
+| cluster-bootstrap-settled | 27.39 | 0 | 0 |  |  |  |  | nodes, namespaces, default ServiceAccounts/ConfigMaps |
+| get | 10.00 | 267618 | 0 | 26762 | 1.47 | 3.83 | 6.33 |  |
+| list-pods | 10.00 | 89218 | 0 | 8922 | 1.45 | 3.73 | 6.08 |  |
+| idle | 10.00 | 0 | 0 |  |  |  |  | server CPU 1.90% of one core while idle |
+| cluster-delete | 0.19 | 350000 | 0 | 1890724 |  |  |  |  |
+
+| After | RSS MiB | Heap in use MiB | Goroutines | Objects | Clusters | Watches | TCP conns | FDs | CPU s (cumulative) | GCs | GC pause total ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| start | 87.4 | 12.6 | 18 | 0 | 0 | 0 | 1 | 11 | 0.2 | 21 | 0.9 |
+| empty-clusters | 10196.6 | 7320.2 | 18 | 5600000 | 350000 | 0 | 1 | 11 | 183.7 | 58 | 6.7 |
+| after-reads | 8332.6 | 7596.2 | 20 | 5600000 | 350000 | 0 | 2 | 12 | 251.6 | 59 | 7.2 |
+| after-idle | 8467.4 | 7232.3 | 20 | 5600000 | 350000 | 0 | 2 | 12 | 259.7 | 60 | 7.4 |
+| after-cleanup | 8472.1 | 142.3 | 20 | 0 | 0 | 0 | 2 | 12 | 261.3 | 61 | 8.0 |
+

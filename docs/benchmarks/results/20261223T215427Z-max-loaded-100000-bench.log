@@ -1,0 +1,48 @@
+22:54:28 sample start                    rss=85.9MiB heap=12.9MiB goroutines=18 objects=0 clusters=0 watches=0 tcp=1 fds=11 cpu=0.2s
+22:54:34 phase cluster-create           5.64s ops=100000 errors=0 rate=17720.4/s 
+22:54:36 phase cluster-bootstrap-settled 8.02s ops=0 errors=0 rate=0.0/s nodes, namespaces, default ServiceAccounts/ConfigMaps
+22:54:36 sample empty-clusters           rss=3058.0MiB heap=2127.8MiB goroutines=18 objects=1600000 clusters=100000 watches=0 tcp=1 fds=11 cpu=49.5s
+22:55:48 phase workload-create          68.70s ops=1500000 errors=0 rate=21834.5/s p50=2.52ms p95=5.59ms p99=7.87ms 500000 workloads (Deployment+Service+ConfigMap), 3 replicas each
+22:58:16 phase workload-ready           216.72s ops=500000 errors=0 rate=2307.2/s all 500000 Deployments available (1500000 pods Ready), verified by LIST
+22:58:16 phase list-deployments-verify  0.00s ops=100000 errors=0 rate=0.0/s p50=2.65ms p95=4.04ms p99=8.31ms 
+22:58:19 sample workloads-ready          rss=14390.4MiB heap=11749.4MiB goroutines=20 objects=5100000 clusters=100000 watches=0 tcp=2 fds=12 cpu=2383.2s
+22:58:29 phase get                      10.00s ops=186130 errors=0 rate=18613.0/s p50=2.28ms p95=3.23ms p99=4.36ms 
+22:58:29 phase list-pods                10.00s ops=61988 errors=0 rate=6198.8/s p50=3.23ms p95=4.54ms p99=6.04ms 
+22:58:33 sample after-reads              rss=13854.4MiB heap=11693.2MiB goroutines=20 objects=5100000 clusters=100000 watches=0 tcp=2 fds=12 cpu=2438.2s
+22:58:33 phase watch-open               0.06s ops=1000 errors=0 rate=16910.6/s p50=3.54ms p95=4.75ms p99=7.71ms 1000 concurrent watches (LIST+WATCH deployments)
+22:58:34 sample watches-open             rss=14639.4MiB heap=11700.6MiB goroutines=1020 objects=5100000 clusters=100000 watches=1000 tcp=2 fds=12 cpu=2447.0s
+22:58:34 phase patch                    0.10s ops=1000 errors=0 rate=9631.0/s p50=2.38ms p95=10.81ms p99=19.40ms 
+22:58:34 phase watch-delivery           0.10s ops=1000 errors=0 rate=9615.3/s p50=2.14ms p95=8.43ms p99=18.43ms client-observed latency from PATCH send to MODIFIED receipt; 1000/1000 delivered
+22:58:44 phase idle                     10.00s ops=0 errors=0 rate=0.0/s server CPU 4.80% of one core while idle
+22:58:45 sample after-idle               rss=14738.6MiB heap=11789.1MiB goroutines=22 objects=5100000 clusters=100000 watches=0 tcp=3 fds=13 cpu=2455.9s
+22:58:45 phase cluster-delete           0.04s ops=100000 errors=0 rate=2433509.4/s 
+22:58:47 sample after-cleanup            rss=14739.6MiB heap=1735.8MiB goroutines=22 objects=0 clusters=0 watches=0 tcp=3 fds=13 cpu=2457.9s
+### Scenario `custom`: 100000 clusters, 500000 workloads x 3 replicas, 3 nodes/cluster
+
+Started 2026-12-23T21:54:28Z, result: **success**
+
+| Phase | Seconds | Ops | Errors | Ops/s | p50 ms | p95 ms | p99 ms | Note |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| cluster-create | 5.64 | 100000 | 0 | 17720 |  |  |  |  |
+| cluster-bootstrap-settled | 8.02 | 0 | 0 |  |  |  |  | nodes, namespaces, default ServiceAccounts/ConfigMaps |
+| workload-create | 68.70 | 1500000 | 0 | 21835 | 2.52 | 5.59 | 7.87 | 500000 workloads (Deployment+Service+ConfigMap), 3 replicas each |
+| workload-ready | 216.72 | 500000 | 0 | 2307 |  |  |  | all 500000 Deployments available (1500000 pods Ready), verified by LIST |
+| list-deployments-verify | 0.00 | 100000 | 0 |  | 2.65 | 4.04 | 8.31 |  |
+| get | 10.00 | 186130 | 0 | 18613 | 2.28 | 3.23 | 4.36 |  |
+| list-pods | 10.00 | 61988 | 0 | 6199 | 3.23 | 4.54 | 6.04 |  |
+| watch-open | 0.06 | 1000 | 0 | 16911 | 3.54 | 4.75 | 7.71 | 1000 concurrent watches (LIST+WATCH deployments) |
+| patch | 0.10 | 1000 | 0 | 9631 | 2.38 | 10.81 | 19.40 |  |
+| watch-delivery | 0.10 | 1000 | 0 | 9615 | 2.14 | 8.43 | 18.43 | client-observed latency from PATCH send to MODIFIED receipt; 1000/1000 delivered |
+| idle | 10.00 | 0 | 0 |  |  |  |  | server CPU 4.80% of one core while idle |
+| cluster-delete | 0.04 | 100000 | 0 | 2433509 |  |  |  |  |
+
+| After | RSS MiB | Heap in use MiB | Goroutines | Objects | Clusters | Watches | TCP conns | FDs | CPU s (cumulative) | GCs | GC pause total ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| start | 85.9 | 12.9 | 18 | 0 | 0 | 0 | 1 | 11 | 0.2 | 22 | 1.0 |
+| empty-clusters | 3058.0 | 2127.8 | 18 | 1600000 | 100000 | 0 | 1 | 11 | 49.5 | 50 | 5.2 |
+| workloads-ready | 14390.4 | 11749.4 | 20 | 5100000 | 100000 | 0 | 2 | 12 | 2383.2 | 131 | 39.6 |
+| after-reads | 13854.4 | 11693.2 | 20 | 5100000 | 100000 | 0 | 2 | 12 | 2438.2 | 132 | 41.4 |
+| watches-open | 14639.4 | 11700.6 | 1020 | 5100000 | 100000 | 1000 | 2 | 12 | 2447.0 | 133 | 41.9 |
+| after-idle | 14738.6 | 11789.1 | 22 | 5100000 | 100000 | 0 | 3 | 13 | 2455.9 | 134 | 42.7 |
+| after-cleanup | 14739.6 | 1735.8 | 22 | 0 | 0 | 0 | 3 | 13 | 2457.9 | 135 | 43.2 |
+

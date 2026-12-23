@@ -33,6 +33,9 @@ Results: `results/*-argocd-stage<N>.json`, summary in [summary.md](summary.md).
 
 Profiles and before/after optimization results: [profiling.md](profiling.md).
 
+Largest scale on one machine (350,000 empty clusters; 125,000 clusters with 625,000
+workloads): [max-scale.md](max-scale.md).
+
 ## Reproduction
 
 ```bash

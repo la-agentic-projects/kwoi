@@ -1,0 +1,15 @@
+22:40:41 series empty, stages: 15000 30000 60000 120000 250000 500000 (kwoi version v0.4.0-1-g5458fb7, 18 CPUs, 64 GiB)
+22:40:42 stage 15000 clusters, 0 workloads (server pid 13592)
+22:41:07 stage 15000: PASS (peakRSSMiB=680 swapGrowthMiB=0, bench exit 0)
+22:41:07 stage 30000 clusters, 0 workloads (server pid 13752)
+22:41:34 stage 30000: PASS (peakRSSMiB=1237 swapGrowthMiB=0, bench exit 0)
+22:41:35 stage 60000 clusters, 0 workloads (server pid 13921)
+22:42:04 stage 60000: PASS (peakRSSMiB=2266 swapGrowthMiB=0, bench exit 0)
+22:42:05 stage 120000 clusters, 0 workloads (server pid 14098)
+22:42:42 stage 120000: PASS (peakRSSMiB=4368 swapGrowthMiB=0, bench exit 0)
+22:42:43 stage 250000 clusters, 0 workloads (server pid 14304)
+22:43:37 stage 250000: PASS (peakRSSMiB=8882 swapGrowthMiB=2, bench exit 0)
+22:43:38 stage 500000 clusters, 0 workloads (server pid 14609)
+22:44:59 stage 500000: FAIL abort=swap+2423MiB; bench: Delete "https://127.0.0.1:16443/kwoi/v1/clusters?prefix=bench-": dial tcp 127.0.0.1:16443: connect: connection refused; get: 531717 errors; list-pods: 177185 errors (peakRSSMiB=14751 swapGrowthMiB=2423
+abort=swap+2423MiB, bench exit 1)
+22:44:59 series empty ends at stage 500000
