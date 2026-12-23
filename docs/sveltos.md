@@ -206,6 +206,51 @@ scripts/e2e-argocd.sh sveltos-pull
 scripts/e2e-argocd.sh test -run 'TestSveltosPullMode$'
 ```
 
+## Agent grouping with sharding (measured, Enterprise, 2026-12-23)
+
+Agent grouping (`--agent-clusters-per-instance`, centralized agent mode, needs a Sveltos license
+granting `AgentGrouping` as Secret `sveltos-license` in `projectsveltos`) lets one
+`sveltos-agent` or `drift-detection-manager` serve several clusters instead of one each. Tried
+on the e2e environment with Sveltos chart 1.19.0, 50 KWOI clusters in namespace `grouping`,
+group size 10: 30 clusters without shard, 10 with `sharding.projectsveltos.io/key: shard-a`,
+10 with `shard-b`, and one ClusterProfile with `syncMode: ContinuousWithDriftDetection`.
+
+```yaml
+# helm upgrade projectsveltos projectsveltos/projectsveltos --version 1.19.0 -n projectsveltos -f values.yaml
+agent: {managementCluster: true}
+classifierManager: {manager: {extraArgsAgentMgmtCluster: {agent-clusters-per-instance: 10}}}
+addonController: {controller: {extraArgsAgentMgmtCluster: {agent-clusters-per-instance: 10}}}
+shardController:
+  manager:
+    extraArgsAgentMgmtCluster:
+      sveltos-agent-clusters-per-instance: 10
+      drift-detection-clusters-per-instance: 10
+```
+
+| | instances | grouped by | memory per instance (10 clusters) |
+|---|---:|---|---:|
+| `sveltos-agent-<ns-hash>-N` | 5 | namespace only: groups mix shards (group 2: 7 unsharded + 3 shard-a) | 241–252 MiB |
+| `drift-detection-<ns-hash>-N` | 3 + 1 + 1 | namespace and shard: unsharded 3 groups, shard-a and shard-b one each (label `agentgroup.projectsveltos.io/shard`) | 37–42 MiB |
+| addon-controller, classifier-manager, sc-manager, event-manager, hc-manager | 1 + 1 per shard | shard (shard-controller) | 62–96 MiB |
+
+Memory is the container working set from `crictl stats` in the kind node; the single-cluster
+`sveltos-agent` of the management cluster used 74 MiB. An ungrouped run for comparison was not
+done.
+
+- Membership is in a ConfigMap of the same name (`.data.members`); logs say
+  `"running in grouped mode"`. All 50 clusters were provisioned in 20 s, and drift (Deployment
+  scaled to 1) was reverted within 10–15 s in an unsharded, a shard-a and a shard-b cluster.
+- Moving a cluster to another shard (annotation changed from none to `shard-a`): nothing
+  happened until the next reconcile of the cluster (a drift). Then the shard-a addon-controller
+  took over and a new drift-detection group `…-dd97918a-1` was created for it (the shard-a group
+  was full), but the cluster also stayed in its old unsharded group: after 5 minutes both
+  drift-detection instances watched it and both reported the next drift. The drift was
+  corrected once, by the shard-a addon-controller. Clusters do not move between groups, as
+  documented; the stale old membership looks like a Sveltos defect.
+- `kubectl logs deploy/addon-controller-shard-a` can show the pod of the default
+  addon-controller: the shard Deployments select only `control-plane: addon-controller`, which
+  the default pod also carries. Read logs by pod name.
+
 ## Limitations relevant to Sveltos users
 
 - Features that require code running *inside* managed clusters need centralized agent mode
