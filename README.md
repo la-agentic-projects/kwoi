@@ -133,8 +133,25 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
 
 Argo CD, Flux and the Sveltos Addon Controller manage simulated clusters unmodified, each one
-registered like a real cluster with its own kubeconfig. With KWOI and Argo CD running in a kind
-cluster ([setup](docs/gitops.md#setup)), create clusters and add them to Argo CD:
+registered like a real cluster with its own kubeconfig:
+
+```mermaid
+flowchart LR
+  subgraph kind["kind management cluster"]
+    direction LR
+    engine["GitOps engine<br>Argo CD, Flux or Sveltos"]
+    subgraph kwoi["KWOI pod"]
+      direction TB
+      c1["cluster-00000"]
+      c2["cluster-00001"]
+      cn["… cluster-N"]
+    end
+  end
+  engine -- "one kubeconfig per cluster<br>kwoi.kwoi-system.svc:6443/clusters/NAME" --> kwoi
+```
+
+With KWOI and Argo CD running in a kind cluster ([setup](docs/gitops.md#setup)), create
+clusters and add them to Argo CD:
 
 ```bash
 kwoi create clusters --replicas 3                # cluster-00000 … cluster-00002

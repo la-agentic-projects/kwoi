@@ -3,21 +3,6 @@
 Argo CD, Flux and the Sveltos Addon Controller run unmodified in a kind cluster next to a
 single KWOI pod and register each simulated cluster like a real one, with its own kubeconfig.
 
-```mermaid
-flowchart LR
-  subgraph kind["kind management cluster"]
-    direction LR
-    engine["GitOps engine<br>Argo CD, Flux or Sveltos"]
-    subgraph kwoi["KWOI pod"]
-      direction TB
-      c1["cluster-00000"]
-      c2["cluster-00001"]
-      cn["… cluster-N"]
-    end
-  end
-  engine -- "one kubeconfig per cluster<br>kwoi.kwoi-system.svc:6443/clusters/NAME" --> kwoi
-```
-
 ## Setup
 
 All three engines run in the same kind setup. From a repository checkout (Docker, kind,
