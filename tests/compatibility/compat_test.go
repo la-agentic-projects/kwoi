@@ -488,6 +488,28 @@ func TestCompatibility(t *testing.T) {
 		}, []string{"updateStrategy", "revisionHistoryLimit", "rev1_status", "rev1_templateGeneration", "rev1_pods", "rev1_podLabels",
 			"rev1_podTolerations", "rev1_podAffinityPinned", "rev1_podGenerateName", "rev1_revisions", "rev2_status", "rev2_templateGeneration",
 			"rev2_pods", "rev2_podLabels", "rev2_podTolerations", "rev2_podAffinityPinned", "rev2_revisions"}},
+		{"pod for unknown scheduler", func(tg *target) result {
+			// No scheduler named kwoi-compat-none runs: the pod stays Pending, untouched (task 28).
+			r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/pods", jsonCT, fmt.Sprintf(`{"apiVersion":"v1","kind":"Pod","metadata":{"name":"unsched","namespace":%q},"spec":{"schedulerName":"kwoi-compat-none","containers":[{"name":"c","image":"nginx"}]}}`, tg.ns))
+			if r.Code != http.StatusCreated {
+				return r
+			}
+			time.Sleep(3 * time.Second)
+			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/pods/unsched", "", "")
+		}, []string{"spec.schedulerName", "spec.nodeName", "status.phase", "status.conditions"}},
+		{"replicationcontroller scale", func(tg *target) result {
+			r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/replicationcontrollers", jsonCT, fmt.Sprintf(`{"apiVersion":"v1","kind":"ReplicationController","metadata":{"name":"rc","namespace":%q},"spec":{"replicas":0,"selector":{"app":"rc"},"template":{"metadata":{"labels":{"app":"rc"}},"spec":{"containers":[{"name":"c","image":"nginx"}]}}}}`, tg.ns))
+			if r.Code != http.StatusCreated {
+				return r
+			}
+			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/replicationcontrollers/rc/scale", "", "")
+		}, []string{"kind", "apiVersion", "spec.replicas", "status.selector"}},
+		{"resourceslice field selector", func(tg *target) result {
+			return tg.do("GET", "/apis/resource.k8s.io/v1/resourceslices?fieldSelector=spec.nodeName%3Dnone%2Cspec.driver%3Dx%2Cspec.pool.name%3Dp", "", "")
+		}, []string{"kind", "items"}},
+		{"volumeattachment unknown field selector", func(tg *target) result {
+			return tg.do("GET", "/apis/storage.k8s.io/v1/volumeattachments?fieldSelector=spec.nodeName%3Dx", "", "")
+		}, nil},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
 		}, []string{"message"}},

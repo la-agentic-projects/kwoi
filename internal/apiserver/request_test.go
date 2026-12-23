@@ -69,12 +69,12 @@ func TestOpenAPIPruned(t *testing.T) {
 	if err := json.Unmarshal(oa.v2JSON, &doc); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"io.k8s.api.apps.v1.Deployment", "io.k8s.api.core.v1.Pod", "io.k8s.api.autoscaling.v1.Scale", "io.k8s.apimachinery.pkg.apis.meta.v1.Status"} {
+	for _, want := range []string{"io.k8s.api.apps.v1.Deployment", "io.k8s.api.core.v1.Pod", "io.k8s.api.autoscaling.v1.Scale", "io.k8s.apimachinery.pkg.apis.meta.v1.Status", "io.k8s.api.resource.v1.ResourceClaim"} {
 		if doc.Definitions[want] == nil {
 			t.Errorf("missing definition %s", want)
 		}
 	}
-	for _, unwanted := range []string{"io.k8s.api.flowcontrol.v1.FlowSchema", "io.k8s.api.resource.v1.ResourceClaim"} {
+	for _, unwanted := range []string{"io.k8s.api.flowcontrol.v1.FlowSchema", "io.k8s.api.resource.v1.ResourceClaimTemplate"} {
 		if doc.Definitions[unwanted] != nil {
 			t.Errorf("unserved definition kept: %s", unwanted)
 		}

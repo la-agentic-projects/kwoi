@@ -421,7 +421,7 @@ func TestConcurrentUpdates(t *testing.T) {
 func TestUnsupportedResourceAndVerbs(t *testing.T) {
 	_, rc := newCluster(t, 0)
 	cs, _ := clients(t, rc)
-	r := cs.CoreV1().RESTClient().Get().AbsPath("/api/v1/namespaces/default/replicationcontrollers").Do(ctx)
+	r := cs.CoreV1().RESTClient().Get().AbsPath("/api/v1/namespaces/default/podtemplates").Do(ctx)
 	if !apierrors.IsNotFound(r.Error()) {
 		t.Fatalf("unsupported resource: want 404, got %v", r.Error())
 	}

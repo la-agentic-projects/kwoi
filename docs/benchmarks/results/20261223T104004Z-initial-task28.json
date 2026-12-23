@@ -1,0 +1,284 @@
+{
+  "options": {
+    "scenario": "initial",
+    "prefix": "bench",
+    "clusters": 1000,
+    "nodesPerCluster": 3,
+    "workloads": 5000,
+    "replicas": 3,
+    "concurrency": 64,
+    "readDuration": 10000000000,
+    "watchClusters": 1000,
+    "idleDuration": 10000000000,
+    "steadyWait": 0,
+    "timeout": 1800000000000,
+    "cleanup": true,
+    "serverPID": 67067
+  },
+  "environment": {
+    "cpu": "Apple M5 Pro",
+    "goarch": "arm64",
+    "goos": "darwin",
+    "loadgenGoVersion": "go1.27.5",
+    "memoryGiB": "64",
+    "numCPU": "18",
+    "uname": "Darwin 27.0.0 arm64"
+  },
+  "started": "2026-12-23T10:40:04.955243Z",
+  "phases": [
+    {
+      "name": "cluster-create",
+      "seconds": 0.054966459,
+      "ops": 1000,
+      "errors": 0,
+      "opsPerSecond": 18192.912881653883
+    },
+    {
+      "name": "cluster-bootstrap-settled",
+      "seconds": 0.6617415,
+      "ops": 0,
+      "errors": 0,
+      "opsPerSecond": 0,
+      "note": "nodes, namespaces, default ServiceAccounts/ConfigMaps"
+    },
+    {
+      "name": "workload-create",
+      "seconds": 0.545533416,
+      "ops": 15000,
+      "errors": 0,
+      "opsPerSecond": 27496.02418488696,
+      "latency": {
+        "count": 15000,
+        "p50ms": 2.09,
+        "p95ms": 3.705,
+        "p99ms": 6.403,
+        "maxms": 10.433
+      },
+      "note": "5000 workloads (Deployment+Service+ConfigMap), 3 replicas each"
+    },
+    {
+      "name": "workload-ready",
+      "seconds": 2.21418775,
+      "ops": 5000,
+      "errors": 0,
+      "opsPerSecond": 2258.164421693689,
+      "note": "all 5000 Deployments available (15000 pods Ready), verified by LIST"
+    },
+    {
+      "name": "list-deployments-verify",
+      "seconds": 0,
+      "ops": 1000,
+      "errors": 0,
+      "opsPerSecond": 0,
+      "latency": {
+        "count": 1000,
+        "p50ms": 3.07,
+        "p95ms": 6.493,
+        "p99ms": 7.684,
+        "maxms": 8.871
+      }
+    },
+    {
+      "name": "get",
+      "seconds": 10,
+      "ops": 220270,
+      "errors": 0,
+      "opsPerSecond": 22027,
+      "latency": {
+        "count": 220270,
+        "p50ms": 1.914,
+        "p95ms": 2.88,
+        "p99ms": 3.567,
+        "maxms": 6.64
+      }
+    },
+    {
+      "name": "list-pods",
+      "seconds": 10,
+      "ops": 73126,
+      "errors": 0,
+      "opsPerSecond": 7312.6,
+      "latency": {
+        "count": 73126,
+        "p50ms": 2.758,
+        "p95ms": 3.894,
+        "p99ms": 4.994,
+        "maxms": 7.965
+      }
+    },
+    {
+      "name": "watch-open",
+      "seconds": 0.060278375,
+      "ops": 1000,
+      "errors": 0,
+      "opsPerSecond": 16589.697383182607,
+      "latency": {
+        "count": 1000,
+        "p50ms": 3.46,
+        "p95ms": 5.826,
+        "p99ms": 6.66,
+        "maxms": 7.585
+      },
+      "note": "1000 concurrent watches (LIST+WATCH deployments)"
+    },
+    {
+      "name": "patch",
+      "seconds": 0.100310375,
+      "ops": 1000,
+      "errors": 0,
+      "opsPerSecond": 9969.058534573318,
+      "latency": {
+        "count": 1000,
+        "p50ms": 2.297,
+        "p95ms": 6.788,
+        "p99ms": 8.337,
+        "maxms": 8.776
+      }
+    },
+    {
+      "name": "watch-delivery",
+      "seconds": 0.100406208,
+      "ops": 1000,
+      "errors": 0,
+      "opsPerSecond": 9959.543537387648,
+      "latency": {
+        "count": 1000,
+        "p50ms": 2.122,
+        "p95ms": 5.796,
+        "p99ms": 7.215,
+        "maxms": 7.465
+      },
+      "note": "client-observed latency from PATCH send to MODIFIED receipt; 1000/1000 delivered"
+    },
+    {
+      "name": "idle",
+      "seconds": 10,
+      "ops": 0,
+      "errors": 0,
+      "opsPerSecond": 0,
+      "note": "server CPU 0.00% of one core while idle"
+    },
+    {
+      "name": "cluster-delete",
+      "seconds": 0.000666542,
+      "ops": 1000,
+      "errors": 0,
+      "opsPerSecond": 1500280.5524633105
+    }
+  ],
+  "samples": [
+    {
+      "after": "start",
+      "rssMiB": 84.125,
+      "cpuSeconds": 0.2,
+      "heapInuseMiB": 12.6015625,
+      "heapAllocMiB": 10.447013854980469,
+      "totalAllocMiB": 170.84815979003906,
+      "goroutines": 18,
+      "objects": 0,
+      "clusters": 0,
+      "watchConnections": 0,
+      "tcpConnections": 1,
+      "openFDs": 11,
+      "numGC": 22,
+      "gcPauseTotalMs": 1.074587
+    },
+    {
+      "after": "empty-clusters",
+      "rssMiB": 157.375,
+      "cpuSeconds": 0.61,
+      "heapInuseMiB": 101.734375,
+      "heapAllocMiB": 87.77237701416016,
+      "totalAllocMiB": 423.5747756958008,
+      "goroutines": 18,
+      "objects": 16000,
+      "clusters": 1000,
+      "watchConnections": 0,
+      "tcpConnections": 1,
+      "openFDs": 11,
+      "numGC": 28,
+      "gcPauseTotalMs": 1.490878
+    },
+    {
+      "after": "workloads-ready",
+      "rssMiB": 511.53125,
+      "cpuSeconds": 16.74,
+      "heapInuseMiB": 295.125,
+      "heapAllocMiB": 218.3079833984375,
+      "totalAllocMiB": 5488.242515563965,
+      "goroutines": 20,
+      "objects": 51000,
+      "clusters": 1000,
+      "watchConnections": 0,
+      "tcpConnections": 2,
+      "openFDs": 12,
+      "numGC": 62,
+      "gcPauseTotalMs": 9.721838
+    },
+    {
+      "after": "after-reads",
+      "rssMiB": 511.765625,
+      "cpuSeconds": 48.14,
+      "heapInuseMiB": 214.5390625,
+      "heapAllocMiB": 139.15245819091797,
+      "totalAllocMiB": 10264.540603637695,
+      "goroutines": 20,
+      "objects": 51000,
+      "clusters": 1000,
+      "watchConnections": 0,
+      "tcpConnections": 2,
+      "openFDs": 12,
+      "numGC": 100,
+      "gcPauseTotalMs": 15.41263
+    },
+    {
+      "after": "watches-open",
+      "rssMiB": 511.765625,
+      "cpuSeconds": 48.39,
+      "heapInuseMiB": 224.4375,
+      "heapAllocMiB": 147.83048248291016,
+      "totalAllocMiB": 10289.315444946289,
+      "goroutines": 1020,
+      "objects": 51000,
+      "clusters": 1000,
+      "watchConnections": 1000,
+      "tcpConnections": 2,
+      "openFDs": 12,
+      "numGC": 101,
+      "gcPauseTotalMs": 15.454214
+    },
+    {
+      "after": "after-idle",
+      "rssMiB": 515.9375,
+      "cpuSeconds": 49,
+      "heapInuseMiB": 314.5,
+      "heapAllocMiB": 236.51615142822266,
+      "totalAllocMiB": 10457.42692565918,
+      "goroutines": 22,
+      "objects": 51000,
+      "clusters": 1000,
+      "watchConnections": 0,
+      "tcpConnections": 3,
+      "openFDs": 13,
+      "numGC": 103,
+      "gcPauseTotalMs": 16.069923
+    },
+    {
+      "after": "after-cleanup",
+      "rssMiB": 515.9375,
+      "cpuSeconds": 49.05,
+      "heapInuseMiB": 53.125,
+      "heapAllocMiB": 19.515846252441406,
+      "totalAllocMiB": 10457.472206115723,
+      "goroutines": 22,
+      "objects": 0,
+      "clusters": 0,
+      "watchConnections": 0,
+      "tcpConnections": 3,
+      "openFDs": 13,
+      "numGC": 104,
+      "gcPauseTotalMs": 16.165673
+    }
+  ],
+  "success": true
+}

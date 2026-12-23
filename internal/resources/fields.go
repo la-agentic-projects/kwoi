@@ -6,6 +6,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -55,6 +56,15 @@ func FieldSet(obj runtime.Object, namespaced bool) fields.Set {
 		s["type"] = o.Type
 	case *appsv1.ReplicaSet:
 		s["status.replicas"] = strconv.Itoa(int(o.Status.Replicas))
+	case *corev1.ReplicationController:
+		s["status.replicas"] = strconv.Itoa(int(o.Status.Replicas))
+	case *resourcev1.ResourceSlice:
+		s["spec.nodeName"] = ""
+		if o.Spec.NodeName != nil {
+			s["spec.nodeName"] = *o.Spec.NodeName
+		}
+		s["spec.driver"] = o.Spec.Driver
+		s["spec.pool.name"] = o.Spec.Pool.Name
 	case *batchv1.Job:
 		s["status.successful"] = strconv.Itoa(int(o.Status.Succeeded))
 	}

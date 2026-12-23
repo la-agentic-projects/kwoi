@@ -1,4 +1,4 @@
-# Task 28: External scheduler support (opt-in per pod)
+# Task 28: External scheduler support (opt-in per pod) (done)
 
 ## Objective
 Let a real kube-scheduler schedule selected pods of a simulated cluster (ADR 0019), and leave
@@ -37,3 +37,11 @@ Code, tests, docs/compatibility.md rows, a short guide.
 
 ## Non-goals
 Simulating CSI or DRA behavior for the new types; resource-aware simulated scheduling.
+
+## Outcome (2026-12-23)
+Done as scoped. Pods for another scheduler get no status from KWOI (kind writes none either;
+reference scenario "pod for unknown scheduler"). Cost: the types are allocated lazily per
+cluster; 1,000/5,000 benchmark against the previous commit: RSS of 1,000 empty clusters
+156.2 → 157.4 MiB, GET/LIST p99 and rollout time unchanged
+(`docs/benchmarks/results/20261223T1040*-initial-task28*`). Clients that watch every type
+(Argo CD without resource inclusions) open 9 more watches per cluster.

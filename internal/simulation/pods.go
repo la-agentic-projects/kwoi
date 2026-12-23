@@ -134,6 +134,9 @@ func (e *Engine) syncPod(k key) error {
 	e.steps.forget(k)
 	switch step {
 	case stepUnscheduled:
+		if !forDefaultScheduler(pod) {
+			return nil // left to the scheduler it names; Pending as in a real cluster
+		}
 		return e.schedule(k, pod)
 	case stepTerminating:
 		zero := int64(0)
@@ -449,6 +452,12 @@ func (e *Engine) schedule(k key, pod *corev1.Pod) error {
 		return p, nil
 	})
 	return err
+}
+
+// forDefaultScheduler reports whether the simulated scheduler is responsible for a pod: like
+// kube-scheduler, it only binds pods whose spec.schedulerName names it (task 28, ADR 0019).
+func forDefaultScheduler(p *corev1.Pod) bool {
+	return p.Spec.SchedulerName == "" || p.Spec.SchedulerName == corev1.DefaultSchedulerName
 }
 
 func nodeFits(n *corev1.Node, p *corev1.Pod) bool {

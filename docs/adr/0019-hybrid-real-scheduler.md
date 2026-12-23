@@ -1,6 +1,6 @@
 # ADR 0019: Hybrid profile "real scheduler" (evaluated: go, opt-in per pod)
 
-Status: Accepted (2026-12-23, task 24); implementation: task 28
+Status: Accepted (2026-12-23, task 24); implemented in task 28 (docs/hybrid.md)
 
 ## Context
 SPECIFICATION §24 lists a real scheduler as a hybrid profile. KWOI's simulated scheduler

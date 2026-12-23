@@ -68,11 +68,13 @@ works locally without setup). Tested with client-go, kubectl and Argo CD.
 
 Served (one version each): core/v1 namespaces, nodes, pods, services, endpoints, configmaps,
 secrets, serviceaccounts, events, persistentvolumes, persistentvolumeclaims, limitranges,
-resourcequotas; apps/v1 deployments, replicasets, statefulsets, daemonsets,
+resourcequotas, replicationcontrollers; apps/v1 deployments, replicasets, statefulsets, daemonsets,
 controllerrevisions; batch/v1 jobs, cronjobs; networking.k8s.io/v1 ingresses, ingressclasses,
 networkpolicies; discovery.k8s.io/v1 endpointslices; rbac.authorization.k8s.io/v1 (4 types);
 coordination.k8s.io/v1 leases; policy/v1 poddisruptionbudgets; autoscaling/v2
-horizontalpodautoscalers; storage.k8s.io/v1 storageclasses; scheduling.k8s.io/v1
+horizontalpodautoscalers; storage.k8s.io/v1 storageclasses, csinodes, csidrivers,
+csistoragecapacities, volumeattachments; resource.k8s.io/v1 deviceclasses, resourceclaims,
+resourceslices, devicetaintrules; scheduling.k8s.io/v1
 priorityclasses; admissionregistration.k8s.io/v1 mutatingwebhookconfigurations,
 validatingwebhookconfigurations (with kube-apiserver's webhook defaults; reference-tested).
 
@@ -108,7 +110,7 @@ HPA).
 |---|---|
 | Node | Created per cluster config; status (capacity, allocatable, conditions Ready, addresses, nodeInfo) set once. **No heartbeats/Leases.** Unreachable nodes (workload faults, below): conditions Unknown, `unreachable` taints, pods NotReady and evicted. |
 | Pod | Pending → scheduled (PodScheduled) → Running (containers running, IPs, startTime) → Ready, with configurable delays; deterministic failure probability → CrashLoopBackOff with exponential back-off (restartPolicy Always/OnFailure) or Failed (Never); failing image pulls → ErrImagePull/ImagePullBackOff (below). Graceful deletion honoured with configurable termination delay. New pods get the default not-ready/unreachable NoExecute tolerations (300 s, `--default-toleration-seconds`), like kube-apiserver's DefaultTolerationSeconds admission. Init containers, probes, resource accounting not simulated. |
-| Scheduler | Ready nodes, `spec.unschedulable` unless the `unschedulable` taint is tolerated, nodeSelector, required node affinity (matchExpressions on labels, matchFields `metadata.name`), NoSchedule/NoExecute taints vs tolerations; deterministic hash choice. Preferred affinity, pod (anti-)affinity, topology spread, resource requests/capacity are **not** evaluated. `spec.schedulerName` is ignored: pods for another scheduler are bound too, where a real cluster leaves them Pending (task 28; running the real kube-scheduler against a simulated cluster: ADR 0019). |
+| Scheduler | Ready nodes, `spec.unschedulable` unless the `unschedulable` taint is tolerated, nodeSelector, required node affinity (matchExpressions on labels, matchFields `metadata.name`), NoSchedule/NoExecute taints vs tolerations; deterministic hash choice. Preferred affinity, pod (anti-)affinity, topology spread, resource requests/capacity are **not** evaluated. Only pods for `default-scheduler` (or without `schedulerName`) are bound; pods for another scheduler stay Pending until that scheduler binds them, as in a real cluster (reference-tested). Running the real kube-scheduler for such pods: docs/hybrid.md. |
 | ReplicaSet | Creates/deletes pods to match replicas; status replicas/ready/available (minReadySeconds)/observedGeneration. |
 | Deployment | New ReplicaSet per template (pod-template-hash computed like kube-controller-manager, identical value in the reference comparison), RollingUpdate (maxSurge/maxUnavailable) and Recreate, rollback detection, revision annotations, revisionHistoryLimit cleanup, conditions Available/Progressing incl. ProgressDeadlineExceeded, paused. Proportional scaling during rollouts is simplified. |
 | Namespace | Default ServiceAccount + `kube-root-ca.crt`; deletion → Terminating, content deleted, finalizer removed. |
@@ -119,6 +121,7 @@ HPA).
 | StatefulSet | Simulated (task 27, below): ordered pods `<set>-<ordinal>`, claims from volumeClaimTemplates, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
 | PersistentVolumeClaim | Pending claims are bound at once as if provisioned (`volumeName` `pvc-<uid>`, capacity, bind annotations, provisioner annotations when the named StorageClass exists); no PersistentVolume object is created. Simulated clusters have no default StorageClass, so `storageClassName` stays as given (kind sets `standard`). |
 | CronJob, HPA, PDB, Ingress, PV | Stored only (no controller): their status is not populated. |
+| ReplicationController, CSI and DRA types | Stored only, so a real kube-scheduler can run against a simulated cluster (task 28): no pods are created for ReplicationControllers (`/scale` works), nothing attaches volumes or allocates claims. Field selectors as kube-apiserver: replicationcontrollers `status.replicas`, resourceslices `spec.nodeName`, `spec.driver`, `spec.pool.name`. Reference-tested (scale, field selectors). |
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
 | Events (core/v1 Event) | Stored; the simulator does not emit Events. |
 

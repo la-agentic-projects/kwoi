@@ -655,8 +655,13 @@ func (x *reqCtx) toScale(o *storage.Object) (*autoscalingv1.Scale, error) {
 		sc.Status.Replicas = int32(r.Int())
 	}
 	if sel := spec.FieldByName("Selector"); sel.IsValid() && !sel.IsNil() {
-		if s, err := metav1.LabelSelectorAsSelector(sel.Interface().(*metav1.LabelSelector)); err == nil {
-			sc.Status.Selector = s.String()
+		switch s := sel.Interface().(type) {
+		case *metav1.LabelSelector:
+			if ls, err := metav1.LabelSelectorAsSelector(s); err == nil {
+				sc.Status.Selector = ls.String()
+			}
+		case map[string]string: // ReplicationController
+			sc.Status.Selector = labels.SelectorFromSet(s).String()
 		}
 	}
 	return sc, nil

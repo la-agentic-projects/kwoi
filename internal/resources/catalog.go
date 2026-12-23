@@ -103,6 +103,7 @@ var supported = []struct {
 	{gv("", "v1", "persistentvolumeclaims"), false},
 	{gv("", "v1", "limitranges"), false},
 	{gv("", "v1", "resourcequotas"), false},
+	{gv("", "v1", "replicationcontrollers"), true}, // stored only (kube-scheduler lists it)
 	{gv("apps", "v1", "deployments"), true},
 	{gv("apps", "v1", "replicasets"), true},
 	{gv("apps", "v1", "statefulsets"), true},
@@ -122,6 +123,15 @@ var supported = []struct {
 	{gv("policy", "v1", "poddisruptionbudgets"), true},
 	{gv("autoscaling", "v2", "horizontalpodautoscalers"), false},
 	{gv("storage.k8s.io", "v1", "storageclasses"), false},
+	// Stored only, for kube-scheduler's informers (task 28, ADR 0019): no CSI or DRA behavior.
+	{gv("storage.k8s.io", "v1", "csinodes"), false},
+	{gv("storage.k8s.io", "v1", "csidrivers"), false},
+	{gv("storage.k8s.io", "v1", "csistoragecapacities"), false},
+	{gv("storage.k8s.io", "v1", "volumeattachments"), false},
+	{gv("resource.k8s.io", "v1", "deviceclasses"), true},
+	{gv("resource.k8s.io", "v1", "resourceclaims"), false},
+	{gv("resource.k8s.io", "v1", "resourceslices"), true},
+	{gv("resource.k8s.io", "v1", "devicetaintrules"), true},
 	{gv("scheduling.k8s.io", "v1", "priorityclasses"), false},
 	{gv("apiextensions.k8s.io", "v1", "customresourcedefinitions"), true},
 	// Stored only: KWOI never calls admission webhooks (charts install these alongside CRDs).
