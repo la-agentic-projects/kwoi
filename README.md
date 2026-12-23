@@ -131,7 +131,8 @@ brew install --cask kwoi
 curl -fsSL https://raw.githubusercontent.com/la-agentic-projects/kwoi/main/scripts/install.sh | sh
 ```
 
-When a newer release exists, `kwoi` prints a short notice after a command with the matching
+When a newer release exists, `kwoi` prints a short notice after a command (also after errors,
+help and `--version`) with the matching
 upgrade command (`brew upgrade --cask kwoi` or the install script). It checks GitHub at most once
 a day, never for `kwoi serve`, development builds, CI or non-interactive output; turn it off with
 `KWOI_NO_UPDATE_NOTIFIER=1`.

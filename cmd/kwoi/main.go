@@ -36,10 +36,50 @@ import (
 var version = "dev"
 
 func main() {
-	if err := rootCmd().Execute(); err != nil {
+	root := rootCmd()
+	// Update notice like the gh/claude CLIs (internal/update): checked at most once a day in
+	// the background while the command runs, printed after it, also after an error, help or
+	// --version (cobra skips its post-run hooks there).
+	var updates *update.Checker
+	if checksUpdates(root, os.Args[1:]) && update.Enabled(version, os.Getenv, update.StderrIsTerminal()) {
+		updates = update.NewChecker(version)
+		updates.Start(context.Background())
+	}
+	err := root.Execute()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
+	}
+	if updates != nil {
+		exe, _ := os.Executable()
+		if msg := updates.Notice(time.Second, update.UpgradeHint(exe)); msg != "" {
+			fmt.Fprint(os.Stderr, msg)
+		}
+	}
+	if err != nil {
 		os.Exit(1)
 	}
+}
+
+// checksUpdates reports whether the command args select gets an update notice: not the
+// long-running server and not shell completion (scripts and the completion protocol).
+func checksUpdates(root *cobra.Command, args []string) bool {
+	if len(args) > 0 && strings.HasPrefix(args[0], "__complete") { // cobra's hidden completion protocol
+		return false
+	}
+	// cobra adds its help and completion commands inside Execute; add them now to find them
+	// (both calls are idempotent).
+	root.InitDefaultHelpCmd()
+	root.InitDefaultCompletionCmd(args...)
+	cmd, _, err := root.Find(args)
+	if err != nil || cmd == nil {
+		return true // unknown command: cobra prints an error, the notice still helps
+	}
+	for c := cmd; c != nil; c = c.Parent() {
+		if n := c.Name(); n == "serve" || n == "completion" {
+			return false
+		}
+	}
+	return true
 }
 
 var dataDir string
@@ -53,26 +93,6 @@ func rootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       version,
-	}
-	// Update notice after a command, like the gh/claude CLIs (internal/update): at most one
-	// check per day, never for `serve`, development builds, CI or non-interactive stderr.
-	var updates *update.Checker
-	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
-		if cmd.Name() == "serve" || strings.HasPrefix(cmd.Name(), "__complete") ||
-			!update.Enabled(version, os.Getenv, update.StderrIsTerminal()) {
-			return
-		}
-		updates = update.NewChecker(version)
-		updates.Start(context.Background())
-	}
-	root.PersistentPostRun = func(*cobra.Command, []string) {
-		if updates == nil {
-			return
-		}
-		exe, _ := os.Executable()
-		if msg := updates.Notice(time.Second, update.UpgradeHint(exe)); msg != "" {
-			fmt.Fprint(os.Stderr, msg)
-		}
 	}
 	root.PersistentFlags().StringVar(&dataDir, "data-dir", adminclient.DefaultDataDir(), "directory with CA and admin credentials ($KWOI_DATA_DIR)")
 	create := &cobra.Command{Use: "create", Short: "Create simulated clusters"}

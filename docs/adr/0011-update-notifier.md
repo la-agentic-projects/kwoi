@@ -15,7 +15,11 @@ without disturbing scripts, CI or the long-running server.
   (`<UserCacheDir>/kwoi/update-check.json`, atomic write). A failed check is cached as well, so
   offline machines do not retry on every run.
 - The check starts in the background before the command; afterwards the CLI waits at most 1 s
-  for it and otherwise uses the cached result. The notice goes to stderr.
+  for it and otherwise uses the cached result. The notice goes to stderr, also after a failed
+  command, help (`kwoi`) and `--version`. It is wired in `main()` around `Execute()`, not in
+  cobra's persistent pre/post-run hooks: cobra skips those for help, `--version` and failed
+  commands, so v0.2.0 and v0.3.0 showed the notice only after successful commands and, when a
+  command failed fast, exited before the check had written its cache (fixed 2026-12-23).
 - Upgrade hint by install method: binary resolved into a Homebrew `Caskroom/kwoi/` →
   `brew upgrade --cask kwoi`; otherwise the install script, with `KWOI_INSTALL_DIR` set to the
   binary's directory unless it is `/usr/local/bin`.
