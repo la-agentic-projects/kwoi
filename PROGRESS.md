@@ -86,7 +86,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 - `make test-compatibility`: 44/44 match against kind v1.37.0 (incl. CRDs, default tolerations, image
   pull failure + progress deadline, Jobs, DaemonSets, StatefulSets, Deployment hash) on 2026-12-23; CI ran the previous 32-scenario set green.
 - Argo CD, Flux and Sveltos quick examples (now docs/gitops.md, with `kwoi` instead of `bin/kwoi`) executed on a fresh kind cluster (2026-12-22).
-- README split (2026-12-23): README keeps overview, quick start, comparison and links; details in docs/install.md, docs/cli.md, docs/gitops.md, docs/testing-with-kwoi.md, docs/development.md.
+- README split (2026-12-23): README keeps overview, quick start, KWOK comparison, use cases, an Argo CD sneak peek, limitations and links; details in docs/install.md, docs/cli.md, docs/gitops.md, docs/testing-with-kwoi.md, docs/development.md.
 - (2026-12-23) `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 17/17 pass (incl. CRD app, outage,
   503 scenario, workload failures, Jobs/hooks, DaemonSets, StatefulSets, hostname routing, mixed fleet; failure checks require a failing sync operation of the
   new revision).

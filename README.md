@@ -21,7 +21,8 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#how-it-works">How it works</a> ·
+  <a href="#gitops-integrations">GitOps</a> ·
+  <a href="#limitations">Limitations</a> ·
   <a href="#learn-more">Docs</a> ·
   <a href="docs/benchmarks/">Benchmarks</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -94,21 +95,51 @@ or [break them on purpose](docs/cli.md#failure-scenarios).
 | Pods | run | run | status only | status only |
 | Best at | realistic local clusters | isolated tenants | many nodes per cluster | many clusters |
 
-On one MacBook, Argo CD deploying podinfo to every cluster managed 100 KWOK clusters and
-3,000 KWOI clusters before the 47 GiB container VM was full
-([measurements](docs/testing-with-kwoi.md#kwok-and-kwoi-at-scale)).
+Use KWOK when exact API server behavior matters or when 10 to 50 clusters are enough. Use KWOI when the number of clusters is the problem.
+
+Measured on one MacBook (47 GiB container VM), Argo CD without limits deploying podinfo alone, or podinfo with kube-prometheus-stack, External Secrets and cert-manager ("4 apps"), to every cluster through ApplicationSets ("VM full" = less than 4 GiB left):
+
+| | KWOK | KWOI |
+|---|---|---|
+| Memory per spoke cluster, 1 app / 4 apps | ~325 MiB / ~950 MiB | ~1.3 MiB / ~7 MiB live heap |
+| Clusters reached, 1 app (podinfo) | 100 (105: VM full) | 3,000 (4,000: VM full) |
+| Clusters reached, 4 apps | emergency stop at 34 | 100, all 400 Applications Synced |
+| First limit | spoke API servers | the Argo CD controller (26 GiB at 3,000 clusters with 1 app) |
+
+![Most clusters on one MacBook by applications per cluster, KWOK vs KWOI](docs/benchmarks/kwok-vs-kwoi.svg)
+
+Details, Argo CD sizing (OOMKilled points, sharding) and deviations: [docs/benchmarks/kwok-comparison.md](docs/benchmarks/kwok-comparison.md). The same clusters managed by Argo CD, Flux and Sveltos, with resources per 10 clusters: [docs/benchmarks/gitops-comparison.md](docs/benchmarks/gitops-comparison.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-when-to-use.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-when-to-use.png#gh-dark-mode-only" width="32" align="top" alt=""> When to use KWOI
 
+KWOI fits when one controller manages many clusters through the Kubernetes API.
+
 | Fit | Use case |
 |---|---|
-| ✅ Great | Scaling GitOps hubs such as Argo CD, Flux or Sveltos |
+| ✅ Great | Scaling GitOps hubs such as Argo CD, Flux, or Sveltos in centralized agent mode |
 | ✅ Great | Testing your own multi-cluster operators, locally or in CI |
-| ❌ Not a fit | Checking whether your application works: pods never really run |
+| ✅ Great | Comparing versions, sharding and settings under the same load |
+| 🟡 Partial | Capacity planning: calibrate against real control planes first |
+| 🟡 Partial | MultiKueue: worker admission must be simulated |
+| 🟡 Partial | Crossplane: only providers that target Kubernetes clusters |
+| ❌ Not a fit | Checking whether your application works |
+| ❌ Not a fit | Tools that need agents running inside each cluster |
+| ❌ Not a fit | Real network, storage or runtime performance |
 | ❌ Not a fit | Single-cluster tests: use kind or KWOK |
 
-All use cases, how to read the results and the limitations:
-[docs/testing-with-kwoi.md](docs/testing-with-kwoi.md).
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
+
+Argo CD, Flux and the Sveltos Addon Controller manage simulated clusters unmodified, each one
+registered like a real cluster with its own kubeconfig. With KWOI and Argo CD running in a kind
+cluster ([setup](docs/gitops.md#setup)), create clusters and add them to Argo CD:
+
+```bash
+kwoi create clusters --replicas 3                # cluster-00000 … cluster-00002
+kwoi argocd clusters | kubectl apply -f -        # one Argo CD cluster Secret per cluster
+```
+
+Argo CD now lists three more clusters and syncs Applications to them like to real ones. Flux,
+Sveltos and deploying apps: [docs/gitops.md](docs/gitops.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-how-it-works.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-how-it-works.png#gh-dark-mode-only" width="32" align="top" alt=""> How it works
 
@@ -142,6 +173,25 @@ All clusters share one API server and one simulation engine. Pods, Deployments, 
 DaemonSets and StatefulSets move through realistic status transitions, and idle clusters cost
 almost nothing: resource use follows objects, watches and activity, not the number of clusters.
 
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-limitations.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-limitations.png#gh-dark-mode-only" width="32" align="top" alt=""> Limitations
+
+KWOI is a test simulator, not a Kubernetes distribution:
+
+- no RBAC (any valid cluster token is admin)
+- no admission webhooks
+- no schema validation for custom resources
+- no container execution, logs and exec are not real
+- Jobs complete (or fail, with `--pod-failure-rate` or the `pod-failure` scenario) after
+  `--job-pod-duration`, so Argo CD hooks and Helm hook Jobs finish, but their commands do not run.
+  Charts that rely on what a Job produces, e.g. certificates or Secrets, must be adapted.
+  Example kube-prometheus-stack: turn off the admission-webhook certgen Job
+  (`prometheusOperator.admissionWebhooks.enabled=false`, `patch.enabled=false`, `tls.enabled=false`);
+  see [examples/argocd/stack/applicationsets.yaml](examples/argocd/stack/applicationsets.yaml)
+- Volumes are simulated: PersistentVolumeClaims are bound without PersistentVolume objects,
+  and nothing is stored in them
+
+See [docs/compatibility.md](docs/compatibility.md) for details.
+
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-cli.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cli.png#gh-dark-mode-only" width="32" align="top" alt=""> Learn more
 
 | Topic | |
@@ -149,7 +199,7 @@ almost nothing: resource use follows objects, watches and activity, not the numb
 | [Installation](docs/install.md) | Homebrew, install script, source, container image, update notice |
 | [CLI reference](docs/cli.md) | All commands, failure scenarios, lifecycle rules |
 | [GitOps integrations](docs/gitops.md) | Argo CD, Flux and Sveltos against simulated clusters |
-| [Testing with KWOI](docs/testing-with-kwoi.md) | Use cases, interpreting results, limitations |
+| [Testing with KWOI](docs/testing-with-kwoi.md) | Interpreting results, recommended test workflow |
 | [Compatibility](docs/compatibility.md) | Supported Kubernetes API surface and deviations |
 | [Benchmarks](docs/benchmarks/) | Measured results up to 15,000 clusters |
 | [Architecture](ARCHITECTURE.md) | Design overview, decisions in [docs/adr/](docs/adr/) |
