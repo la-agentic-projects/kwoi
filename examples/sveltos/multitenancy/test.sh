@@ -11,7 +11,6 @@ EX=examples/sveltos/multitenancy
 K="kubectl --context $MGMT"
 KS="kubectl --context $SHARED"
 KB="kubectl --context kind-kwoi-mt-b"
-blocked=0
 fails=0
 
 check() { # check ID DESCRIPTION EXPECTED OBSERVED
@@ -109,9 +108,8 @@ profile Profile p-all tenant-a tenant-a 'env: sim' tenant-a app-a | sed 's/match
 check L1-4 "Profile in tenant-a selecting all clusters: ClusterSummaries for tenant-a's 10 simulated clusters" 10 \
   "$(count tenant-a projectsveltos.io/profile-name=p-all 10)"
 check L1-5 "... and none for the 11 clusters of tenant-b" 0 "$(count tenant-b projectsveltos.io/profile-name=p-all 0)"
-s=$(wait_status tenant-a projectsveltos.io/profile-name=p-all Provisioned=10)
-if [ "$s" = Provisioned=10 ]; then echo "PASS L1-4b tenant-a deploys to its own simulated clusters: $s"
-else echo "BLOCKED L1-4b tenant-a deploys to its own simulated clusters: $s, $(failure_of tenant-a projectsveltos.io/profile-name=p-all | cut -c1-120) (RoleRequest needs the TokenRequest API, which KWOI does not serve)"; blocked=$((blocked + 1)); fi
+check L1-4b "tenant-a deploys to its own simulated clusters (credentials from RoleRequest tenant-a-clusters)" Provisioned=10 \
+  "$(wait_status tenant-a projectsveltos.io/profile-name=p-all Provisioned=10)"
 
 # Referencing another tenant's ConfigMap: Sveltos reads policyRefs impersonating the tenant.
 profile ClusterProfile cp-steal - tenant-a 'shared: "true"' tenant-b app-b | $TA apply -f - >/dev/null
@@ -239,5 +237,5 @@ for sa in sveltos-agent-manager drift-detection-manager addon-controller; do
 done
 
 [ "${KEEP:-0}" = 1 ] || cleanup
-echo "== $fails failed, $blocked blocked"
+echo "== $fails failed"
 exit "$fails"

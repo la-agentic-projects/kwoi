@@ -8,7 +8,7 @@ has no RBAC), a second controller shard and drift detection.
 
 ```bash
 SVELTOS_LICENSE_FILE=/path/sveltos-license.yaml scripts/sveltos-multitenancy.sh setup
-scripts/sveltos-multitenancy.sh test     # PASS / FAIL / BLOCKED per check
+scripts/sveltos-multitenancy.sh test     # PASS / FAIL per check
 scripts/sveltos-multitenancy.sh audit    # Secrets read per pod, from the kube-apiserver audit log
 scripts/sveltos-multitenancy.sh down
 ```
@@ -59,7 +59,7 @@ flowchart LR
 | Profiles with `syncMode: ContinuousWithDriftDetection` | drift-detection instances run, grouped per namespace and shard |
 | tenant-a, tenant-b: ServiceAccount `admin`, Role in its namespace (Profiles, ConfigMaps, read SveltosClusters/ClusterSummaries), ClusterRole for ClusterProfiles and `get namespaces` | tenant admins as Sveltos describes them |
 | ValidatingAdmissionPolicy `tenant-profile-labels` | a tenant's (Cluster)Profile must carry `projectsveltos.io/serviceaccount-name/-namespace` of the tenant itself; without the labels Sveltos treats a profile as a platform-admin profile |
-| 10 KWOI clusters per tenant, registered by the platform in the tenant namespace | full isolation, many clusters |
+| 10 KWOI clusters per tenant, registered by the platform in the tenant namespace with hostname routing (`kwoi kubeconfig --routing host`: Sveltos rejects a RoleRequest for a kubeconfig whose server URL has a path) | full isolation, many clusters |
 | `real-b` (kind, in tenant-b) and RoleRequests `tenant-{a,b}-clusters` (selector `tenant`) | full isolation on a cluster that enforces RBAC |
 | `shared` (kind, in platform), RoleRequests `tenant-{a,b}` with a Role in the tenant's namespace there | tenants sharing a cluster |
 | kube-apiserver audit log (Secrets, tenant actions) | what components and tenants actually read |
@@ -69,7 +69,7 @@ impersonation), so RBAC and the admission policy see the tenant.
 
 ## Results
 
-`scripts/sveltos-multitenancy.sh test`: 33 PASS, 0 FAIL, 1 BLOCKED.
+`scripts/sveltos-multitenancy.sh test`: 34 PASS, 0 FAIL.
 
 **Layer 1, management cluster (what a tenant admin can do)**
 
@@ -82,7 +82,7 @@ impersonation), so RBAC and the admission policy see the tenant.
 | ClusterProfile of tenant-a without the labels / with tenant-b's labels | denied by the ValidatingAdmissionPolicy |
 | tenant-b deploys to its real cluster with a Profile | Provisioned, ConfigMap present |
 | tenant-a ClusterProfile (own labels) selecting tenant-b's real cluster | Failed: no credentials for that cluster (`no configuration has been provided`, tenant-a has no RoleRequest there); tenant-b's ConfigMap untouched |
-| tenant-a deploys to its own **simulated** clusters | **BLOCKED**: the RoleRequest fails with `the server could not find the requested resource`; it needs the TokenRequest API (`serviceaccounts/token`), which KWOI does not serve |
+| tenant-a deploys to its own **simulated** clusters | Provisioned on all 10, with the credentials of RoleRequest `tenant-a-clusters` (ServiceAccount `projectsveltos/tenant-a--admin` and its ClusterRole created in each simulated cluster; needs TokenRequest, served since ADR 0024) |
 
 **Layer 2, shared real cluster (what a tenant can do in a managed cluster)**
 
@@ -153,7 +153,7 @@ flowchart TB
 | **Namespace** of the SveltosCluster | which tenant a cluster belongs to: Profiles, kubeconfig Secret, RoleRequest credentials; agent groups never cross it | yes, enforced by RBAC and by Sveltos reading as the tenant |
 | **Shard** (`sharding.projectsveltos.io/key`) | which controller set reconciles the cluster, across all namespaces; drift-detection groups are split by it | no: load distribution, same ServiceAccounts, same rights |
 | **Agent group size** (`agent-clusters-per-instance`) | how many clusters of one namespace (and shard for drift-detection) share one agent pod | no: resource consumption; all instances share one identity |
-| **RoleRequest** | which credentials a tenant gets for which clusters, and their RBAC there | yes, in the managed cluster (needs real RBAC and the TokenRequest API) |
+| **RoleRequest** | which credentials a tenant gets for which clusters, and their RBAC there | yes, in the managed cluster (needs RBAC there: real clusters only) |
 | **ValidatingAdmissionPolicy** (platform's own) | that a tenant's ClusterProfile is processed as that tenant | yes, without it a tenant ClusterProfile without labels runs with Sveltos' rights |
 
 ## What this means
@@ -172,7 +172,8 @@ flowchart TB
   all agent instances share one identity that may read every Secret. The agents read only
   their own members' kubeconfigs, but that is behavior, not an enforced boundary. Whoever
   controls namespace `projectsveltos` controls all tenants.
-- **KWOI**: simulated clusters cover the management-side checks at scale. Checks that need RBAC
-  in the managed cluster need real clusters (KWOI accepts every valid token as admin), and
-  tenant credentials through RoleRequest need the TokenRequest API, which KWOI does not serve
-  yet.
+- **KWOI**: simulated clusters cover the management-side checks and the whole deployment path
+  of tenants (RoleRequest, tenant credentials, Profiles) at scale. They cannot check isolation
+  *inside* a managed cluster: KWOI has no RBAC, the tenant ServiceAccount created by a
+  RoleRequest can do everything in a simulated cluster. Use real clusters for that layer, as the
+  lab does with `shared` and `real-b`.

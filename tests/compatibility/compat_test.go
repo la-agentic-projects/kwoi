@@ -61,6 +61,17 @@ func (t *target) do(method, path, contentType, body string) result {
 	return r
 }
 
+// withToken returns a target that authenticates with a bearer token only (no client certificate).
+func (t *target) withToken(token string) *target {
+	rc := rest.AnonymousClientConfig(t.rc)
+	rc.BearerToken = token
+	tr, err := rest.TransportFor(rc)
+	if err != nil {
+		panic(err)
+	}
+	return &target{name: t.name, rc: rc, http: &http.Client{Transport: tr, Timeout: 30 * time.Second}, ns: t.ns}
+}
+
 func field(m map[string]any, path ...string) any {
 	var cur any = m
 	for _, p := range path {
@@ -510,6 +521,63 @@ func TestCompatibility(t *testing.T) {
 		{"volumeattachment unknown field selector", func(tg *target) result {
 			return tg.do("GET", "/apis/storage.k8s.io/v1/volumeattachments?fieldSelector=spec.nodeName%3Dx", "", "")
 		}, nil},
+		{"tokenrequest defaults", func(tg *target) result {
+			if r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts", jsonCT, `{"apiVersion":"v1","kind":"ServiceAccount","metadata":{"name":"tok"}}`); r.Code != http.StatusCreated {
+				return r
+			}
+			r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{}}`)
+			if tok, _ := lookup(r.Fields, []string{"status", "token"}).(string); tok != "" {
+				// the token authenticates (discovery is allowed for every authenticated user)
+				r.Fields["withToken"] = tg.withToken(tok).do("GET", "/api", "", "").Code
+				r.Fields["withForgedToken"] = tg.withToken(tok[:len(tok)-4]+"AAAA").do("GET", "/api", "", "").Code
+			}
+			return r
+		}, []string{"kind", "apiVersion", "metadata.name", "spec.audiences", "spec.expirationSeconds", "spec.boundObjectRef", "withToken", "withForgedToken"}},
+		{"tokenrequest short expiration", func(tg *target) result {
+			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"spec":{"expirationSeconds":60}}`)
+		}, []string{"message", "details.kind"}},
+		{"tokenrequest too long expiration", func(tg *target) result {
+			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"spec":{"expirationSeconds":5000000000}}`)
+		}, []string{"message"}},
+		{"tokenrequest custom audience", func(tg *target) result {
+			r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"spec":{"audiences":["vault"]}}`)
+			if tok, _ := lookup(r.Fields, []string{"status", "token"}).(string); tok != "" {
+				r.Fields["withToken"] = tg.withToken(tok).do("GET", "/api", "", "").Code // not for the API server
+			}
+			return r
+		}, []string{"spec.audiences", "withToken"}},
+		{"tokenrequest missing serviceaccount", func(tg *target) result {
+			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/nope/token", jsonCT, `{}`)
+		}, []string{"message", "details.kind"}},
+		{"tokenrequest bound to missing secret", func(tg *target) result {
+			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"spec":{"boundObjectRef":{"kind":"Secret","apiVersion":"v1","name":"nope"}}}`)
+		}, []string{"message"}},
+		{"tokenrequest bound to configmap", func(tg *target) result {
+			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"spec":{"boundObjectRef":{"kind":"ConfigMap","apiVersion":"v1","name":"c1"}}}`)
+		}, []string{"message"}},
+		{"tokenrequest bound uid mismatch", func(tg *target) result {
+			if r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/secrets", jsonCT, `{"apiVersion":"v1","kind":"Secret","metadata":{"name":"bs"}}`); r.Code != http.StatusCreated {
+				return r
+			}
+			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"spec":{"boundObjectRef":{"kind":"Secret","name":"bs","uid":"00000000-0000-0000-0000-000000000000"}}}`)
+		}, []string{"message"}},
+		{"tokenrequest bound to secret, secret deleted", func(tg *target) result {
+			r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/serviceaccounts/tok/token", jsonCT, `{"spec":{"boundObjectRef":{"kind":"Secret","name":"bs"}}}`)
+			tok, _ := lookup(r.Fields, []string{"status", "token"}).(string)
+			if tok == "" {
+				return r
+			}
+			r.Fields["before"] = tg.withToken(tok).do("GET", "/api", "", "").Code
+			tg.do("DELETE", "/api/v1/namespaces/"+tg.ns+"/secrets/bs", "", "")
+			// kube-apiserver caches successful token authentications for 10 s, KWOI checks every
+			// request: compare the state reached within 15 s.
+			for start := time.Now(); time.Since(start) < 15*time.Second; time.Sleep(500 * time.Millisecond) {
+				if r.Fields["eventually"] = tg.withToken(tok).do("GET", "/api", "", "").Code; r.Fields["eventually"] == http.StatusUnauthorized {
+					break
+				}
+			}
+			return r
+		}, []string{"spec.boundObjectRef.kind", "before", "eventually"}},
 		{"unknown resource", func(tg *target) result {
 			return tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/unicorns", "", "")
 		}, []string{"message"}},

@@ -62,7 +62,8 @@ works locally without setup). Tested with client-go, kubectl and Argo CD.
 | `pods/log` | Returns one synthetic line (no containers run). |
 | `pods/binding`, `pods/eviction` | Supported (eviction ignores PodDisruptionBudgets). |
 | `namespaces/finalize` | Supported. |
-| `pods/exec`, `attach`, `portforward`, `proxy`, `services/proxy`, `nodes/proxy`, `serviceaccounts/token`, `ephemeralcontainers`, `resize` | **Not supported** (404/405). `serviceaccounts/token` (TokenRequest) is needed by Sveltos `RoleRequest` for tenant credentials ([sveltos-multitenancy.md](sveltos-multitenancy.md)). |
+| `serviceaccounts/token` (TokenRequest) | Supported (ADR 0024), compared with kind: defaults, expiration limits, bound Pod/Secret/Node, errors. Tokens authenticate on the issuing cluster while the ServiceAccount and bound object exist. **Deviation:** invalid immediately after deletion (kube-apiserver: up to 10 s, authentication cache). No RS256/JWKS, no TokenReview, no legacy token Secrets. |
+| `pods/exec`, `attach`, `portforward`, `proxy`, `services/proxy`, `nodes/proxy`, `ephemeralcontainers`, `resize` | **Not supported** (404/405). |
 
 ## Resources
 
@@ -336,4 +337,7 @@ time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012).
 
 ## Security
 
-Bearer token per cluster; no RBAC, no admission webhooks, no audit. Test environments only.
+Bearer token per cluster, plus ServiceAccount tokens from TokenRequest (ADR 0024); no RBAC
+(every accepted token has full access to its cluster), no admission webhooks, no audit. Test
+environments only. Consequence: a simulated cluster cannot check isolation *inside* a managed
+cluster (e.g. a tenant limited to its namespace); use a real cluster for that.

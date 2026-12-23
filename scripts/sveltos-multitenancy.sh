@@ -79,7 +79,7 @@ EOF
     for i in $(seq 0 $((N - 1))); do
       n=$(printf 't%s-%05d' "$t" "$i")
       shard=""; [ "$i" -ge $((N / 2)) ] && shard=shard-a
-      register "tenant-$t" "$n" "tenant: $t" "$(bin/kwoi kubeconfig "$n")" "$shard"
+      register "tenant-$t" "$n" "tenant: $t" "$(bin/kwoi kubeconfig "$n" --routing host)" "$shard"
     done
   done
   # The shared real cluster, registered by the platform; reachable over the kind Docker network.

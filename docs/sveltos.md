@@ -366,7 +366,9 @@ with and without shards (as grouping behavior; see below for RBAC).
   `*.*` get, list, watch for `sveltos-agent-manager`; all 12 sveltos-agent pods share one
   account and all 12 drift-detection pods the other. Whether a Sveltos option narrows this was
   not tested. What the agents actually read, and how tenants are isolated end to end:
-  [sveltos-multitenancy.md](sveltos-multitenancy.md).
+  [sveltos-multitenancy.md](sveltos-multitenancy.md). Tenant credentials through `RoleRequest`
+  work on simulated clusters registered with `kwoi kubeconfig NAME --routing host` (Sveltos
+  rejects a server URL with a path).
 
 ```mermaid
 flowchart LR

@@ -77,7 +77,7 @@ func (s *Server) serveCluster(w http.ResponseWriter, r *http.Request, name, path
 		writeError(rec, apierrors.NewServiceUnavailable(fmt.Sprintf("cluster %q is unavailable (simulated outage)", name)))
 		return
 	}
-	if !isPublicPath(path) && !c.Authenticate(bearer(r)) {
+	if !isPublicPath(path) && !s.authenticate(c, bearer(r)) {
 		writeError(rec, apierrors.NewUnauthorized("Unauthorized"))
 		return
 	}

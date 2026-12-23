@@ -143,7 +143,7 @@ var supported = []struct {
 var unstructuredGroups = map[string]bool{"apiextensions.k8s.io": true}
 
 // Subresources implemented by the API server (others are hidden from discovery).
-var implementedSubresources = map[string]bool{"status": true, "scale": true, "log": true, "binding": true, "eviction": true}
+var implementedSubresources = map[string]bool{"status": true, "scale": true, "log": true, "binding": true, "eviction": true, "token": true}
 
 func gv(g, v, r string) schema.GroupVersionResource {
 	return schema.GroupVersionResource{Group: g, Version: v, Resource: r}

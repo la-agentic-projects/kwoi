@@ -200,7 +200,7 @@ almost nothing: resource use follows objects, watches and activity, not the numb
 
 KWOI is a test simulator, not a Kubernetes distribution:
 
-- no RBAC (any valid cluster token is admin)
+- no RBAC (any valid token of a cluster, including ServiceAccount tokens, is admin)
 - no admission webhooks
 - no schema validation for custom resources
 - no container execution, logs and exec are not real

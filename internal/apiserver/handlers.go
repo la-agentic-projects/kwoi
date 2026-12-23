@@ -433,6 +433,8 @@ func (x *reqCtx) create() error {
 		return x.bind()
 	case "eviction":
 		return x.evict()
+	case "token":
+		return x.tokenRequest()
 	case "":
 	default:
 		return apierrors.NewMethodNotSupported(x.res.GVR.GroupResource(), "POST")
