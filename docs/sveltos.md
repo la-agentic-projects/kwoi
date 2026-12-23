@@ -360,8 +360,13 @@ with and without shards (as grouping behavior; see below for RBAC).
 - **Not a security boundary by itself:** all grouped instances run with the shared
   ServiceAccounts `sveltos-agent-manager` and `drift-detection-manager`, and
   `kubectl auth can-i get secrets` is `yes` for them in group-a, group-b and `grouping`. The
-  separation is by configuration of each instance; RBAC does not enforce it. Whether a Sveltos
-  option narrows this was not tested.
+  separation is by configuration of each instance; RBAC does not enforce it. Both accounts are
+  bound only through ClusterRoleBindings (no RoleBinding per namespace): `kubectl auth can-i
+  --list -n group-b` shows `secrets` with create, get, list, update and watch for both, and
+  `*.*` get, list, watch for `sveltos-agent-manager`; all 12 sveltos-agent pods share one
+  account and all 12 drift-detection pods the other. Whether a Sveltos option narrows this was
+  not tested. What an agent actually reads would need kube-apiserver audit logs of the
+  management cluster (not enabled in the e2e kind cluster).
 
 ```mermaid
 flowchart LR
