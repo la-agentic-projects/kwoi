@@ -65,15 +65,15 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 
 ## Test status (2026-12-23, local macOS arm64 and GitHub Actions)
 
-- `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 26); CI green for
-  f252681 (task 17).
+- `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 27); CI green for
+  3b8a0b9 (task 26).
 - pre-commit hooks pass on all files; `packaging.yaml` (GoReleaser snapshot, install.sh, cask on
   macOS, Docker) pass for 25d95f4.
-- `make test-compatibility`: 43/43 match against kind v1.37.0 (incl. CRDs, default tolerations, image
-  pull failure + progress deadline, Jobs, DaemonSets, Deployment hash) on 2026-12-23; CI ran the previous 32-scenario set green.
+- `make test-compatibility`: 44/44 match against kind v1.37.0 (incl. CRDs, default tolerations, image
+  pull failure + progress deadline, Jobs, DaemonSets, StatefulSets, Deployment hash) on 2026-12-23; CI ran the previous 32-scenario set green.
 - Argo CD, Flux and Sveltos README quick examples executed on a fresh kind cluster (2026-12-22).
-- (2026-12-23) `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 14/14 pass (incl. CRD app, outage,
-  503 scenario, workload failures, Jobs/hooks, DaemonSets; failure checks require a failing sync operation of the
+- (2026-12-23) `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 15/15 pass (incl. CRD app, outage,
+  503 scenario, workload failures, Jobs/hooks, DaemonSets, StatefulSets; failure checks require a failing sync operation of the
   new revision).
 - (2026-12-17) Argo CD scale: stages 1 (1/1), 2 (10/50), 3 (100/500), 4 (1,000/5,000, with scale-tuning.yaml) all Synced+Healthy.
 
