@@ -343,7 +343,70 @@ drift-detection `fa89778b-1` and `6125ef48-1`) and both were provisioned. Drift 
 after 15 s; the group-a instance logged none and tenant A was not touched.
 
 No group crossed a namespace in this run, so the namespace boundary held for both agents,
-with and without shards.
+with and without shards (as grouping behavior; see below for RBAC).
+
+### Who is responsible for what (two-tenant setup)
+
+- **Namespace = tenant = group boundary.** Every grouped agent instance is started for exactly
+  one namespace (`--cluster-namespace=group-a`) and serves only clusters of that namespace
+  (members in its ConfigMap). Two tenants never share an agent pod, even with the same cluster
+  name.
+- **Shard = which controller set reconciles.** A load-distribution setting, not a tenant
+  boundary: `addon-controller-shard-a` handles the shard-a clusters of group-a, group-b and
+  `grouping` alike. For drift-detection it is an extra split inside a namespace (one group per
+  namespace and shard); sveltos-agent ignores it.
+- **Group size = how many clusters of one namespace (and, for drift-detection, one shard)
+  share a pod.**
+- **Not a security boundary by itself:** all grouped instances run with the shared
+  ServiceAccounts `sveltos-agent-manager` and `drift-detection-manager`, and
+  `kubectl auth can-i get secrets` is `yes` for them in group-a, group-b and `grouping`. The
+  separation is by configuration of each instance; RBAC does not enforce it. Whether a Sveltos
+  option narrows this was not tested.
+
+```mermaid
+flowchart LR
+  subgraph CTRL["Controllers: shard decides who reconciles"]
+    direction TB
+    cdef["default set<br>addon-controller<br>classifier-manager"]
+    csa["shard-a set<br>addon-controller-shard-a<br>classifier-manager-shard-a"]
+  end
+
+  subgraph NA["namespace group-a = tenant A"]
+    direction LR
+    ka0["ga 0-14 + tenant-x<br>no shard"]
+    ka1["ga 15-19<br>shard-a"]
+    aA["sveltos-agent<br>fa89778b-0, -1, -2"]
+    dA0["drift-detection<br>fa89778b-0, -1"]
+    dA1["drift-detection<br>a8147231-0"]
+  end
+
+  subgraph NB["namespace group-b = tenant B"]
+    direction LR
+    kb0["gb 0-14 + tenant-x<br>no shard"]
+    kb1["gb 15-19<br>shard-a"]
+    aB["sveltos-agent<br>6125ef48-0, -1, -2"]
+    dB0["drift-detection<br>6125ef48-0, -1"]
+    dB1["drift-detection<br>5bbaa8bc-0"]
+  end
+
+  cdef -- reconciles --> ka0
+  cdef -- reconciles --> kb0
+  csa -- reconciles --> ka1
+  csa -- reconciles --> kb1
+
+  ka0 -. "watched by" .-> aA
+  ka1 -. "watched by" .-> aA
+  ka0 -. "watched by" .-> dA0
+  ka1 -. "watched by" .-> dA1
+
+  kb0 -. "watched by" .-> aB
+  kb1 -. "watched by" .-> aB
+  kb0 -. "watched by" .-> dB0
+  kb1 -. "watched by" .-> dB1
+```
+
+Agent pods are drawn inside the namespace they serve; they run in `projectsveltos`. Namespace
+`grouping` from the first run is set up the same way and left out of the diagram.
 
 ## Limitations relevant to Sveltos users
 
