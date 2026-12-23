@@ -210,7 +210,7 @@ func serveCmd() *cobra.Command {
 	f.StringVar(&cfgFile, "config", "", "Simulation configuration file")
 	f.StringVar(&logLevel, "log-level", "info", "log level (debug, info, warn, error)")
 	f.StringVar(&memLimit, "memory-limit", "", "Go soft memory limit, e.g. 4Gi (trades GC CPU for lower peak RSS; like GOMEMLIMIT)")
-	f.BoolVar(&uiOn, "ui", false, "serve the read-only web UI (open it with `kwoi ui`)")
+	f.BoolVar(&uiOn, "ui", false, "serve the read-only web UI (open it with: kwoi ui)")
 	f.StringVar(&uiListen, "ui-listen", "127.0.0.1:6480", "web UI listen address (implies --ui; the UI has no authentication, keep it on loopback)")
 	f.IntVar(&initial, "clusters", 0, "number of clusters (cluster-00000...) to create at startup")
 	f.IntVar(&cfg.ClusterDefaults.Nodes, "default-nodes", cfg.ClusterDefaults.Nodes, "default nodes per cluster")
