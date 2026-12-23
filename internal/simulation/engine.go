@@ -74,10 +74,12 @@ const (
 	ctrlJob           // batch/v1 Job (task 25)
 	ctrlDaemonSet     // apps/v1 DaemonSet (task 26)
 	ctrlPodGC         // pods bound to a deleted node (PodGC gcOrphaned)
+	ctrlStatefulSet   // apps/v1 StatefulSet (task 27)
+	ctrlPVC           // simulated volume provisioning (task 27)
 	numCtrls
 )
 
-var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job", "daemonset", "podgc"}
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job", "daemonset", "podgc", "statefulset", "pvc"}
 
 // key identifies a unit of work. Keys are de-duplicated by the queue.
 type key struct {
@@ -98,6 +100,7 @@ type Engine struct {
 	log   *slog.Logger
 
 	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds, jobs, daemonsets, revisions *resources.Resource
+	statefulsets, pvcs, storageclasses                                                                                          *resources.Resource
 
 	steps stepTracker
 	wg    sync.WaitGroup
@@ -123,10 +126,13 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 		replicasets: c.MustGVR("apps", "v1", "replicasets"), deployments: c.MustGVR("apps", "v1", "deployments"),
 		services: c.MustGVR("", "v1", "services"), serviceaccounts: c.MustGVR("", "v1", "serviceaccounts"),
 		configmaps: c.MustGVR("", "v1", "configmaps"), crds: c.MustGVR("apiextensions.k8s.io", "v1", "customresourcedefinitions"),
-		jobs:       c.MustGVR("batch", "v1", "jobs"),
-		daemonsets: c.MustGVR("apps", "v1", "daemonsets"),
-		revisions:  c.MustGVR("apps", "v1", "controllerrevisions"),
-		steps:      stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
+		jobs:           c.MustGVR("batch", "v1", "jobs"),
+		daemonsets:     c.MustGVR("apps", "v1", "daemonsets"),
+		revisions:      c.MustGVR("apps", "v1", "controllerrevisions"),
+		statefulsets:   c.MustGVR("apps", "v1", "statefulsets"),
+		pvcs:           c.MustGVR("", "v1", "persistentvolumeclaims"),
+		storageclasses: c.MustGVR("storage.k8s.io", "v1", "storageclasses"),
+		steps:          stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
 	}
 	for i := ctrl(0); i < numCtrls; i++ {
 		e.procOK[i] = metrics.SimEvents.WithLabelValues(ctrlNames[i], "ok")
@@ -194,6 +200,8 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 			e.add(key{c: c, kind: ctrlJob, ns: o.Namespace, name: ref.Name})
 		} else if ref != nil && ref.Kind == "DaemonSet" {
 			e.add(key{c: c, kind: ctrlDaemonSet, ns: o.Namespace, name: ref.Name})
+		} else if ref != nil && ref.Kind == "StatefulSet" {
+			e.add(key{c: c, kind: ctrlStatefulSet, ns: o.Namespace, name: ref.Name})
 		}
 	case e.replicasets.ID:
 		if ev.Type != watch.Deleted {
@@ -219,6 +227,14 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 	case e.daemonsets.ID:
 		if ev.Type != watch.Deleted {
 			e.add(key{c: c, kind: ctrlDaemonSet, ns: o.Namespace, name: o.Name})
+		}
+	case e.statefulsets.ID:
+		if ev.Type != watch.Deleted {
+			e.add(key{c: c, kind: ctrlStatefulSet, ns: o.Namespace, name: o.Name})
+		}
+	case e.pvcs.ID:
+		if ev.Type != watch.Deleted {
+			e.add(key{c: c, kind: ctrlPVC, ns: o.Namespace, name: o.Name})
 		}
 	case e.namespaces.ID:
 		if ev.Type != watch.Deleted {
@@ -295,6 +311,10 @@ func (e *Engine) process(k key) error {
 		return e.syncDaemonSet(k)
 	case ctrlPodGC:
 		return e.syncOrphanedPods(k)
+	case ctrlStatefulSet:
+		return e.syncStatefulSet(k)
+	case ctrlPVC:
+		return e.syncPVC(k)
 	}
 	return nil
 }

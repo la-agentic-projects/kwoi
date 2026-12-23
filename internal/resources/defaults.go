@@ -97,6 +97,40 @@ func Default(obj runtime.Object) {
 		if o.Spec.RevisionHistoryLimit == nil {
 			o.Spec.RevisionHistoryLimit = ptr(int32(10))
 		}
+		if o.Spec.UpdateStrategy.Type == appsv1.RollingUpdateStatefulSetStrategyType {
+			ru := o.Spec.UpdateStrategy.RollingUpdate
+			if ru == nil {
+				ru = &appsv1.RollingUpdateStatefulSetStrategy{}
+				o.Spec.UpdateStrategy.RollingUpdate = ru
+			}
+			if ru.Partition == nil {
+				ru.Partition = ptr(int32(0))
+			}
+			if ru.MaxUnavailable == nil {
+				v := intstr.FromInt32(1)
+				ru.MaxUnavailable = &v
+			}
+		}
+		if o.Spec.PersistentVolumeClaimRetentionPolicy == nil {
+			o.Spec.PersistentVolumeClaimRetentionPolicy = &appsv1.StatefulSetPersistentVolumeClaimRetentionPolicy{}
+		}
+		if p := o.Spec.PersistentVolumeClaimRetentionPolicy; p.WhenDeleted == "" {
+			p.WhenDeleted = appsv1.RetainPersistentVolumeClaimRetentionPolicyType
+		}
+		if p := o.Spec.PersistentVolumeClaimRetentionPolicy; p.WhenScaled == "" {
+			p.WhenScaled = appsv1.RetainPersistentVolumeClaimRetentionPolicyType
+		}
+		for i := range o.Spec.VolumeClaimTemplates {
+			t := &o.Spec.VolumeClaimTemplates[i]
+			t.APIVersion, t.Kind = "v1", "PersistentVolumeClaim"
+			if t.Spec.VolumeMode == nil {
+				m := corev1.PersistentVolumeFilesystem
+				t.Spec.VolumeMode = &m
+			}
+			if t.Status.Phase == "" {
+				t.Status.Phase = corev1.ClaimPending
+			}
+		}
 		defaultPodSpec(&o.Spec.Template.Spec)
 	case *appsv1.DaemonSet:
 		if o.Spec.UpdateStrategy.Type == "" {

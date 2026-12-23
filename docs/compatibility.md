@@ -107,7 +107,9 @@ HPA).
 | Service | ClusterIP/NodePort allocated synthetically (collisions not checked). No Endpoints/EndpointSlices generated. |
 | Job | Simulated (task 25, below): pods from the template, completion after `jobPodDuration`, status and conditions as kube-controller-manager v1.37. |
 | DaemonSet | Simulated (task 26, below): one pod per eligible node, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
-| StatefulSet, CronJob, HPA, PDB, Ingress, PVC/PV | Stored only (no controller): their status is not populated. |
+| StatefulSet | Simulated (task 27, below): ordered pods `<set>-<ordinal>`, claims from volumeClaimTemplates, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
+| PersistentVolumeClaim | Pending claims are bound at once as if provisioned (`volumeName` `pvc-<uid>`, capacity, bind annotations, provisioner annotations when the named StorageClass exists); no PersistentVolume object is created. Simulated clusters have no default StorageClass, so `storageClassName` stays as given (kind sets `standard`). |
+| CronJob, HPA, PDB, Ingress, PV | Stored only (no controller): their status is not populated. |
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
 | Events (core/v1 Event) | Stored; the simulator does not emit Events. |
 
@@ -175,6 +177,26 @@ status, ControllerRevision names and data before and after a template update, al
 
 Not simulated: the failed-pod back-off before deleting a failed daemon pod, Events, hash
 collisions (`collisionCount` is kept but never increased).
+
+### StatefulSets (task 27)
+
+The StatefulSet controller follows kube-controller-manager v1.37's StatefulSet controller with
+the MaxUnavailableStatefulSet behavior kind runs (compared in `tests/compatibility`: defaults,
+pod names, labels, hostname/subdomain, claims, status and ControllerRevisions after create,
+template update and scale-down, all identical):
+
+| Behavior | Details |
+|---|---|
+| Defaults | `podManagementPolicy` OrderedReady, `updateStrategy` RollingUpdate with `partition` 0 and `maxUnavailable` 1, `persistentVolumeClaimRetentionPolicy` Retain/Retain, `revisionHistoryLimit` 10, claim templates get `volumeMode` Filesystem and `status.phase` Pending |
+| Pods | `<set>-<ordinal>` from `ordinals.start`, labels `controller-revision-hash`, `statefulset.kubernetes.io/pod-name`, `apps.kubernetes.io/pod-index`, `hostname` = pod name, `subdomain` = `serviceName`, one volume per claim template (`<template>-<set>-<ordinal>`) |
+| Ordering | OrderedReady creates one pod at a time and waits until it is Running, Ready and available (minReadySeconds), and deletes from the highest ordinal one at a time; Parallel creates and deletes all at once. Failed or succeeded pods are deleted and recreated |
+| Claims | Created before the pod with the selector labels, bound by the simulated provisioner, retained on scale-down and deletion; `whenScaled: Delete` hands the claim to the condemned pod and `whenDeleted: Delete` to the StatefulSet, so garbage collection removes them |
+| Revisions | ControllerRevision `<set>-<hash>` (hash as `history.HashControllerRevision`, identical to kind) with the template as a `$patch: replace` patch, label `controller.kubernetes.io/hash`, increasing `revision`, cleanup beyond `revisionHistoryLimit` of revisions no pod uses |
+| Updates | RollingUpdate replaces pods from the highest ordinal down to `partition`, at most `maxUnavailable` unavailable (Parallel: unavailable old pods first); OnDelete replaces pods only when they are deleted. `currentRevision` becomes the update revision when all replicas are updated and ready |
+| Status | `replicas` (created pods, including terminating), `readyReplicas`, `availableReplicas`, `currentReplicas`, `updatedReplicas` (not terminating), `currentRevision`, `updateRevision`, `observedGeneration`, `collisionCount` |
+
+Not simulated: PersistentVolume objects and storage capacity, the Recreate strategy (feature
+gate), retention-policy updates of existing claims, Events, hash collisions.
 
 ### Workload failures (task 17)
 

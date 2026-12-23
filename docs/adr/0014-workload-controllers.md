@@ -1,10 +1,10 @@
-# ADR 0014: Job and DaemonSet controllers modelled on kube-controller-manager
+# ADR 0014: Job, DaemonSet and StatefulSet controllers modelled on kube-controller-manager
 
 Status: Accepted (2026-12-23)
 
 ## Context
-Tasks 25 and 26 add the Job and DaemonSet controllers, so Helm and Argo CD hook Jobs finish and
-charts with node agents become Healthy. Clients (Argo CD health checks, `kubectl rollout status`,
+Tasks 25, 26 and 27 add the Job, DaemonSet and StatefulSet controllers, so Helm and Argo CD
+hook Jobs finish and charts with node agents or stateful components become Healthy. Clients (Argo CD health checks, `kubectl rollout status`,
 Helm `--wait`) read status fields, conditions, labels and ControllerRevisions, so these have to
 look like a real cluster's. The engine (ADR 0004) is shared by all clusters and must stay idle
 when nothing changes.
@@ -36,6 +36,15 @@ when nothing changes.
   pod GC does. Without it, pods of removed nodes (node count reduced) stayed forever. One
   delayed key per deleted node, no polling. The quarantine is an engine setting
   (`OrphanQuarantine`) so tests can shorten it.
+- **StatefulSet revisions use the history hash**: FNV-32 over the ControllerRevision data plus
+  the collision count (`history.HashControllerRevision`), not the template hash; verified
+  identical to kind. The rolling update follows `updateStatefulSetAfterInvariantEstablished`
+  (MaxUnavailableStatefulSet, on by default and on kind).
+- **Volume binding is simulated without PersistentVolumes** (task 27): a Pending claim is
+  bound at once with the fields and annotations the PV controller sets (`volumeName`
+  `pvc-<uid>`, capacity, `pv.kubernetes.io/bind-completed`, provisioner from the
+  StorageClass). Creating PV objects would double the stored objects per claim for no
+  client-visible benefit in the supported scenarios (Argo CD reports claims Healthy when Bound).
 - **The DaemonSet template generation annotation** (`deprecated.daemonset.template.generation`)
   is maintained by the registry, like the API server's DaemonSet strategy.
 
@@ -45,6 +54,8 @@ when nothing changes.
   certificates) still does not exist.
 - DaemonSets report the same status and objects as on kind; node-level failures (task 17)
   affect them the same way (unreachable nodes leave `desiredNumberScheduled`).
+- StatefulSets report the same names, labels, claims, revisions and status as on kind;
+  clusters without StatefulSets or claims do no extra work (event-driven keys only).
 - Not modelled: `podFailurePolicy`, `successPolicy`, per-index backoff, the failed daemon pod
   back-off, hash collisions, Events. Measured cost on `kwoi bench --scenario baseline` (100
   clusters, 1,500 pods, isolated servers, 2026-12-23): heap in use 54.4/54.6 MiB vs.

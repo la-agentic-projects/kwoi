@@ -655,6 +655,60 @@ EOF`, image)
 		waitNewRevision(t, apps(2), before, "Synced+Healthy after removing the DaemonSet")
 	})
 
+	t.Run("statefulsets", func(t *testing.T) {
+		// Task 27. A StatefulSet with a volumeClaimTemplate: Argo CD reports it Healthy after
+		// the ordered rollout and again after a template update (RollingUpdate, reverse order).
+		sts := func(image string) string {
+			return fmt.Sprintf(`cat > apps/app-2/statefulset.yaml <<'EOF'
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  serviceName: db
+  replicas: 3
+  selector:
+    matchLabels: {app: db}
+  template:
+    metadata:
+      labels: {app: db}
+    spec:
+      containers:
+      - name: db
+        image: %s
+  volumeClaimTemplates:
+  - metadata: {name: data}
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources: {requests: {storage: 1Gi}}
+EOF`, image)
+		}
+		before := syncedRevision(t, apps(2))
+		gitCommit(t, "app-2: db StatefulSet", sts("postgres:16"))
+		refresh(t, apps(2))
+		waitNewRevision(t, apps(2), before, "Synced+Healthy with a StatefulSet")
+		s, err := sim.AppsV1().StatefulSets("app-2").Get(ctx, "db", metav1.GetOptions{})
+		if err != nil || s.Status.ReadyReplicas != 3 || s.Status.CurrentRevision != s.Status.UpdateRevision {
+			t.Fatalf("statefulset: %v %+v", err, s.Status)
+		}
+		pvc, err := sim.CoreV1().PersistentVolumeClaims("app-2").Get(ctx, "data-db-2", metav1.GetOptions{})
+		if err != nil || pvc.Status.Phase != "Bound" {
+			t.Fatalf("claim: %v %+v", err, pvc.Status)
+		}
+		before = syncedRevision(t, apps(2))
+		gitCommit(t, "app-2: db v17", sts("postgres:17"))
+		refresh(t, apps(2))
+		waitNewRevision(t, apps(2), before, "Synced+Healthy after the StatefulSet rollout")
+		s, err = sim.AppsV1().StatefulSets("app-2").Get(ctx, "db", metav1.GetOptions{})
+		if err != nil || s.Status.UpdatedReplicas != 3 || s.Status.CurrentRevision != s.Status.UpdateRevision {
+			t.Fatalf("statefulset after update: %v %+v", err, s.Status)
+		}
+		before = syncedRevision(t, apps(2))
+		gitCommit(t, "app-2: remove StatefulSet", `rm apps/app-2/statefulset.yaml`)
+		refresh(t, apps(2))
+		waitNewRevision(t, apps(2), before, "Synced+Healthy after removing the StatefulSet")
+	})
+
 	t.Run("cluster-deletion", func(t *testing.T) {
 		// A deleted cluster answers 404 for every path; Argo CD must stop reporting the
 		// Application as Synced+Healthy (observed: OutOfSync/Missing).

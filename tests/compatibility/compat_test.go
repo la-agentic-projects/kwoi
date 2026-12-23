@@ -374,6 +374,66 @@ func TestCompatibility(t *testing.T) {
 			}
 			return out
 		}, []string{"replicaSetName", "podTemplateHash"}},
+		{"statefulset create, update and scale", func(tg *target) result {
+			// Task 27: ordered pods, claims from volumeClaimTemplates, revisions, RollingUpdate.
+			body := `{"apiVersion":"apps/v1","kind":"StatefulSet","metadata":{"name":"db"},"spec":{"serviceName":"db","replicas":2,
+"selector":{"matchLabels":{"app":"db"}},"template":{"metadata":{"labels":{"app":"db"}},"spec":{"containers":[{"name":"c","image":"nginx:latest","imagePullPolicy":"IfNotPresent"}]}},
+"volumeClaimTemplates":[{"metadata":{"name":"data"},"spec":{"accessModes":["ReadWriteOnce"],"resources":{"requests":{"storage":"1Gi"}}}}]}}`
+			r := tg.do("POST", "/apis/apps/v1/namespaces/"+tg.ns+"/statefulsets", jsonCT, body)
+			if r.Code != http.StatusCreated {
+				return r
+			}
+			out := result{Code: r.Code, Fields: map[string]any{}}
+			spec, _ := r.Fields["spec"].(map[string]any)
+			for _, f := range []string{"podManagementPolicy", "updateStrategy", "revisionHistoryLimit", "persistentVolumeClaimRetentionPolicy", "volumeClaimTemplates"} {
+				out.Fields["spec_"+f] = spec[f]
+			}
+			steps := []struct{ name, patch string }{{"create", ""}, {"update", `{"spec":{"template":{"metadata":{"labels":{"v":"2"}}}}}`}, {"scale", `{"spec":{"replicas":1}}`}}
+			for _, step := range steps {
+				if step.patch != "" {
+					tg.do("PATCH", "/apis/apps/v1/namespaces/"+tg.ns+"/statefulsets/db", "application/merge-patch+json", step.patch)
+				}
+				s := waitStatefulSet(tg, "db")
+				p := step.name + "_"
+				out.Fields[p+"status"] = field(s.Fields, "status")
+				pods := tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/pods?labelSelector=app%3Ddb", "", "")
+				items, _ := pods.Fields["items"].([]any)
+				var names []string
+				for _, it := range items {
+					m, _ := it.(map[string]any)
+					if field(m, "metadata", "deletionTimestamp") != nil {
+						continue
+					}
+					names = append(names, fmt.Sprintf("%v labels=%v hostname=%v subdomain=%v claim=%v", field(m, "metadata", "name"), field(m, "metadata", "labels"),
+						field(m, "spec", "hostname"), field(m, "spec", "subdomain"), lookup(m, []string{"spec", "volumes", "0", "persistentVolumeClaim", "claimName"})))
+				}
+				sort.Strings(names)
+				out.Fields[p+"pods"] = strings.Join(names, "; ")
+				pvcs := tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/persistentvolumeclaims?labelSelector=app%3Ddb", "", "")
+				var claims []string
+				pi, _ := pvcs.Fields["items"].([]any)
+				for _, it := range pi {
+					m, _ := it.(map[string]any)
+					claims = append(claims, fmt.Sprintf("%v labels=%v phase=%v capacity=%v owners=%v", field(m, "metadata", "name"), field(m, "metadata", "labels"),
+						field(m, "status", "phase"), field(m, "status", "capacity"), field(m, "metadata", "ownerReferences")))
+				}
+				sort.Strings(claims)
+				out.Fields[p+"claims"] = strings.Join(claims, "; ")
+				crs := tg.do("GET", "/apis/apps/v1/namespaces/"+tg.ns+"/controllerrevisions?labelSelector=app%3Ddb", "", "")
+				var revs []string
+				ci, _ := crs.Fields["items"].([]any)
+				for _, it := range ci {
+					m, _ := it.(map[string]any)
+					data, _ := json.Marshal(m["data"])
+					revs = append(revs, fmt.Sprintf("%v rev=%v labels=%v data=%s", field(m, "metadata", "name"), m["revision"], field(m, "metadata", "labels"), data))
+				}
+				sort.Strings(revs)
+				out.Fields[p+"revisions"] = strings.Join(revs, "; ")
+			}
+			return out
+		}, []string{"spec_podManagementPolicy", "spec_updateStrategy", "spec_revisionHistoryLimit", "spec_persistentVolumeClaimRetentionPolicy",
+			"spec_volumeClaimTemplates", "create_status", "create_pods", "create_claims", "create_revisions", "update_status", "update_pods",
+			"update_claims", "update_revisions", "scale_status", "scale_pods", "scale_claims", "scale_revisions"}},
 		{"daemonset rollout", func(tg *target) result {
 			// Task 26: one pod per node, revisions and the RollingUpdate of a template change.
 			body := `{"apiVersion":"apps/v1","kind":"DaemonSet","metadata":{"name":"agent"},"spec":{"selector":{"matchLabels":{"app":"agent"}},
@@ -577,4 +637,24 @@ func waitDaemonSet(tg *target, name string) result {
 		}
 	}
 	return ds
+}
+
+// waitStatefulSet waits up to 120 s until a StatefulSet observed its generation, all replicas
+// are ready on the update revision and no pod is terminating.
+func waitStatefulSet(tg *target, name string) result {
+	var s result
+	for deadline := time.Now().Add(120 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		s = tg.do("GET", "/apis/apps/v1/namespaces/"+tg.ns+"/statefulsets/"+name, "", "")
+		st, _ := s.Fields["status"].(map[string]any)
+		want := field(s.Fields, "spec", "replicas")
+		if st == nil || st["observedGeneration"] != field(s.Fields, "metadata", "generation") || st["replicas"] != want ||
+			st["readyReplicas"] != want || st["updatedReplicas"] != want || st["currentRevision"] != st["updateRevision"] {
+			continue
+		}
+		pods := tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/pods?labelSelector=app%3D"+name, "", "")
+		if items, _ := pods.Fields["items"].([]any); float64(len(items)) == want {
+			break
+		}
+	}
+	return s
 }
