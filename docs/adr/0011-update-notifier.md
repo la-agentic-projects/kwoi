@@ -37,5 +37,5 @@ without disturbing scripts, CI or the long-running server.
   write access to the install directory.
 
 ## Consequences
-Released binaries contact github.com once a day unless disabled; this is documented in the
-README. The first version with the notice is v0.2.0, so v0.1.x installs are not notified.
+Released binaries contact github.com once a day unless disabled; this is documented in
+docs/install.md. The first version with the notice is v0.2.0, so v0.1.x installs are not notified.

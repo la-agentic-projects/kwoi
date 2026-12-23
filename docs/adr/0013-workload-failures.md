@@ -37,6 +37,6 @@ switchable per cluster at runtime (scenarios, ADR 0012) and declaratively.
 - Writing failure state directly into Node/Pod objects from the scenario: the simulated kubelet
   and scheduler would overwrite it, and revert would have to reconstruct objects.
 - `CreateContainerConfigError` for missing ConfigMap/Secret references: charts that expect Secrets
-  created by Jobs (which do not run, see README limitations) would stop becoming Ready.
+  created by Jobs (which do not run, see docs/testing-with-kwoi.md, Limitations) would stop becoming Ready.
 - Per-node heartbeats/Leases to detect failures: per-node periodic work contradicts the idle-CPU
   requirement (ADR 0004).

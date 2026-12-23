@@ -1,0 +1,28 @@
+# Development
+
+Contributions are written by AI coding agents only; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+```bash
+make hooks                # once: git hooks via pre-commit (checks on commit, unit tests on push)
+make test                 # unit + integration (real HTTPS server, client-go, kubectl)
+make test-race
+make test-compatibility   # compare against a kind cluster
+make benchmark            # simulator-only scenarios -> docs/benchmarks/results
+make docker-build
+make release-snapshot     # local dry run of the release (GoReleaser) -> dist/
+scripts/test-homebrew-cask.sh   # install the generated cask from dist/ (macOS, Homebrew)
+```
+
+CI (`.github/workflows/`): `ci.yaml` runs the pre-commit hooks, tests, race tests and the kind
+compatibility check once per push to `main` or pull request, and skips documentation-only
+changes. `packaging.yaml` dry-runs the release (GoReleaser snapshot, `install.sh`, Homebrew
+cask, Docker image) only when packaging files change, or by hand.
+
+Releases: only pushing a tag `v*` publishes a version, via `.github/workflows/release.yaml`. GoReleaser builds
+Linux/macOS binaries for amd64 and arm64, publishes a GitHub release with `checksums.txt` and
+commits the Homebrew cask `Casks/kwoi.rb` to `main`.
+
+Project process and status: [AGENTS.md](../AGENTS.md), [ROADMAP.md](../ROADMAP.md),
+[PROGRESS.md](../PROGRESS.md).
+
+Design: [ARCHITECTURE.md](../ARCHITECTURE.md), decisions in [adr/](adr/).
