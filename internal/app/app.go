@@ -203,6 +203,8 @@ type AdminFile struct {
 	Server string `json:"server"`
 	CAData []byte `json:"caData"`
 	Token  string `json:"token"`
+	// PID of the `kwoi serve` process that wrote the file.
+	PID int `json:"pid,omitempty"`
 }
 
 // WriteAdminFile stores admin credentials for the CLI.
@@ -210,10 +212,24 @@ func (a *App) WriteAdminFile(dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	b, err := json.MarshalIndent(AdminFile{Server: a.Server.URL(), CAData: a.Server.CA.CertPEM, Token: a.Server.AdminToken()}, "", "  ")
+	b, err := json.MarshalIndent(AdminFile{Server: a.Server.URL(), CAData: a.Server.CA.CertPEM, Token: a.Server.AdminToken(), PID: os.Getpid()}, "", "  ")
 	if err != nil {
 		return "", err
 	}
 	p := filepath.Join(dir, "admin.json")
 	return p, os.WriteFile(p, b, 0o600)
+}
+
+// RemoveAdminFile deletes <dir>/admin.json if this process wrote it (another server may have
+// replaced it since).
+func RemoveAdminFile(dir string) {
+	p := filepath.Join(dir, "admin.json")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return
+	}
+	var f AdminFile
+	if json.Unmarshal(b, &f) == nil && f.PID == os.Getpid() {
+		_ = os.Remove(p)
+	}
 }

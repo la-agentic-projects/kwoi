@@ -54,6 +54,9 @@ func FromDataDir(dir string) (*Client, error) {
 	return New(f.Server, f.CAData, f.Token)
 }
 
+// SetTimeout sets the timeout of each request.
+func (c *Client) SetTimeout(d time.Duration) { c.http.Timeout = d }
+
 // New creates a client.
 func New(server string, caPEM []byte, token string) (*Client, error) {
 	pool := x509.NewCertPool()

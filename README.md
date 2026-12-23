@@ -84,6 +84,7 @@ kubectl get pods        # Running and Ready, without running a container
 kwoi create clusters --replicas 1000
 kwoi get clusters | head
 kwoi delete clusters --all
+kwoi stop               # shows the server and asks before stopping it (--force: no question)
 ```
 
 That is the whole loop. Next: [manage the clusters with Argo CD, Flux or Sveltos](docs/gitops.md)

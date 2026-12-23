@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"runtime"
 	"strconv"
 	"strings"
@@ -81,12 +82,15 @@ type BulkResult struct {
 
 // Stats are aggregate process statistics.
 type Stats struct {
-	Clusters   int    `json:"clusters"`
-	Objects    int    `json:"objects"`
-	Goroutines int    `json:"goroutines"`
-	HeapAlloc  uint64 `json:"heapAllocBytes"`
-	HeapInuse  uint64 `json:"heapInuseBytes"`
-	Sys        uint64 `json:"sysBytes"`
+	// PID and start time of the server process (`kwoi stop` verifies the process with them).
+	PID        int       `json:"pid"`
+	StartedAt  time.Time `json:"startedAt"`
+	Clusters   int       `json:"clusters"`
+	Objects    int       `json:"objects"`
+	Goroutines int       `json:"goroutines"`
+	HeapAlloc  uint64    `json:"heapAllocBytes"`
+	HeapInuse  uint64    `json:"heapInuseBytes"`
+	Sys        uint64    `json:"sysBytes"`
 	// Where process memory goes (runtime.MemStats): heap spans kept but unused, of which
 	// returned to the OS; goroutine stacks; target heap size of the next GC.
 	HeapIdle     uint64 `json:"heapIdleBytes"`
@@ -102,6 +106,8 @@ type Stats struct {
 	WatchConnections int `json:"watchConnections"`
 	TCPConnections   int `json:"tcpConnections"`
 }
+
+var processStart = time.Now()
 
 // EngineStats is implemented by the simulation engine.
 type EngineStats interface {
@@ -256,7 +262,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 		}
 		var ms runtime.MemStats
 		runtime.ReadMemStats(&ms)
-		st := Stats{Clusters: s.Clusters.Len(), Goroutines: runtime.NumGoroutine(), HeapAlloc: ms.HeapAlloc, HeapInuse: ms.HeapInuse,
+		st := Stats{PID: os.Getpid(), StartedAt: processStart, Clusters: s.Clusters.Len(), Goroutines: runtime.NumGoroutine(), HeapAlloc: ms.HeapAlloc, HeapInuse: ms.HeapInuse,
 			Sys: ms.Sys, HeapIdle: ms.HeapIdle, HeapReleased: ms.HeapReleased, StackSys: ms.StackSys, NextGC: ms.NextGC,
 			TotalAlloc: ms.TotalAlloc, NumGC: ms.NumGC, PauseTotalNs: ms.PauseTotalNs}
 		for _, c := range s.Clusters.List() {

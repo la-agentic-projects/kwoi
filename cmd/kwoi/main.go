@@ -109,7 +109,7 @@ func rootCmd() *cobra.Command {
 	reset := &cobra.Command{Use: "reset", Short: "Reset cluster state"}
 	reset.AddCommand(resetClusterCmd())
 	root.AddCommand(simulateCmd())
-	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd(), benchCmd(), argocdCmd(), initCACmd())
+	root.AddCommand(serveCmd(), create, get, describe, del, update, reset, kubeconfigCmd(), applyCmd(), benchCmd(), argocdCmd(), initCACmd(), stopCmd())
 	return root
 }
 
@@ -163,6 +163,7 @@ func serveCmd() *cobra.Command {
 				return err
 			}
 			log.Info("admin credentials written", "path", p)
+			defer app.RemoveAdminFile(dataDir)
 			if sim != nil && sim.Spec.Clusters.Replicas > 0 {
 				start := time.Now()
 				for i := 0; i < sim.Spec.Clusters.Replicas; i++ {
