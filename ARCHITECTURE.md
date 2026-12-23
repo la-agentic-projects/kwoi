@@ -78,9 +78,14 @@ Measured numbers: docs/benchmarks/.
 
 ## Extension points
 
-- Storage backends: the registry depends on `ClusterStore` operations (Get/List/Create/
-  Update(CAS)/Delete/Watch/Dependents); an etcd backend would implement the same contract.
+- External storage: the memory `ClusterStore` stays the serving store; a `memory.Persister`
+  receives every change under the cluster lock before it becomes visible. The etcd profile
+  (build tag `etcd`, ADR 0017) is the one implementation; kine reaches SQL databases through
+  it (ADR 0023).
+- Hybrid profiles (ADRs 0018–0023): real clusters in the same fleet, a real kube-scheduler per
+  pod via `schedulerName` (task 28) and KWOK per annotated node (task 29) are the supported
+  ways to add real components; a real kube-apiserver or controller-manager per cluster is not.
 - Resource types: add an entry to `internal/resources/catalog.go` (`supported`); generic
   handlers, discovery and OpenAPI filtering pick it up. Behavior requires a controller.
-- Lifecycle rules: pod steps are data-driven in `simulation/pods.go`; a declarative
-  KWOK-Stage-like format is planned (ROADMAP M6).
+- Lifecycle rules: pod steps are data-driven in `simulation/pods.go`; declarative KWOK-Stage-like
+  rules per cluster (ADR 0015).

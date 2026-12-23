@@ -262,6 +262,10 @@ func (p *persister) deleteRanges(prefixes []string) error {
 		start := time.Now()
 		_, err := p.b.cli.Txn(ctx).Then(ops...).Commit()
 		p.b.observe("delete_range", start, err)
+		if err != nil {
+			// The objects are gone from memory either way; the keys stay in etcd.
+			p.b.cfg.Log.Warn("etcd range delete failed, keys left behind", "prefixes", prefixes[:n], "err", err)
+		}
 		errs = append(errs, err)
 		prefixes = prefixes[n:]
 	}

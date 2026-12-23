@@ -1,4 +1,4 @@
-# Task 24: Additional hybrid profiles evaluation (backlog, future)
+# Task 24: Additional hybrid profiles evaluation (done)
 
 ## Objective
 Evaluate which real components can replace simulated ones (SPECIFICATION §24 "additional
@@ -31,3 +31,8 @@ ADRs, follow-up tasks for accepted profiles.
 
 ## Non-goals
 Implementing profiles in this task.
+
+## Outcome (2026-12-23)
+Experiments and decisions in ADRs 0018 (real kube-apiserver: no-go), 0019 (real scheduler:
+go, task 28), 0020 (real controller-manager: no-go), 0021 (KWOK: go, task 29), 0022 (mixed
+fleets: works today), 0023 (alternative storage via kine: go, task 30).

@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17), Job simulation (task 25), DaemonSet simulation (task 26), StatefulSet simulation (task 27), declarative lifecycle rules (task 20), hostname routing (task 21), compressed object storage (task 22), the etcd storage profile (task 23) and the Argo CD infrastructure-stack comparison with KWOK. Remaining M6 work is optional or backlog.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17), Job simulation (task 25), DaemonSet simulation (task 26), StatefulSet simulation (task 27), declarative lifecycle rules (task 20), hostname routing (task 21), compressed object storage (task 22), the etcd storage profile (task 23), the hybrid profiles evaluation (task 24) and the Argo CD infrastructure-stack comparison with KWOK. Remaining M6 work is optional or backlog.
 
 ## Tasks
 
@@ -37,6 +37,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 | 20 lifecycle rules | done | ADR 0015; docs/compatibility.md "Lifecycle rules"; KWOK Stage subset without dependency (`internal/lifecycle`, unit tests incl. KWOK Stage document, matching, jitter determinism, merge, finalizers); `TestLifecycleRules`: `examples/lifecycle-rules.yaml` reproduces the built-in pod lifecycle (Deployment, Job, scale-down: identical pod status), pod rules really replace the simulated kubelet, a custom resource Ready after 600 ms via admin API incl. re-evaluation of existing objects, invalid rules rejected; Argo CD `TestArgoCDStack` with `examples/lifecycle-rules-prometheus-operator.yaml`: kube-prometheus-stack 3/3 Healthy; primary benchmark (15,000/75,000) without/with idle rules/with pod rules: no regression for idle rules, pod rules +55 % rollout time (docs/benchmarks/profiling.md §5) |
 | 22 compressed storage | done | ADR 0016; docs/benchmarks/profiling.md §6: heap profile (stored JSON 81 % of the heap), options measured (flate/zstd with/without dictionary, protobuf, dedup), zstd with a built-in 28 KB dictionary as default (`--compress-objects`); primary 15,000/75,000 same binary off → on: RSS at readiness 8,188 → 4,037 MiB (−51 %), GET p99 +7 %, LIST pods p99 +9 %, watch-delivery p99 +5 %, rollout 22.1 → 27.0 s; `internal/storage/compress_test.go`, store tests in both modes, `TestStorageDictionary`; compat 44/44 vs kind |
 | 23 etcd storage profile | done | ADR 0017; docs/storage-etcd.md: build tag `etcd` (`make build-etcd`), write-through of every change of every cluster to one shared etcd with kube-apiserver's transactions, key layout and protobuf encoding, reads/watches from memory, compaction like kube-apiserver; whole integration suite (44) and compat 44/44 vs kind on the profile, `TestEtcdProfile` (etcd content = stored objects at recorded revisions), `TestPersister`, backend tests; CI job `etcd` (etcd 3.7.0); benchmarks on etcd 3.7.0: 1,000/5,000 ready in 24.6 s, 15,000/75,000 ready in 375 s (2.0 million etcd writes, create p99 ≤ 10 ms, DB 2.4 GB without / 1.5 GB with 1-minute compaction), GET/LIST p99 unchanged; quota exhaustion → 500, object not stored |
+| 24 hybrid profiles evaluation | done | ADRs 0018–0023 with experiments on 2026-12-23: real kube-apiserver no-go (177–205 MiB RSS and ~1 % idle CPU per instance), real kube-scheduler go as opt-in via `schedulerName` (works after adding 9 stored types; task 28), real kube-controller-manager no-go (duplicate controllers, nodes NotReady after ~30 s without leases), KWOK v0.8 go per annotated node (task 29), mixed real/simulated fleet works today (Argo CD synced the same app to kind and to a simulated cluster), kine go after a delete fallback (task 30) |
 | 21 hostname routing | done | ADR 0002 addendum; docs/compatibility.md "Endpoints"; `kwoi serve --cluster-domain D` serves `https://<cluster>.D:<port>` next to `/clusters/<cluster>` (wildcard SAN, Host header routing), `--routing host` for `kwoi kubeconfig`/`argocd clusters|apps`, `?routing=host` for the admin kubeconfig; `internal/apiserver/routing_test.go`; `TestHostRouting` (client-go discovery, OpenAPI v3, CRUD, watches across both endpoints, kubectl, isolation: foreign token 401, unknown host 404, `/clusters/<other>` on a cluster host 404, no admin API on cluster hosts); e2e `hostname-routing`: Argo CD syncs a cluster registered as `https://e2e-host.kwoi.test:6443` (CoreDNS rewrite in the e2e setup) |
 | 10 delivery | done | Makefile, Dockerfile, deploy/, examples/, README quick start executed. Binary releases (ADR 0009): GoReleaser on tags, Homebrew cask in this repo, `install.sh`, SLSA provenance; latest release v0.2.0, verified from GitHub (install.sh, `brew install --cask kwoi` with `brew trust`, `gh attestation verify`). Hooks and CI layout (ADR 0010): pre-commit hooks, `ci.yaml` per push (docs-only skipped), `packaging.yaml` only on packaging changes (path filter confirmed on GitHub). Update notice (ADR 0011) |
 
@@ -128,7 +129,7 @@ Clean matrix run 2026-12-17 (kind clusters paused), all 12 scenarios succeeded:
 ## Known defects / limitations
 
 See docs/compatibility.md. Notably: managedFields only for SSA-managed objects, pagination not snapshot-consistent,
-no Events emitted, no node heartbeats, no PersistentVolume objects (claims are bound directly), kube-prometheus-stack stays
+no Events emitted, no node heartbeats (no node Leases), pods with a non-default `schedulerName` are still bound by the simulated scheduler (task 28), no PersistentVolume objects (claims are bound directly), kube-prometheus-stack stays
 Progressing in Argo CD unless the Prometheus Operator lifecycle rules are set (no operator runs), Job commands do not run
 (nothing a Job would create exists), admission webhooks are stored but never called.
 
@@ -144,7 +145,7 @@ Progressing in Argo CD unless the Prometheus Operator lifecycle rules are set (n
 
 1. Optional follow-ups: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding;
    KWOI working set vs. heap (GOMEMLIMIT).
-2. Future: 24 hybrid profiles (research and ADRs).
+2. Backlog from task 24: 28 external scheduler support (with the schedulerName fix), 29 KWOK-managed nodes, 30 kine-compatible deletes.
 
 ## Reproduction
 
