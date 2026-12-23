@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"sigs.k8s.io/yaml"
 
+	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/argocd"
 	"kwoi.dev/kwoi/internal/pki"
 )
@@ -62,7 +63,7 @@ func writeYAMLDocs(docs []argocd.Obj) error {
 }
 
 func argocdClustersCmd() *cobra.Command {
-	var ns, prefix, serverOverride string
+	var ns, prefix, serverOverride, routing string
 	var labels []string
 	c := &cobra.Command{
 		Use:   "clusters",
@@ -74,6 +75,9 @@ func argocdClustersCmd() *cobra.Command {
 			}
 			creds, err := cl.AllCredentials(prefix)
 			if err != nil {
+				return err
+			}
+			if creds, err = withRouting(creds, routing, serverOverride); err != nil {
 				return err
 			}
 			extra, err := parseLabels(labels)
@@ -91,12 +95,13 @@ func argocdClustersCmd() *cobra.Command {
 	c.Flags().StringVar(&prefix, "prefix", "", "only clusters with this name prefix")
 	c.Flags().StringVar(&serverOverride, "server-url", "", "base URL Argo CD uses to reach KWOI (default: the server's external URL)")
 	c.Flags().StringSliceVar(&labels, "label", nil, "extra Secret labels key=value")
+	c.Flags().StringVar(&routing, "routing", apiserver.RoutingPath, "endpoint style: path or host (needs kwoi serve --cluster-domain)")
 	return c
 }
 
 func argocdAppsCmd() *cobra.Command {
 	o := argocd.AppOptions{}
-	var prefix string
+	var prefix, routing string
 	c := &cobra.Command{
 		Use:   "apps",
 		Short: "Print Argo CD Applications targeting simulated clusters",
@@ -110,6 +115,9 @@ func argocdAppsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if creds, err = withRouting(creds, routing, o.ServerURL); err != nil {
+				return err
+			}
 			var docs []argocd.Obj
 			for _, cr := range creds {
 				docs = append(docs, argocd.Applications(cr, o)...)
@@ -120,6 +128,7 @@ func argocdAppsCmd() *cobra.Command {
 	f := c.Flags()
 	f.StringVar(&o.Namespace, "namespace", "argocd", "Argo CD namespace")
 	f.StringVar(&prefix, "prefix", "", "only clusters with this name prefix")
+	f.StringVar(&routing, "routing", apiserver.RoutingPath, "endpoint style: path or host (needs kwoi serve --cluster-domain)")
 	f.StringVar(&o.Repo, "repo", "", "Git repository URL")
 	f.StringVar(&o.Revision, "revision", "HEAD", "target revision")
 	f.StringVar(&o.PathTemplate, "path", "apps/app-%d", "path template within the repository")

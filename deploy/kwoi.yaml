@@ -33,6 +33,9 @@ spec:
             - --host=kwoi.kwoi-system.svc
             - --host=kwoi.kwoi-system.svc.cluster.local
             - --host=kwoi
+            # Hostname routing (task 21): https://<cluster>.kwoi.test:6443 in addition to
+            # /clusters/<cluster>; needs DNS for *.kwoi.test (the e2e setup adds a CoreDNS rewrite).
+            - --cluster-domain=kwoi.test
             - --workers=16
             - --pprof
           env:

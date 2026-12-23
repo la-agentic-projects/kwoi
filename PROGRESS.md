@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17), Job simulation (task 25), DaemonSet simulation (task 26), StatefulSet simulation (task 27), declarative lifecycle rules (task 20) and the Argo CD infrastructure-stack comparison with KWOK. Remaining M6 work is optional or backlog.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17), Job simulation (task 25), DaemonSet simulation (task 26), StatefulSet simulation (task 27), declarative lifecycle rules (task 20), hostname routing (task 21) and the Argo CD infrastructure-stack comparison with KWOK. Remaining M6 work is optional or backlog.
 
 ## Tasks
 
@@ -35,6 +35,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 | 26 DaemonSet simulation | done | ADR 0014; docs/compatibility.md "DaemonSets"; reference run on kind (pods, tolerations, affinity, revisions, rollout); `internal/simulation/daemonset_test.go` (hash identical to kube-controller-manager, eligibility, tolerations, affinity), `TestDaemonSets` (rollout, surge, nodeSelector, NoSchedule/NoExecute taints, unreachable node, node count change with pod GC); compatibility 43/43 incl. DaemonSet rollout (identical revision hashes and data) and Deployment pod-template-hash (now identical); e2e `daemonsets` Healthy after rollout and update; stack rerun at 10 clusters: node-exporter Healthy, kps Progressing only because of the Alertmanager CR. Also: scheduler evaluates required node affinity, pod GC for pods of deleted nodes |
 | 27 StatefulSet simulation | done | ADR 0014; docs/compatibility.md "StatefulSets"; reference run on kind (OrderedReady order, claims, revisions, rolling update order, scale-down); `internal/simulation/statefulset_test.go` (revision hash identical to kube-controller-manager `db-5595d6fd5`, ordinal parsing), `TestStatefulSets` (OrderedReady creation order checked by watch, labels/hostname/claims, scale-down from the highest ordinal with retained claims, rolling update in reverse order, partition, Parallel with whenScaled/whenDeleted Delete); compatibility 44/44 incl. StatefulSet create, update and scale (identical status, pods, claims, revisions); e2e `statefulsets` Healthy after rollout and update (15/15). Also: simulated binding of PersistentVolumeClaims (no PV objects) |
 | 20 lifecycle rules | done | ADR 0015; docs/compatibility.md "Lifecycle rules"; KWOK Stage subset without dependency (`internal/lifecycle`, unit tests incl. KWOK Stage document, matching, jitter determinism, merge, finalizers); `TestLifecycleRules`: `examples/lifecycle-rules.yaml` reproduces the built-in pod lifecycle (Deployment, Job, scale-down: identical pod status), pod rules really replace the simulated kubelet, a custom resource Ready after 600 ms via admin API incl. re-evaluation of existing objects, invalid rules rejected; Argo CD `TestArgoCDStack` with `examples/lifecycle-rules-prometheus-operator.yaml`: kube-prometheus-stack 3/3 Healthy; primary benchmark (15,000/75,000) without/with idle rules/with pod rules: no regression for idle rules, pod rules +55 % rollout time (docs/benchmarks/profiling.md §5) |
+| 21 hostname routing | done | ADR 0002 addendum; docs/compatibility.md "Endpoints"; `kwoi serve --cluster-domain D` serves `https://<cluster>.D:<port>` next to `/clusters/<cluster>` (wildcard SAN, Host header routing), `--routing host` for `kwoi kubeconfig`/`argocd clusters|apps`, `?routing=host` for the admin kubeconfig; `internal/apiserver/routing_test.go`; `TestHostRouting` (client-go discovery, OpenAPI v3, CRUD, watches across both endpoints, kubectl, isolation: foreign token 401, unknown host 404, `/clusters/<other>` on a cluster host 404, no admin API on cluster hosts); e2e `hostname-routing`: Argo CD syncs a cluster registered as `https://e2e-host.kwoi.test:6443` (CoreDNS rewrite in the e2e setup) |
 | 10 delivery | done | Makefile, Dockerfile, deploy/, examples/, README quick start executed. Binary releases (ADR 0009): GoReleaser on tags, Homebrew cask in this repo, `install.sh`, SLSA provenance; latest release v0.2.0, verified from GitHub (install.sh, `brew install --cask kwoi` with `brew trust`, `gh attestation verify`). Hooks and CI layout (ADR 0010): pre-commit hooks, `ci.yaml` per push (docs-only skipped), `packaging.yaml` only on packaging changes (path filter confirmed on GitHub). Update notice (ADR 0011) |
 
 ## Verified functionality (automated tests)
@@ -57,6 +58,8 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
   suspend, TTL, tracking finalizers; Argo CD hooks complete.
 - DaemonSets: one pod per eligible node, ControllerRevisions, RollingUpdate (maxUnavailable,
   maxSurge), OnDelete; pod GC of pods on deleted nodes; required node affinity in the scheduler.
+- Hostname routing (`--cluster-domain`): kubectl, client-go and Argo CD through
+  `https://<cluster>.<domain>`, isolated like path routing.
 - Lifecycle rules (KWOK Stage subset): per cluster or for all clusters, pod rules replacing the
   simulated kubelet, status for custom resources (kube-prometheus-stack Healthy in Argo CD).
 - StatefulSets: ordered pods with stable names, claims from volumeClaimTemplates (bound,
@@ -68,7 +71,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 
 ## Test status (2026-12-23, local macOS arm64 and GitHub Actions)
 
-- `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 20); CI green for
+- `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 21); CI green for
   7976ae6 (task 27).
 - pre-commit hooks pass on all files; `packaging.yaml` (GoReleaser snapshot, install.sh, cask on
   macOS, Docker) pass for 25d95f4.
@@ -76,7 +79,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
   pull failure + progress deadline, Jobs, DaemonSets, StatefulSets, Deployment hash) on 2026-12-23; CI ran the previous 32-scenario set green.
 - Argo CD, Flux and Sveltos README quick examples executed on a fresh kind cluster (2026-12-22).
 - (2026-12-23) `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 15/15 pass (incl. CRD app, outage,
-  503 scenario, workload failures, Jobs/hooks, DaemonSets, StatefulSets; failure checks require a failing sync operation of the
+  503 scenario, workload failures, Jobs/hooks, DaemonSets, StatefulSets, hostname routing; failure checks require a failing sync operation of the
   new revision).
 - (2026-12-17) Argo CD scale: stages 1 (1/1), 2 (10/50), 3 (100/500), 4 (1,000/5,000, with scale-tuning.yaml) all Synced+Healthy.
 
@@ -137,7 +140,7 @@ Progressing in Argo CD unless the Prometheus Operator lifecycle rules are set (n
 1. Optional follow-ups: Flux stage 4 with FLUX_CONCURRENT / higher CPU limit / sharding;
    KWOI working set vs. heap (GOMEMLIMIT) and interning of
    identical CRD objects across clusters (task 22).
-2. Backlog: 21 hostname routing, 22 storage compression (optional);
+2. Backlog: 22 storage compression (optional);
    future: 23 etcd profile, 24 hybrid profiles.
 
 ## Reproduction

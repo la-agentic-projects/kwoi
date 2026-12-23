@@ -222,6 +222,7 @@ activity rather than the number of clusters.
 | `kwoi simulate watch-reset --prefix p`, `simulate expire-history --clusters a,b` | Close open watches / force clients to relist (410 Gone); profile flags `--watch-disconnect-after`, `--watch-drop-rate` |
 | `kwoi reset cluster NAME`, `delete cluster NAME`, `delete clusters --all` | Reset / delete |
 | `kwoi kubeconfig NAME...` | Kubeconfig for one or more clusters (`--all`, `--prefix` select many) |
+| `kwoi serve --cluster-domain kwoi.localhost` + `kwoi kubeconfig NAME --routing host` | Hostname routing: `https://NAME.kwoi.localhost:6443` instead of `/clusters/NAME`, for clients that cannot use a path in the server URL ([endpoints](docs/compatibility.md#endpoints)) |
 | `kwoi kubeconfig --all --merge` | Merge all clusters into `~/.kube/config` (or `$KUBECONFIG`, `--file`); `--context-prefix kwoi-` avoids name clashes |
 | `kwoi apply -f examples/simulation.yaml` | Create clusters declared in a Simulation file |
 | `kwoi bench --scenario initial` | Simulator-only load generator / benchmark |

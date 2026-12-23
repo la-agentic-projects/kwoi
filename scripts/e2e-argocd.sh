@@ -36,6 +36,14 @@ metadata: {name: kwoi-system}
 EOF
   $K -n kwoi-system create secret generic kwoi-ca --from-file=ca.crt="$DIR/ca/ca.crt" --from-file=ca.key="$DIR/ca/ca.key" --dry-run=client -o yaml | $K apply -f -
   $K -n kwoi-system create secret generic kwoi-admin --from-literal=token="$(cat "$DIR/admin-token")" --dry-run=client -o yaml | $K apply -f -
+  # Hostname routing (task 21): <cluster>.kwoi.test resolves to the KWOI service.
+  corefile=$($K -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')
+  if ! grep -q 'kwoi\\.test' <<<"$corefile"; then
+    corefile=$(awk '/^ *kubernetes cluster.local/ && !done {print "    rewrite name regex (.+)\\.kwoi\\.test kwoi.kwoi-system.svc.cluster.local answer auto"; done=1} {print}' <<<"$corefile")
+    $K -n kube-system create configmap coredns --from-literal=Corefile="$corefile" --dry-run=client -o yaml | $K apply -f -
+    $K -n kube-system rollout restart deployment/coredns
+    $K -n kube-system rollout status deployment/coredns --timeout=120s
+  fi
   $K apply -f deploy/kwoi.yaml
   $K -n kwoi-system rollout restart deployment/kwoi
   $K -n kwoi-system rollout status deployment/kwoi --timeout=180s

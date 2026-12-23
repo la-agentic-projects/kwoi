@@ -167,6 +167,7 @@ func serveCmd() *cobra.Command {
 	f.StringVar(&cfg.API.Listen, "listen", cfg.API.Listen, "listen address")
 	f.StringVar(&cfg.API.ExternalURL, "external-url", "", "base URL written into kubeconfigs (default https://127.0.0.1:<port>)")
 	f.StringSliceVar(&hosts, "host", nil, "additional DNS names/IPs for the serving certificate")
+	f.StringVar(&cfg.API.ClusterDomain, "cluster-domain", "", "also serve each cluster at https://<cluster>.<domain> (hostname routing; e.g. kwoi.localhost, which resolves to 127.0.0.1 on most systems)")
 	f.StringVar(&cfg.API.AdminToken, "admin-token", os.Getenv("KWOI_ADMIN_TOKEN"), "admin API token (generated if empty; $KWOI_ADMIN_TOKEN)")
 	f.BoolVar(&cfg.API.EnablePprof, "pprof", false, "expose /debug/pprof (admin token required)")
 	f.Uint32Var(&cfg.API.MaxConcurrentStreams, "http2-max-streams", 1000, "HTTP/2 max concurrent streams per connection")
@@ -552,7 +553,7 @@ func resetClusterCmd() *cobra.Command {
 
 func kubeconfigCmd() *cobra.Command {
 	var all, merge bool
-	var prefix, file string
+	var prefix, file, routing string
 	var o kubeconfig.Options
 	c := &cobra.Command{
 		Use:   "kubeconfig [NAME...]",
@@ -598,6 +599,9 @@ all other entries and the current context are kept.`,
 					creds = append(creds, *cr)
 				}
 			}
+			if creds, err = withRouting(creds, routing, o.ServerURL); err != nil {
+				return err
+			}
 			cfg := kubeconfig.Build(creds, o)
 			if !merge {
 				b, err := clientcmd.Write(*cfg)
@@ -624,7 +628,24 @@ all other entries and the current context are kept.`,
 	f.StringVar(&file, "file", "", "kubeconfig file for --merge (default: first file in $KUBECONFIG, else ~/.kube/config)")
 	f.StringVar(&o.ContextPrefix, "context-prefix", "", "prefix for cluster, user and context names, e.g. kwoi-")
 	f.StringVar(&o.ServerURL, "server-url", "", "base URL clients use to reach KWOI (default: the server's external URL)")
+	f.StringVar(&routing, "routing", apiserver.RoutingPath, "endpoint style: path (https://host/clusters/NAME) or host (https://NAME.<cluster-domain>, needs kwoi serve --cluster-domain)")
 	return c
+}
+
+// withRouting selects the endpoint of each cluster for the routing mode.
+func withRouting(creds []apiserver.Credentials, routing, serverURL string) ([]apiserver.Credentials, error) {
+	if routing == apiserver.RoutingHost && serverURL != "" {
+		return nil, errors.New("--server-url applies to path routing only")
+	}
+	out := make([]apiserver.Credentials, len(creds))
+	for i, cr := range creds {
+		c, err := cr.ForRouting(routing)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = c
+	}
+	return out, nil
 }
 
 func applyCmd() *cobra.Command {

@@ -25,12 +25,14 @@ import (
 
 // ClusterInfo is the admin API representation of a cluster.
 type ClusterInfo struct {
-	Name      string         `json:"name"`
-	UID       string         `json:"uid"`
-	CreatedAt time.Time      `json:"createdAt"`
-	Server    string         `json:"server"`
-	Config    cluster.Config `json:"config"`
-	Objects   int            `json:"objects"`
+	Name      string    `json:"name"`
+	UID       string    `json:"uid"`
+	CreatedAt time.Time `json:"createdAt"`
+	Server    string    `json:"server"`
+	// HostServer is the hostname-routed endpoint (task 21), set with a cluster domain.
+	HostServer string         `json:"hostServer,omitempty"`
+	Config     cluster.Config `json:"config"`
+	Objects    int            `json:"objects"`
 	// ResourceVersion is the latest resourceVersion of the cluster.
 	ResourceVersion uint64 `json:"resourceVersion"`
 }
@@ -39,8 +41,10 @@ type ClusterInfo struct {
 type Credentials struct {
 	Name   string `json:"name"`
 	Server string `json:"server"`
-	CAData []byte `json:"caData"`
-	Token  string `json:"token"`
+	// HostServer is the hostname-routed endpoint (task 21), set with a cluster domain.
+	HostServer string `json:"hostServer,omitempty"`
+	CAData     []byte `json:"caData"`
+	Token      string `json:"token"`
 }
 
 // ClusterSpec is the create/update request body. Nil fields keep defaults/current values.
@@ -130,19 +134,44 @@ func (spec *ClusterSpec) apply(cfg *cluster.Config) {
 }
 
 func (s *Server) info(c *cluster.Cluster) ClusterInfo {
-	return ClusterInfo{Name: c.Name, UID: c.UID, CreatedAt: c.CreatedAt, Server: s.ClusterURL(c.Name), Config: c.Config(),
+	return ClusterInfo{Name: c.Name, UID: c.UID, CreatedAt: c.CreatedAt, Server: s.ClusterURL(c.Name), HostServer: s.ClusterHostURL(c.Name), Config: c.Config(),
 		Objects: c.Store.ObjectCount(), ResourceVersion: c.Store.ResourceVersion()}
 }
 
 // Credentials returns the credentials of a cluster.
 func (s *Server) Credentials(c *cluster.Cluster) Credentials {
-	return Credentials{Name: c.Name, Server: s.ClusterURL(c.Name), CAData: s.CA.CertPEM, Token: c.Token()}
+	return Credentials{Name: c.Name, Server: s.ClusterURL(c.Name), HostServer: s.ClusterHostURL(c.Name), CAData: s.CA.CertPEM, Token: c.Token()}
+}
+
+// Routing selects the endpoint written into kubeconfigs: path (default) or host (task 21).
+const (
+	RoutingPath = "path"
+	RoutingHost = "host"
+)
+
+// ForRouting returns the credentials with Server set to the endpoint of the routing mode.
+func (c Credentials) ForRouting(routing string) (Credentials, error) {
+	switch routing {
+	case "", RoutingPath:
+		return c, nil
+	case RoutingHost:
+		if c.HostServer == "" {
+			return c, errors.New("hostname routing is not enabled on the server (kwoi serve --cluster-domain)")
+		}
+		c.Server = c.HostServer
+		return c, nil
+	}
+	return c, fmt.Errorf("routing %q: want path or host", routing)
 }
 
 // Kubeconfig renders a kubeconfig for the cluster.
-func (s *Server) Kubeconfig(c *cluster.Cluster) ([]byte, error) {
+func (s *Server) Kubeconfig(c *cluster.Cluster, routing string) ([]byte, error) {
+	cr, err := s.Credentials(c).ForRouting(routing)
+	if err != nil {
+		return nil, apierrors.NewBadRequest(err.Error())
+	}
 	cfg := clientcmdapi.NewConfig()
-	cfg.Clusters[c.Name] = &clientcmdapi.Cluster{Server: s.ClusterURL(c.Name), CertificateAuthorityData: s.CA.CertPEM}
+	cfg.Clusters[c.Name] = &clientcmdapi.Cluster{Server: cr.Server, CertificateAuthorityData: s.CA.CertPEM}
 	cfg.AuthInfos[c.Name] = &clientcmdapi.AuthInfo{Token: c.Token()}
 	cfg.Contexts[c.Name] = &clientcmdapi.Context{Cluster: c.Name, AuthInfo: c.Name, Namespace: "default"}
 	cfg.CurrentContext = c.Name
@@ -371,7 +400,10 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 			}
 			writeJSON(w, http.StatusOK, s.Credentials(c))
 		case sub == "kubeconfig" && r.Method == http.MethodGet:
-			b, err := s.Kubeconfig(c)
+			b, err := s.Kubeconfig(c, r.URL.Query().Get("routing"))
+			if apierrors.IsBadRequest(err) {
+				return err
+			}
 			if err != nil {
 				return apierrors.NewInternalError(err)
 			}

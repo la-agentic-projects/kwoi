@@ -42,6 +42,10 @@ type Options struct {
 	ExternalURL string
 	// Hosts are additional certificate SANs.
 	Hosts []string
+	// ClusterDomain enables hostname routing (task 21): https://<cluster>.<ClusterDomain> serves
+	// the cluster's API without a path prefix, in addition to /clusters/<name>. The serving
+	// certificate gets *.<ClusterDomain>; DNS (or /etc/hosts) is up to the user.
+	ClusterDomain string
 	// DataDir persists the CA and admin credentials (empty: memory only).
 	DataDir string
 	// AdminToken protects the admin API (generated when empty).
@@ -127,6 +131,39 @@ func (s *Server) URL() string { return s.url }
 // ClusterURL returns the API endpoint of a cluster.
 func (s *Server) ClusterURL(name string) string { return s.url + ClusterPathPrefix + name }
 
+// ClusterHostURL returns the hostname-routed endpoint of a cluster ("" without a cluster
+// domain): the external URL's scheme and port with host <name>.<domain>.
+func (s *Server) ClusterHostURL(name string) string {
+	if s.opts.ClusterDomain == "" {
+		return ""
+	}
+	scheme, rest, ok := strings.Cut(s.url, "://")
+	if !ok {
+		scheme, rest = "https", s.url
+	}
+	hostport, _, _ := strings.Cut(rest, "/")
+	port := ""
+	if _, p, err := net.SplitHostPort(hostport); err == nil {
+		port = ":" + p
+	}
+	return scheme + "://" + name + "." + s.opts.ClusterDomain + port
+}
+
+// hostCluster returns the cluster named by a request's Host header under the cluster domain.
+func (s *Server) hostCluster(host string) (string, bool) {
+	if s.opts.ClusterDomain == "" {
+		return "", false
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	name, ok := strings.CutSuffix(strings.ToLower(strings.TrimSuffix(host, ".")), "."+s.opts.ClusterDomain)
+	if !ok || name == "" || strings.Contains(name, ".") {
+		return "", false
+	}
+	return name, true
+}
+
 // Start listens and serves in the background.
 func (s *Server) Start() error {
 	ln, err := net.Listen("tcp", s.opts.Listen)
@@ -141,6 +178,9 @@ func (s *Server) Start() error {
 	}
 	s.url = strings.TrimSuffix(s.url, "/")
 	hosts := append([]string{"localhost", "127.0.0.1", "::1"}, s.opts.Hosts...)
+	if d := s.opts.ClusterDomain; d != "" {
+		hosts = append(hosts, "*."+d)
+	}
 	if h := hostOf(s.url); h != "" {
 		hosts = append(hosts, h)
 	}
@@ -200,6 +240,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 // ServeHTTP routes requests.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
+	if name, ok := s.hostCluster(r.Host); ok {
+		// Hostname routing: the whole path belongs to the cluster's API; the admin API, metrics
+		// and pprof are not reachable through a cluster hostname.
+		s.serveCluster(w, r, name, p)
+		return
+	}
 	switch {
 	case strings.HasPrefix(p, ClusterPathPrefix):
 		rest := p[len(ClusterPathPrefix):]

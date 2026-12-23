@@ -15,13 +15,22 @@ invalid propagationPolicy, unknown resource, server-side apply create/conflict/f
 
 ## Endpoints
 
+Every cluster is served at `https://<server>/clusters/<name>` (path routing, ADR 0002) and,
+with `kwoi serve --cluster-domain DOMAIN`, also at `https://<name>.<DOMAIN>:<port>` (hostname
+routing, task 21) for clients that cannot use a path prefix in the server URL. Both serve the
+same cluster; the paths below are relative to either base. On a cluster hostname only that
+cluster's API is served (no admin API, metrics or pprof), and its token is required, as
+on the path endpoint. The serving certificate covers `*.<DOMAIN>`; DNS is up to the user
+(`*.localhost` resolves to 127.0.0.1 on most systems, so `--cluster-domain kwoi.localhost`
+works locally without setup). Tested with client-go, kubectl and Argo CD.
+
 | Endpoint | Status |
 |---|---|
 | `/version`, `/healthz`, `/livez`, `/readyz` | Supported, tested. Version is configurable per cluster. |
 | `/api`, `/apis`, `/api/v1`, `/apis/<g>`, `/apis/<g>/<v>` | Supported, tested (client-go discovery). |
 | Aggregated discovery (`apidiscovery.k8s.io/v2`) | Supported (client-go default path). |
 | `/openapi/v2` JSON + protobuf | Supported, tested (`OpenAPISchema()`). Captured v1.37 spec filtered to served resources, plus CRD schemas per cluster. |
-| `/openapi/v3`, `/openapi/v3/<gv>` | Supported, tested through the path prefix. |
+| `/openapi/v3`, `/openapi/v3/<gv>` | Supported, tested through the path prefix and hostname routing. |
 | SelfSubjectAccessReview / SelfSubjectRulesReview | Always allowed (no RBAC). Not in discovery. |
 | `/metrics` (server-wide) | Prometheus, aggregate only. |
 

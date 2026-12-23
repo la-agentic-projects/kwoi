@@ -18,6 +18,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
+	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/app"
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/storage/memory"
@@ -28,6 +29,7 @@ var sim *app.App
 func TestMain(m *testing.M) {
 	cfg := app.DefaultConfig()
 	cfg.API.Listen = "127.0.0.1:0"
+	cfg.API.ClusterDomain = "kwoi.localhost" // hostname routing (task 21); *.localhost resolves to loopback
 	cfg.Simulation.SchedulingDelay = 10 * time.Millisecond
 	cfg.Simulation.PodStartupDelay = 20 * time.Millisecond
 	cfg.Simulation.ReadinessDelay = 20 * time.Millisecond
@@ -99,12 +101,18 @@ func eventually(t *testing.T, timeout time.Duration, msg string, cond func() (bo
 // reported as skipped) when kubectl is not installed.
 func kubectl(t *testing.T, c *cluster.Cluster, args ...string) (string, error) {
 	t.Helper()
+	return kubectlRouting(t, c, apiserver.RoutingPath, args...)
+}
+
+// kubectlRouting runs kubectl with a kubeconfig of the given routing mode (path or host).
+func kubectlRouting(t *testing.T, c *cluster.Cluster, routing string, args ...string) (string, error) {
+	t.Helper()
 	path, err := exec.LookPath("kubectl")
 	if err != nil {
 		t.Skip("kubectl not found in PATH")
 	}
 	kc := filepath.Join(t.TempDir(), "kubeconfig")
-	b, err := sim.Server.Kubeconfig(c)
+	b, err := sim.Server.Kubeconfig(c, routing)
 	if err != nil {
 		t.Fatal(err)
 	}

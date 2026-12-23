@@ -709,6 +709,59 @@ EOF`, image)
 		waitNewRevision(t, apps(2), before, "Synced+Healthy after removing the StatefulSet")
 	})
 
+	t.Run("hostname-routing", func(t *testing.T) {
+		// Task 21. A cluster registered with its hostname-routed endpoint
+		// (https://<cluster>.kwoi.test:6443, CoreDNS rewrite in the management cluster) syncs
+		// like one registered with the path endpoint.
+		const name = "e2e-host"
+		deleteAppsNoCascade(t, "kwoi.dev/cluster="+name) // leftovers of an aborted run
+		_ = admin.DeleteCluster(name)
+		if _, err := admin.CreateCluster(apiserver.ClusterSpec{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+		cr, err := admin.Credentials(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hostCr, err := cr.ForRouting(apiserver.RoutingHost)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hostCr.Server != "https://"+name+".kwoi.test:6443" {
+			t.Fatalf("host server %s", hostCr.Server)
+		}
+		labels := map[string]string{"kwoi.dev/e2e": "host-routing"}
+		app := argocd.AppName(name, 0)
+		t.Cleanup(func() {
+			_ = mgmtDyn.Resource(appsGVR).Namespace(argoNS).Delete(ctx, app, metav1.DeleteOptions{})
+			eventually(t, 3*time.Minute, "application deleted", func() (bool, string) {
+				_, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, app, metav1.GetOptions{})
+				return apierrors.IsNotFound(err), fmt.Sprint(err)
+			})
+			_ = mgmt.CoreV1().Secrets(argoNS).Delete(ctx, "kwoi-"+name, metav1.DeleteOptions{})
+			_ = admin.DeleteCluster(name)
+		})
+		apply(t, []argocd.Obj{argocd.ClusterSecret(hostCr, argoNS, "", labels)})
+		apply(t, argocd.Applications(hostCr, argocd.AppOptions{Namespace: argoNS, Repo: repoURL, Revision: "HEAD", PathTemplate: "apps/app-%d",
+			Project: "default", PerCluster: 1, Automated: true, Prune: true, SelfHeal: true, RetryLimit: 5}))
+		waitApp(t, app, 5*time.Minute, synced, "Synced+Healthy through hostname routing")
+		sc := simClient(t, name)
+		eventually(t, 2*time.Minute, "deployment available in the host-routed cluster", func() (bool, string) {
+			d, err := sc.AppsV1().Deployments("app-0").Get(ctx, "web", metav1.GetOptions{})
+			if err != nil {
+				return false, err.Error()
+			}
+			return d.Spec.Replicas != nil && *d.Spec.Replicas > 0 && available(d, *d.Spec.Replicas), fmt.Sprintf("%+v", d.Status)
+		})
+		u, err := mgmtDyn.Resource(appsGVR).Namespace(argoNS).Get(ctx, app, metav1.GetOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dest, _, _ := unstructured.NestedString(u.Object, "spec", "destination", "server"); dest != hostCr.Server {
+			t.Fatalf("destination %s", dest)
+		}
+	})
+
 	t.Run("cluster-deletion", func(t *testing.T) {
 		// A deleted cluster answers 404 for every path; Argo CD must stop reporting the
 		// Application as Synced+Healthy (observed: OutOfSync/Missing).

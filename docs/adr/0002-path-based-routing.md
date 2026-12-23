@@ -18,11 +18,24 @@ Each cluster's API is served at `https://<host>:<port>/clusters/<name>`. The kub
   (client-go shares transports with identical TLS config); `MaxConcurrentStreams` is
   configurable, clients open further connections when the limit is reached.
 
-## Rejected
-- Hostname routing (`<cluster>.sim.example`): needs wildcard DNS + SANs; may be added later as
-  an alternative router.
+## Rejected (as the default)
+- Hostname routing (`<cluster>.sim.example`): needs wildcard DNS + SANs. Added as an
+  optional second router in task 21, see below.
 - Port per cluster (CAPI in-memory): violates §8 "no separate TCP port per cluster".
 
+## Addendum (2026-12-23, task 21): optional hostname routing
+`kwoi serve --cluster-domain DOMAIN` serves each cluster also at `https://<name>.<DOMAIN>:<port>`
+on the same listener: the router takes the cluster name from the Host header (one DNS label
+under the domain) before any path routing, and the whole path belongs to that cluster's API.
+The serving certificate gets `*.<DOMAIN>` (one certificate, no per-cluster certificates or
+SNI lookups). `Credentials`/`ClusterInfo` carry `hostServer`; `kwoi kubeconfig`, `kwoi argocd
+clusters|apps` and the admin kubeconfig endpoint select it with `--routing host`
+(`?routing=host`). Path routing stays the default: it needs no DNS. Cost: one string
+comparison per request when a domain is set. Locally `*.localhost` resolves to loopback
+(RFC 6761; verified with Go's resolver on macOS, which kubectl and client-go use), so `--cluster-domain kwoi.localhost` needs no DNS setup; in
+Kubernetes a CoreDNS rewrite maps `*.<DOMAIN>` to the KWOI Service (as in the e2e setup).
+
 ## Isolation
-The cluster is resolved from the path before authentication; the bearer token must belong to
-that cluster. Requests never fall through to another cluster's store.
+The cluster is resolved from the path (or the Host header) before authentication; the bearer
+token must belong to that cluster. Requests never fall through to another cluster's store: on
+a cluster hostname, `/clusters/<other>/...` is a path inside that cluster's API (404).
