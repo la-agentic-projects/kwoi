@@ -365,8 +365,8 @@ with and without shards (as grouping behavior; see below for RBAC).
   --list -n group-b` shows `secrets` with create, get, list, update and watch for both, and
   `*.*` get, list, watch for `sveltos-agent-manager`; all 12 sveltos-agent pods share one
   account and all 12 drift-detection pods the other. Whether a Sveltos option narrows this was
-  not tested. What an agent actually reads would need kube-apiserver audit logs of the
-  management cluster (not enabled in the e2e kind cluster).
+  not tested. What the agents actually read, and how tenants are isolated end to end:
+  [sveltos-multitenancy.md](sveltos-multitenancy.md).
 
 ```mermaid
 flowchart LR

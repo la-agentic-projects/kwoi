@@ -62,7 +62,7 @@ works locally without setup). Tested with client-go, kubectl and Argo CD.
 | `pods/log` | Returns one synthetic line (no containers run). |
 | `pods/binding`, `pods/eviction` | Supported (eviction ignores PodDisruptionBudgets). |
 | `namespaces/finalize` | Supported. |
-| `pods/exec`, `attach`, `portforward`, `proxy`, `services/proxy`, `nodes/proxy`, `serviceaccounts/token`, `ephemeralcontainers`, `resize` | **Not supported** (404/405). |
+| `pods/exec`, `attach`, `portforward`, `proxy`, `services/proxy`, `nodes/proxy`, `serviceaccounts/token`, `ephemeralcontainers`, `resize` | **Not supported** (404/405). `serviceaccounts/token` (TokenRequest) is needed by Sveltos `RoleRequest` for tenant credentials ([sveltos-multitenancy.md](sveltos-multitenancy.md)). |
 
 ## Resources
 
@@ -81,7 +81,7 @@ validatingwebhookconfigurations (with kube-apiserver's webhook defaults; referen
 Also served: `apiextensions.k8s.io/v1` CustomResourceDefinitions and the custom resources they
 define (per cluster; see below).
 
-Not served: replicationcontrollers,
+Not served:
 podtemplates, other API groups, additional versions of served groups (e.g. autoscaling/v1
 HPA).
 

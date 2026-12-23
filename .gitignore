@@ -7,3 +7,4 @@ bin/
 .e2e/
 .DS_Store
 /dist/
+.e2e-mt/

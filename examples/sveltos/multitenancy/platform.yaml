@@ -1,0 +1,43 @@
+# Platform side, cluster-wide: the ClusterRole all tenant admins share, and a
+# ValidatingAdmissionPolicy that makes tenants label their (Cluster)Profiles with their own
+# ServiceAccount. Without the labels Sveltos treats a profile as a platform-admin profile.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: sveltos-tenant-admin}
+rules:
+  - apiGroups: [config.projectsveltos.io]
+    resources: [clusterprofiles]
+    verbs: ["*"]
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: tenant-profile-labels}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [config.projectsveltos.io]
+        apiVersions: ["*"]
+        resources: [clusterprofiles, profiles]
+        operations: [CREATE, UPDATE]
+  matchConditions:
+    - name: tenant-service-account
+      expression: request.userInfo.username.startsWith('system:serviceaccount:tenant-')
+  validations:
+    - expression: >-
+        has(object.metadata.labels) &&
+        'projectsveltos.io/serviceaccount-namespace' in object.metadata.labels &&
+        'projectsveltos.io/serviceaccount-name' in object.metadata.labels &&
+        object.metadata.labels['projectsveltos.io/serviceaccount-namespace'] == request.userInfo.username.split(':')[2] &&
+        object.metadata.labels['projectsveltos.io/serviceaccount-name'] == request.userInfo.username.split(':')[3]
+      message: tenant (Cluster)Profiles must carry the tenant's own projectsveltos.io/serviceaccount-name and -namespace labels
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: tenant-profile-labels}
+spec:
+  policyName: tenant-profile-labels
+  validationActions: [Deny]

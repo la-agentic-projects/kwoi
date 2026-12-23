@@ -9,7 +9,8 @@
 #   scripts/e2e-argocd.sh sveltos-pull  # 2 simulated clusters in Sveltos pull mode (then: test -run TestSveltosPullMode)
 #   scripts/e2e-argocd.sh flux      # install Flux CD (then: test -run TestFlux)
 #
-# Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444)
+# Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444),
+#      KIND_CONFIG (kind config file for a new cluster), KWOI_E2E_ARGOCD (1; 0 skips Argo CD and the git server)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 KIND_CLUSTER=${KIND_CLUSTER:-kwoi-mgmt}
@@ -21,7 +22,7 @@ K="kubectl --context $CTX"
 
 setup() {
   mkdir -p "$DIR/data"
-  kind get clusters | grep -qx "$KIND_CLUSTER" || kind create cluster --name "$KIND_CLUSTER" --wait 120s
+  kind get clusters | grep -qx "$KIND_CLUSTER" || kind create cluster --name "$KIND_CLUSTER" ${KIND_CONFIG:+--config "$KIND_CONFIG"} --wait 120s
   make build docker-build
   docker build -q -t kwoi-git-server:dev -f examples/argocd/git-server.Dockerfile examples/argocd >/dev/null
   kind load docker-image kwoi:dev kwoi-git-server:dev --name "$KIND_CLUSTER"
@@ -48,6 +49,11 @@ EOF
   $K -n kwoi-system rollout restart deployment/kwoi
   $K -n kwoi-system rollout status deployment/kwoi --timeout=180s
 
+  if [ "${KWOI_E2E_ARGOCD:-1}" = 1 ]; then argocd_and_git; fi
+  port_forward
+}
+
+argocd_and_git() {
   # Argo CD (unmodified upstream manifests).
   $K create namespace argocd --dry-run=client -o yaml | $K apply -f -
   $K apply -n argocd --server-side --force-conflicts -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml" >/dev/null
@@ -75,7 +81,9 @@ EOF
   $K apply -f examples/argocd/git-server.yaml
   $K -n kwoi-e2e rollout restart deployment/git-server
   $K -n kwoi-e2e rollout status deployment/git-server --timeout=180s
+}
 
+port_forward() {
   # Admin API access for the harness through a port-forward.
   pkill -f "port-forward.*svc/kwoi $PORT:6443" 2>/dev/null || true
   nohup $K -n kwoi-system port-forward svc/kwoi "$PORT:6443" >"$DIR/port-forward.log" 2>&1 &

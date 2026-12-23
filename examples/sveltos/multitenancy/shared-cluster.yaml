@@ -1,0 +1,69 @@
+# Platform objects for the shared real cluster (label shared=true, registered in namespace
+# "platform"): a platform-admin ClusterProfile creates the tenant namespaces there, and one
+# RoleRequest per tenant gives the tenant's ServiceAccount a Role in its own namespace only.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: shared-namespaces, namespace: platform}
+data:
+  namespaces.yaml: |
+    apiVersion: v1
+    kind: Namespace
+    metadata: {name: tenant-a}
+    ---
+    apiVersion: v1
+    kind: Namespace
+    metadata: {name: tenant-b}
+---
+apiVersion: config.projectsveltos.io/v1beta1
+kind: ClusterProfile
+metadata: {name: platform-shared-namespaces}
+spec:
+  clusterSelector: {matchLabels: {shared: "true"}}
+  syncMode: Continuous
+  policyRefs: [{name: shared-namespaces, namespace: platform, kind: ConfigMap}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: tenant-a-role, namespace: platform}
+data:
+  role.yaml: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata: {name: tenant-a-admin, namespace: tenant-a}
+    rules:
+      - apiGroups: ["*"]
+        resources: ["*"]
+        verbs: ["*"]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: tenant-b-role, namespace: platform}
+data:
+  role.yaml: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata: {name: tenant-b-admin, namespace: tenant-b}
+    rules:
+      - apiGroups: ["*"]
+        resources: ["*"]
+        verbs: ["*"]
+---
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: RoleRequest
+metadata: {name: tenant-a}
+spec:
+  serviceAccountName: admin
+  serviceAccountNamespace: tenant-a
+  managedClusterServiceAccountNamespace: tenant-a
+  clusterSelector: {matchLabels: {shared: "true"}}
+  roleRefs: [{name: tenant-a-role, namespace: platform, kind: ConfigMap}]
+---
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: RoleRequest
+metadata: {name: tenant-b}
+spec:
+  serviceAccountName: admin
+  serviceAccountNamespace: tenant-b
+  managedClusterServiceAccountNamespace: tenant-b
+  clusterSelector: {matchLabels: {shared: "true"}}
+  roleRefs: [{name: tenant-b-role, namespace: platform, kind: ConfigMap}]

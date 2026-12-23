@@ -1,0 +1,33 @@
+# Full isolation: each tenant owns the simulated clusters in its namespace (label tenant=a|b).
+# A RoleRequest per tenant gives its ServiceAccount a ClusterRole in those clusters; Sveltos
+# deploys a tenant's (Cluster)Profiles with these credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: tenant-cluster-role, namespace: platform}
+data:
+  role.yaml: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata: {name: tenant-cluster-admin}
+    rules:
+      - apiGroups: ["*"]
+        resources: ["*"]
+        verbs: ["*"]
+---
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: RoleRequest
+metadata: {name: tenant-a-clusters}
+spec:
+  serviceAccountName: admin
+  serviceAccountNamespace: tenant-a
+  clusterSelector: {matchLabels: {tenant: a}}
+  roleRefs: [{name: tenant-cluster-role, namespace: platform, kind: ConfigMap}]
+---
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: RoleRequest
+metadata: {name: tenant-b-clusters}
+spec:
+  serviceAccountName: admin
+  serviceAccountNamespace: tenant-b
+  clusterSelector: {matchLabels: {tenant: b}}
+  roleRefs: [{name: tenant-cluster-role, namespace: platform, kind: ConfigMap}]

@@ -1,0 +1,42 @@
+# Tenant TENANT in the management cluster: namespace, tenant admin ServiceAccount "admin" and its
+# RBAC (Sveltos multi-tenancy: Profiles in its own namespace, ClusterProfiles only with its own
+# serviceaccount labels, enforced by tenant-profile-labels.yaml). Rendered by the script with
+# TENANT replaced.
+apiVersion: v1
+kind: Namespace
+metadata: {name: TENANT}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: admin, namespace: TENANT}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: tenant-admin, namespace: TENANT}
+rules:
+  - apiGroups: [config.projectsveltos.io]
+    resources: [profiles]
+    verbs: ["*"]
+  - apiGroups: [config.projectsveltos.io]
+    resources: [clustersummaries]
+    verbs: [get, list, watch]
+  - apiGroups: [lib.projectsveltos.io]
+    resources: [sveltosclusters]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: tenant-admin, namespace: TENANT}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: tenant-admin}
+subjects: [{kind: ServiceAccount, name: admin, namespace: TENANT}]
+---
+# Cluster-wide: ClusterProfiles (shared clusters) and "get namespaces", which Sveltos needs when
+# it impersonates the tenant.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: TENANT-admin}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: sveltos-tenant-admin}
+subjects: [{kind: ServiceAccount, name: admin, namespace: TENANT}]

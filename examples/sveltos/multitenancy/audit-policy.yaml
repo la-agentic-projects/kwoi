@@ -1,0 +1,18 @@
+# Audit policy of the management cluster (scripts/sveltos-multitenancy.sh): who reads which
+# Secret, and what tenants do with Sveltos objects. Everything else is not logged.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  # Secrets read or written by Sveltos components or tenants (incl. Sveltos impersonating a tenant).
+  - level: Metadata
+    resources: [{group: "", resources: [secrets]}]
+    userGroups: ["system:serviceaccounts:projectsveltos", "system:serviceaccounts:tenant-a", "system:serviceaccounts:tenant-b"]
+  # Tenants working with Sveltos objects and their own ConfigMaps.
+  - level: Metadata
+    resources:
+      - {group: config.projectsveltos.io}
+      - {group: lib.projectsveltos.io}
+      - {group: "", resources: [configmaps]}
+    userGroups: ["system:serviceaccounts:tenant-a", "system:serviceaccounts:tenant-b"]
+  - level: None
