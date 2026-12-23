@@ -321,6 +321,30 @@ Observed membership (from the group ConfigMaps):
 | `drift-detection-dd97918a-0` | grp 30–39 (shard-a) |
 | `drift-detection-0da6724d-0` | grp 40–49 (shard-b) |
 
+### Namespaces as tenant boundary (measured)
+
+Sveltos describes the namespace of a SveltosCluster as the multi-tenancy boundary that grouping
+respects. Tested with two more namespaces next to `grouping`, each with 20 clusters (15 without
+shard, 5 in `shard-a`) and a second ClusterProfile with drift detection; all 40 were
+provisioned in 20 s. The group sizes were chosen so that crossing the boundary would have been
+visible:
+
+| Clusters | Without boundary it could have been | Observed |
+|---|---|---|
+| 2 × 15 without shard, drift-detection | 10 + 10 + 10 | per namespace 10 + 5 (`fa89778b-0/-1` group-a, `6125ef48-0/-1` group-b) |
+| 2 × 5 in shard-a, drift-detection | one group of 10, or filling `dd97918a-1` (shard-a, 1 member, namespace `grouping`) | one group of 5 per namespace (`a8147231-0`, `5bbaa8bc-0`); `dd97918a-1` unchanged |
+| 2 × 20, sveltos-agent | mixed groups | per namespace 2 groups of 10, each mixing shards of its own namespace only |
+
+Same cluster name in two tenants: a SveltosCluster `tenant-x` in group-a and one in group-b,
+each pointing to a different KWOI cluster. Group members are listed by name only, but each
+`tenant-x` went into its own namespace's groups (`sveltos-agent-fa89778b-2` and `-6125ef48-2`,
+drift-detection `fa89778b-1` and `6125ef48-1`) and both were provisioned. Drift in tenant B only
+(Deployment scaled to 1): the group-b instance logged 5 drift events and restored 3 replicas
+after 15 s; the group-a instance logged none and tenant A was not touched.
+
+No group crossed a namespace in this run, so the namespace boundary held for both agents,
+with and without shards.
+
 ## Limitations relevant to Sveltos users
 
 - Features that require code running *inside* managed clusters need centralized agent mode
