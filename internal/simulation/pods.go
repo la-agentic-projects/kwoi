@@ -92,6 +92,11 @@ func (e *Engine) syncPod(k key) error {
 	}
 	pod := obj.(*corev1.Pod)
 	step := podStep(pod)
+	if step != stepUnscheduled && k.c.Rules().HasPodRules() {
+		// Pod lifecycle rules replace the simulated kubelet; scheduling stays built in.
+		e.steps.forget(k)
+		return nil
+	}
 	if step != stepUnscheduled && step != stepDone && k.c.NodeUnreachable(e.cfg.NodeNamePrefix, pod.Spec.NodeName) {
 		// The node's kubelet is stopped: nothing progresses until it is back (the node
 		// lifecycle controller re-enqueues the pod).

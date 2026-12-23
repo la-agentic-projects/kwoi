@@ -1,0 +1,65 @@
+# Lifecycle rules standing in for the Prometheus Operator (task 20): no operator runs in a
+# simulated cluster, so Prometheus and Alertmanager objects never get a status and Argo CD
+# reports kube-prometheus-stack Progressing ("Waiting for initialization"). These rules set the
+# status the operator would set once all instances are available; Argo CD then reports them
+# Healthy (its health check reads the Available condition).
+#
+#   kwoi update cluster NAME --lifecycle-rules examples/lifecycle-rules-prometheus-operator.yaml
+#
+# Rules for kinds other than Pod run next to the built-in simulation, so this file can be used
+# without the pod rules of examples/lifecycle-rules.yaml.
+apiVersion: simulation.kwoi.dev/v1alpha1
+kind: LifecycleRule
+metadata:
+  name: alertmanager-available
+spec:
+  resourceRef:
+    apiGroup: monitoring.coreos.com/v1
+    kind: Alertmanager
+  selector:
+    matchExpressions:
+    - {key: .status.conditions, operator: DoesNotExist}
+    - {key: .metadata.deletionTimestamp, operator: DoesNotExist}
+  delay:
+    durationMilliseconds: 2000
+    jitterDurationMilliseconds: 1000
+  next:
+    statusTemplate: |
+      {{- $now := Now }}
+      {{- $replicas := 1 }}{{ with .spec.replicas }}{{ $replicas = . }}{{ end }}
+      replicas: {{ $replicas }}
+      updatedReplicas: {{ $replicas }}
+      availableReplicas: {{ $replicas }}
+      unavailableReplicas: 0
+      paused: false
+      conditions:
+      - {type: Available, status: "True", observedGeneration: {{ .metadata.generation }}, lastTransitionTime: {{ Quote $now }}}
+      - {type: Reconciled, status: "True", observedGeneration: {{ .metadata.generation }}, lastTransitionTime: {{ Quote $now }}}
+---
+apiVersion: simulation.kwoi.dev/v1alpha1
+kind: LifecycleRule
+metadata:
+  name: prometheus-available
+spec:
+  resourceRef:
+    apiGroup: monitoring.coreos.com/v1
+    kind: Prometheus
+  selector:
+    matchExpressions:
+    - {key: .status.conditions, operator: DoesNotExist}
+    - {key: .metadata.deletionTimestamp, operator: DoesNotExist}
+  delay:
+    durationMilliseconds: 2000
+    jitterDurationMilliseconds: 1000
+  next:
+    statusTemplate: |
+      {{- $now := Now }}
+      {{- $replicas := 1 }}{{ with .spec.replicas }}{{ $replicas = . }}{{ end }}
+      replicas: {{ $replicas }}
+      updatedReplicas: {{ $replicas }}
+      availableReplicas: {{ $replicas }}
+      unavailableReplicas: 0
+      paused: false
+      conditions:
+      - {type: Available, status: "True", observedGeneration: {{ .metadata.generation }}, lastTransitionTime: {{ Quote $now }}}
+      - {type: Reconciled, status: "True", observedGeneration: {{ .metadata.generation }}, lastTransitionTime: {{ Quote $now }}}

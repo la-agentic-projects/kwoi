@@ -61,3 +61,23 @@ client (Argo CD per cluster) downloads and parses this document.
   by `--watch-history-size`, default 128 events per cluster, and `--watch-history-ttl` 75 s).
 - Candidate next optimization: compressing stored JSON (e.g. zstd with a shared dictionary);
   trades read CPU for memory. Not implemented.
+
+## 5. Lifecycle rules (task 20, measured 2026-12-23)
+
+`scripts/benchmark.sh primary` (15,000 clusters, 75,000 workloads, 225,000 pods), Apple M5 Pro,
+64 GiB, go1.27.5, one fresh server per run; rules set for every cluster with
+`--config` (`spec.clusters.lifecycleRules`):
+
+| Rules | workload-ready s | GET p99 ms | LIST pods p99 ms | Heap at workloads-ready MiB | Idle CPU | Result |
+|---|---:|---:|---:|---:|---:|---|
+| none | 22.34 | 3.93 | 5.29 | 5,403 | 0.00 % | [md](results/20261223T024200Z-primary-rules-none.md) |
+| Prometheus Operator rules (kinds not present: idle rules) | 22.28 | 3.88 | 5.22 | 5,425 | 0.10 % | [md](results/20261223T024249Z-primary-rules-prom.md) |
+| `examples/lifecycle-rules.yaml` (pod rules replace the simulated kubelet) | 34.57 | 4.19 | 5.78 | 5,586 | 0.00 % | [md](results/20261223T024338Z-primary-rules-pods.md) |
+
+Rules for kinds without objects cost nothing measurable (differences within run-to-run noise;
+idle CPU is one 10 s sample). Pod rules make the mass rollout 55 % slower (+12 s for 450,000
+transitions) and use 3 % more heap. `BenchmarkPodStartRule` (internal/simulation): 69 µs and
+1,115 allocations per transition; ~60 % of the CPU is `sigs.k8s.io/yaml` parsing the
+template output (YAML → JSON → map), the rest template execution and the typed ↔ map
+conversion. Not optimized: a faster YAML decoder changes number types for the converter, and
+the built-in pod simulation stays the fast default.

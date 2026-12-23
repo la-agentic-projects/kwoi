@@ -10,6 +10,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/lifecycle"
 )
 
 const (
@@ -68,6 +69,8 @@ type ClustersSpec struct {
 	// Workload faults of every cluster (task 17): notReadyNodes, failingImages,
 	// imagePullFailureRate, seed.
 	Workload *cluster.WorkloadFaults `json:"workload,omitempty"`
+	// LifecycleRules of every cluster (task 20): [{name, resourceRef, selector, delay, next}].
+	LifecycleRules []lifecycle.Rule `json:"lifecycleRules,omitempty"`
 }
 
 type TopologySpec struct {
@@ -159,6 +162,9 @@ func (s *Simulation) Validate() error {
 	}
 	if err := c.Workload.Validate(); err != nil {
 		errs = append(errs, "spec.clusters."+err.Error())
+	}
+	if _, err := lifecycle.Compile(c.LifecycleRules); err != nil {
+		errs = append(errs, "spec.clusters.lifecycleRules: "+err.Error())
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("invalid simulation config: %v", errs)

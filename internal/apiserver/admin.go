@@ -18,6 +18,7 @@ import (
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
 	"kwoi.dev/kwoi/internal/cluster"
+	"kwoi.dev/kwoi/internal/lifecycle"
 	"kwoi.dev/kwoi/internal/metrics"
 	"kwoi.dev/kwoi/internal/scenario"
 )
@@ -54,6 +55,8 @@ type ClusterSpec struct {
 	Faults *cluster.Faults `json:"faults,omitempty"`
 	// Workload replaces the workload faults (task 17); an empty value ({}) removes them.
 	Workload *cluster.WorkloadFaults `json:"workload,omitempty"`
+	// LifecycleRules replaces the lifecycle rules (task 20); an empty list ([]) removes them.
+	LifecycleRules *[]lifecycle.Rule `json:"lifecycleRules,omitempty"`
 }
 
 // BulkCreate creates Count clusters named fmt.Sprintf("%s-%05d", Prefix, Start+i).
@@ -120,6 +123,9 @@ func (spec *ClusterSpec) apply(cfg *cluster.Config) {
 	}
 	if spec.Workload != nil {
 		cfg.Workload = spec.Workload
+	}
+	if spec.LifecycleRules != nil {
+		cfg.LifecycleRules = *spec.LifecycleRules
 	}
 }
 

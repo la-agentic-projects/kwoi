@@ -29,7 +29,7 @@ flowchart TB
 
     res --> reg["internal/registry: object semantics shared by API handlers and controllers<br>metadata, defaulting, validation subset, generation, status subresource, no-op detection,<br>optimistic concurrency (GuaranteedUpdate), finalizers, graceful pod deletion,<br>propagation, server-side apply via the apimachinery field manager (ADR 0007)"]
     reg --> store["internal/storage/memory.ClusterStore, one per cluster<br>lock · RV counter · tables[resource][namespace][name] · owner-UID index<br>bounded event ring (count + age) · watchers per resource"]
-    store -- "hook under lock: enqueue only" --> eng["internal/simulation.Engine<br>ONE shared delaying work queue + fixed worker pool<br>pod lifecycle + scheduler · ReplicaSet · Deployment · node pool/status · namespace · GC"]
+    store -- "hook under lock: enqueue only" --> eng["internal/simulation.Engine<br>ONE shared delaying work queue + fixed worker pool<br>pod lifecycle + scheduler · ReplicaSet · Deployment · Job · DaemonSet · StatefulSet<br>node pool/status · namespace · GC · lifecycle rules"]
     eng -- "writes through the registry" --> reg
   end
 ```
@@ -56,7 +56,9 @@ of served types, built from discovery/OpenAPI data captured from a real v1.37 cl
 - **Simulation** (ADR 0004): store hooks enqueue `(cluster, controller, ns/name)` keys. Delays
   are measured by a step tracker whose entries exist only while a transition is pending.
   Controllers read the store directly (consistent, no informer caches) and write through the
-  registry, so their writes produce normal RVs and watch events.
+  registry, so their writes produce normal RVs and watch events. Declarative lifecycle rules
+  (ADR 0015, `internal/lifecycle`) are one more controller: per-cluster compiled rule sets,
+  evaluated on object events of the kinds they name; pod rules replace the simulated kubelet.
 - **Request bodies**: JSON, YAML, and Kubernetes protobuf (converted to JSON once); responses
   are JSON (also for clients preferring protobuf), Table, or PartialObjectMetadata.
 

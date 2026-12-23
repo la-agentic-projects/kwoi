@@ -202,7 +202,11 @@ little, so the controller's own limits become measurable.
   a rerun at 10 clusters after task 26 (2026-12-23,
   [result](results/20261223T002824Z-argocd-stack-jobs-daemonsets-10.json)) shows the
   node-exporter DaemonSet Healthy and Argo CD naming the Alertmanager as the remaining cause.
-  podinfo, external-secrets and cert-manager are Healthy.
+  podinfo, external-secrets and cert-manager are Healthy. With the lifecycle rules of task 20
+  (`examples/lifecycle-rules-prometheus-operator.yaml`, standing in for the operator's status
+  updates), kube-prometheus-stack is Healthy too: 3/3 at 3 clusters (2026-12-23,
+  [result](results/20261223T023930Z-argocd-stack-kps-lifecycle-rules.json)). The runs above
+  were made without rules.
 - Webhook configurations are stored but webhooks are never called.
 - KWOI was not pushed beyond 100 clusters here: one unlimited controller already used
   18.7 GiB. The simulator itself serves 15,000 clusters with light workloads in 8.4 GiB

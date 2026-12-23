@@ -57,6 +57,9 @@ func (c *Config) ApplySimulation(s *config.Simulation) {
 	if s.Spec.Clusters.Workload != nil {
 		c.ClusterDefaults.Workload = s.Spec.Clusters.Workload
 	}
+	if s.Spec.Clusters.LifecycleRules != nil {
+		c.ClusterDefaults.LifecycleRules = s.Spec.Clusters.LifecycleRules
+	}
 	sim := s.Spec.Simulation
 	if sim.Workers > 0 {
 		c.Simulation.Workers = sim.Workers

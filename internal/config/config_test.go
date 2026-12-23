@@ -59,3 +59,25 @@ func TestParseWorkloadFaults(t *testing.T) {
 		t.Fatalf("%+v %+v", w, s.Spec.Simulation)
 	}
 }
+
+func TestLifecycleRulesInSimulation(t *testing.T) {
+	doc := `apiVersion: simulation.kwoi.dev/v1alpha1
+kind: Simulation
+metadata: {name: t}
+spec:
+  clusters:
+    replicas: 1
+    lifecycleRules:
+    - name: widget-ready
+      resourceRef: {apiGroup: example.com/v1, kind: Widget}
+      delay: {durationMilliseconds: 500}
+      next: {statusTemplate: "phase: Ready"}
+`
+	s, err := Parse([]byte(doc))
+	if err != nil || len(s.Spec.Clusters.LifecycleRules) != 1 || s.Spec.Clusters.LifecycleRules[0].ResourceRef.Kind != "Widget" {
+		t.Fatalf("%v %+v", err, s.Spec.Clusters.LifecycleRules)
+	}
+	if _, err := Parse([]byte(strings.Replace(doc, `next: {statusTemplate: "phase: Ready"}`, `next: {}`, 1))); err == nil || !strings.Contains(err.Error(), "lifecycleRules") {
+		t.Fatalf("invalid rule accepted: %v", err)
+	}
+}

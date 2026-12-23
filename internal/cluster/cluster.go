@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"k8s.io/apimachinery/pkg/util/validation"
 
+	"kwoi.dev/kwoi/internal/lifecycle"
 	"kwoi.dev/kwoi/internal/metrics"
 	"kwoi.dev/kwoi/internal/resources"
 	"kwoi.dev/kwoi/internal/storage/memory"
@@ -36,6 +37,9 @@ type Config struct {
 	Faults *Faults `json:"faults,omitempty"`
 	// Workload injects unreachable nodes and image pull failures (nil: none).
 	Workload *WorkloadFaults `json:"workload,omitempty"`
+	// LifecycleRules are declarative lifecycle rules (task 20); evaluated in order, the first
+	// matching rule of a kind applies. Treated as immutable: replace the slice, never modify it.
+	LifecycleRules []lifecycle.Rule `json:"lifecycleRules,omitempty"`
 }
 
 // normalize validates the configuration and drops an empty fault profile.
@@ -54,6 +58,12 @@ func (cfg *Config) normalize() error {
 	}
 	if cfg.Workload.IsZero() {
 		cfg.Workload = nil
+	}
+	if len(cfg.LifecycleRules) == 0 {
+		cfg.LifecycleRules = nil
+	}
+	if _, err := compileRules(cfg.LifecycleRules); err != nil {
+		return err
 	}
 	return nil
 }
@@ -93,7 +103,14 @@ type Cluster struct {
 
 	// workload is an immutable copy of config.Workload for lock-free reads by the engine.
 	workload atomic.Pointer[WorkloadFaults]
+
+	// rules is the compiled form of config.LifecycleRules (nil: none), shared between clusters
+	// with identical rules.
+	rules atomic.Pointer[lifecycle.Set]
 }
+
+// Rules returns the cluster's compiled lifecycle rules (nil: none).
+func (c *Cluster) Rules() *lifecycle.Set { return c.rules.Load() }
 
 // Resources returns the cluster's current resource view (base + custom resources).
 func (c *Cluster) Resources() *resources.View { return c.view.Load() }
@@ -268,6 +285,8 @@ func (r *Registry) create(name string, cfg Config, uid, token string) (*Cluster,
 	c := &Cluster{Name: name, UID: uid, CreatedAt: time.Now(), token: token, config: cfg}
 	c.setFaultsLocked(cfg.Faults)
 	c.workload.Store(copyWorkload(cfg.Workload))
+	rs, _ := compileRules(cfg.LifecycleRules) // validated by normalize
+	c.rules.Store(rs)
 	c.view.Store(r.base.BaseView())
 	c.Store = memory.NewClusterStore(r.base.Len(), r.storeOpts, r.hooks.StoreHook, c)
 	r.mu.Lock()
@@ -337,6 +356,8 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 	}
 	c.config = cfg
 	c.workload.Store(copyWorkload(cfg.Workload))
+	rs, _ := compileRules(cfg.LifecycleRules)
+	c.rules.Store(rs)
 	c.mu.Unlock()
 	if old.Available && !cfg.Available {
 		c.Store.TerminateWatches("cluster_unavailable")

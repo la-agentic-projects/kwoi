@@ -76,10 +76,11 @@ const (
 	ctrlPodGC         // pods bound to a deleted node (PodGC gcOrphaned)
 	ctrlStatefulSet   // apps/v1 StatefulSet (task 27)
 	ctrlPVC           // simulated volume provisioning (task 27)
+	ctrlRule          // declarative lifecycle rules (task 20)
 	numCtrls
 )
 
-var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job", "daemonset", "podgc", "statefulset", "pvc"}
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job", "daemonset", "podgc", "statefulset", "pvc", "rule"}
 
 // key identifies a unit of work. Keys are de-duplicated by the queue.
 type key struct {
@@ -147,8 +148,11 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 // ClusterHooks returns hooks to install into the cluster registry.
 func (e *Engine) ClusterHooks() cluster.Hooks {
 	return cluster.Hooks{
-		Created:   e.bootstrap,
-		Updated:   func(c *cluster.Cluster, old cluster.Config) { e.add(key{c: c, kind: ctrlNodePool}) },
+		Created: e.bootstrap,
+		Updated: func(c *cluster.Cluster, old cluster.Config) {
+			e.add(key{c: c, kind: ctrlNodePool})
+			e.add(key{c: c, kind: ctrlRule}) // rules may have changed: re-evaluate objects
+		},
 		Deleted:   func(c *cluster.Cluster) { e.steps.dropCluster(c) },
 		StoreHook: e.onEvent,
 	}
@@ -249,6 +253,11 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 		}
 		e.add(k)
 	}
+	if rs := c.Rules(); rs != nil && ev.Type != watch.Deleted {
+		if r := c.Resources().Get(ev.Resource); r != nil && len(rs.For(r.GVK.GroupKind())) > 0 {
+			e.add(key{c: c, kind: ctrlRule, res: ev.Resource, ns: o.Namespace, name: o.Name})
+		}
+	}
 	switch ev.Type {
 	case watch.Deleted:
 		e.add(key{c: c, kind: ctrlGC, res: ev.Resource, ns: o.Namespace, name: o.Name, uid: o.UID})
@@ -315,6 +324,8 @@ func (e *Engine) process(k key) error {
 		return e.syncStatefulSet(k)
 	case ctrlPVC:
 		return e.syncPVC(k)
+	case ctrlRule:
+		return e.syncRules(k)
 	}
 	return nil
 }

@@ -18,6 +18,7 @@ import (
 
 	"kwoi.dev/kwoi/internal/apiserver"
 	"kwoi.dev/kwoi/internal/argocd"
+	"kwoi.dev/kwoi/internal/lifecycle"
 )
 
 // TestArgoCDStack is a capacity test of the real Argo CD application controller against
@@ -38,6 +39,8 @@ import (
 //	KWOI_STACK_STEP_TIMEOUT   per step (default 30m); KWOI_STACK_SETTLE (default 3m)
 //	KWOI_STACK_MIN_FREE       emergency stop below this node available memory (default 4Gi)
 //	KWOI_STACK_APPS           ApplicationSets to deploy: podinfo,kps,eso,cert-manager (default all)
+//	KWOI_STACK_LIFECYCLE_RULES  lifecycle rule file for the stack clusters (task 20), e.g.
+//	                          examples/lifecycle-rules-prometheus-operator.yaml
 //	KWOI_STACK_KEEP=1         keep clusters and Applications after the test
 func TestArgoCDStack(t *testing.T) {
 	setup(t)
@@ -280,7 +283,19 @@ func cleanupStack(t *testing.T) {
 
 func registerStackClusters(t *testing.T, from, to int) {
 	labels := map[string]string{"kwoi.dev/stack": "true"}
-	if _, err := admin.BulkCreate(apiserver.BulkCreate{Prefix: "stk", Start: from, Count: to - from, Spec: apiserver.ClusterSpec{Labels: labels}}); err != nil {
+	spec := apiserver.ClusterSpec{Labels: labels}
+	if f := os.Getenv("KWOI_STACK_LIFECYCLE_RULES"); f != "" {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules, err := lifecycle.Parse(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spec.LifecycleRules = &rules
+	}
+	if _, err := admin.BulkCreate(apiserver.BulkCreate{Prefix: "stk", Start: from, Count: to - from, Spec: spec}); err != nil {
 		t.Fatal(err)
 	}
 	creds, err := admin.AllCredentials("stk-")

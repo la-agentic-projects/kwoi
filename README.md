@@ -65,7 +65,7 @@ each simulated cluster like a real one, with its own kubeconfig. See
 
 - **One process, many clusters.** Each cluster has its own endpoint, credentials, resource versions and watches.
 - **Standard clients.** `kubectl`, client-go, Argo CD, Flux and the Sveltos Addon Controller connect through regular kubeconfigs.
-- **Simulated lifecycle.** Pods, ReplicaSets and Deployments move through realistic status transitions without running containers.
+- **Simulated lifecycle.** Pods, Deployments, Jobs, DaemonSets and StatefulSets move through realistic status transitions without running containers; [lifecycle rules](#lifecycle-rules) change that behavior or give custom resources a status.
 - **Idle is cheap.** Resource usage scales with objects, watches and activity, not with the number of clusters sitting around.
 - **Measured, not guessed.** Every performance claim is backed by results in [docs/benchmarks/](docs/benchmarks/).
 
@@ -215,6 +215,7 @@ activity rather than the number of clusters.
 | `kwoi get clusters`, `describe cluster NAME`, `get stats` | Inspect |
 | `kwoi update cluster NAME --nodes 5 --available=false` | Reconfigure (availability simulates an outage) |
 | `kwoi update cluster NAME --not-ready-nodes 1 --failing-images 'nginx:1.99'` | Unreachable nodes and failing image pulls ([workload failures](docs/compatibility.md#workload-failures-task-17)); `--clear-workload-faults` removes them |
+| `kwoi update cluster NAME --lifecycle-rules rules.yaml` | Declarative [lifecycle rules](#lifecycle-rules) (KWOK Stage format); `--clear-lifecycle-rules` removes them |
 | `kwoi update cluster NAME --latency 200ms --jitter 50ms --error-rate 0.1 --error-code 429` | Inject API latency, errors and timeouts ([fault injection](docs/compatibility.md#fault-injection-tasks-14-15)); `--clear-faults` removes them |
 | `kwoi simulate failure --type http-503 --clusters 100 --duration 5m --seed 1` | Time-limited failure scenario on many clusters: `api-unreachable`, `http-429\|500\|503`, `timeout`, `watch-disconnect`, `cluster-removal [--recover]`, `node-not-ready [--nodes N]`, `image-pull-failure [--images P]`, `pod-failure [--rate R]` ([scenarios](docs/compatibility.md#scenarios-task-16)) |
 | `kwoi simulate latency --clusters all --latency 200ms --jitter 50ms --duration 10m` | Time-limited latency scenario; `simulate list`, `describe ID`, `stop ID\|--all` |
@@ -254,6 +255,26 @@ kwoi simulate stop --all      # revert now
 ```
 
 Types, selection and semantics: [docs/compatibility.md](docs/compatibility.md#scenarios-task-16).
+
+### Lifecycle rules
+
+Lifecycle rules change how objects behave without code changes, in the format of
+[KWOK Stages](https://kwok.sigs.k8s.io/docs/user/stages-configuration/) (a subset). Simple
+KWOK stage files work unchanged. A rule matches objects of one kind and, after a delay, sets
+their status, changes finalizers or deletes them:
+
+```bash
+# custom resources that would need an operator: Prometheus and Alertmanager report Available,
+# so Argo CD shows kube-prometheus-stack Healthy
+kwoi update cluster sim-00001 --lifecycle-rules examples/lifecycle-rules-prometheus-operator.yaml
+# your own pod lifecycle: start from the rules that reproduce the built-in one
+kwoi create cluster slow-pods --lifecycle-rules examples/lifecycle-rules.yaml
+kwoi update cluster slow-pods --clear-lifecycle-rules
+```
+
+For every cluster, set them in the Simulation file under `spec.clusters.lifecycleRules`. Pod
+rules replace the built-in pod simulation of that cluster (scheduling stays). Schema, template
+functions and semantics: [docs/compatibility.md](docs/compatibility.md#lifecycle-rules-task-20).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
 

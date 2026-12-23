@@ -28,6 +28,7 @@ import (
 	"kwoi.dev/kwoi/internal/cluster"
 	"kwoi.dev/kwoi/internal/config"
 	"kwoi.dev/kwoi/internal/kubeconfig"
+	"kwoi.dev/kwoi/internal/lifecycle"
 	"kwoi.dev/kwoi/internal/scenario"
 	"kwoi.dev/kwoi/internal/update"
 )
@@ -206,7 +207,7 @@ func parseLabels(ls []string) (map[string]string, error) {
 	return m, nil
 }
 
-func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, nodesFlag string) func() {
+func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, nodesFlag string) func() error {
 	var nodes int
 	var ver string
 	var avail bool
@@ -237,10 +238,29 @@ func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, 
 	c.Flags().Float64Var(&w.ImagePullFailureRate, "image-pull-failure-rate", 0, "workload faults: probability (0-1) that an image pull fails")
 	c.Flags().Float64Var(&w.PodFailureRate, "pod-failure-rate", 0, "workload faults: probability (0-1) that a container start fails (CrashLoopBackOff, Failed for restartPolicy Never)")
 	c.Flags().BoolVar(&clearWorkload, "clear-workload-faults", false, "remove the workload faults")
+	var rulesFile string
+	var clearRules bool
+	c.Flags().StringVar(&rulesFile, "lifecycle-rules", "", "file with LifecycleRule (or KWOK Stage) documents; replaces the cluster's lifecycle rules (examples/lifecycle-rules.yaml)")
+	c.Flags().BoolVar(&clearRules, "clear-lifecycle-rules", false, "remove the lifecycle rules")
 	faultFlags := []string{"latency", "jitter", "error-rate", "error-code", "timeout-rate", "timeout-after", "fault-verbs", "fault-seed",
 		"watch-disconnect-after", "watch-disconnect-jitter", "watch-drop-rate"}
 	// Only explicitly set flags are sent; the server applies its defaults otherwise.
-	return func() {
+	return func() error {
+		if rulesFile != "" {
+			b, err := os.ReadFile(rulesFile)
+			if err != nil {
+				return err
+			}
+			rules, err := lifecycle.Parse(b)
+			if err != nil {
+				return fmt.Errorf("%s: %w", rulesFile, err)
+			}
+			spec.LifecycleRules = &rules
+		}
+		if clearRules {
+			empty := []lifecycle.Rule{}
+			spec.LifecycleRules = &empty
+		}
 		for _, n := range faultFlags {
 			if c.Flags().Changed(n) {
 				// Fault flags replace the whole profile.
@@ -271,6 +291,7 @@ func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, 
 		if c.Flags().Changed("available") {
 			spec.Available = &avail
 		}
+		return nil
 	}
 }
 
@@ -280,7 +301,9 @@ func createClusterCmd() *cobra.Command {
 	c := &cobra.Command{Use: "cluster NAME", Short: "Create a simulated cluster", Args: cobra.ExactArgs(1)}
 	finish := specFlags(c, &spec, &labels, "nodes")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		finish()
+		if err := finish(); err != nil {
+			return err
+		}
 		l, err := parseLabels(labels)
 		if err != nil {
 			return err
@@ -309,7 +332,9 @@ func createClustersCmd() *cobra.Command {
 	c.Flags().IntVar(&b.Start, "start", 0, "first index")
 	c.Flags().StringVar(&b.Prefix, "prefix", "cluster", "name prefix")
 	c.RunE = func(cmd *cobra.Command, _ []string) error {
-		finish()
+		if err := finish(); err != nil {
+			return err
+		}
 		l, err := parseLabels(labels)
 		if err != nil {
 			return err
@@ -455,7 +480,9 @@ func updateClusterCmd() *cobra.Command {
 	c := &cobra.Command{Use: "cluster NAME", Short: "Update a cluster (nodes, version, labels, availability)", Args: cobra.ExactArgs(1)}
 	finish := specFlags(c, &spec, &labels, "nodes")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		finish()
+		if err := finish(); err != nil {
+			return err
+		}
 		if c.Flags().Changed("label") {
 			l, err := parseLabels(labels)
 			if err != nil {
@@ -471,11 +498,22 @@ func updateClusterCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("cluster/%s updated (nodes=%d available=%v%s%s)\n", info.Name, info.Config.Nodes, info.Config.Available,
-			faultSummary(info.Config.Faults), workloadSummary(info.Config.Workload))
+		fmt.Printf("cluster/%s updated (nodes=%d available=%v%s%s%s)\n", info.Name, info.Config.Nodes, info.Config.Available,
+			faultSummary(info.Config.Faults), workloadSummary(info.Config.Workload), rulesSummary(info.Config.LifecycleRules))
 		return nil
 	}
 	return c
+}
+
+func rulesSummary(rules []lifecycle.Rule) string {
+	if len(rules) == 0 {
+		return ""
+	}
+	names := make([]string, len(rules))
+	for i, r := range rules {
+		names[i] = r.Name
+	}
+	return " lifecycleRules=" + strings.Join(names, ",")
 }
 
 func workloadSummary(w *cluster.WorkloadFaults) string {
@@ -601,6 +639,9 @@ func applyCmd() *cobra.Command {
 			return err
 		}
 		spec := apiserver.ClusterSpec{Labels: s.Spec.Clusters.Labels, Nodes: s.Spec.Topology.NodesPerCluster, Workload: s.Spec.Clusters.Workload}
+		if r := s.Spec.Clusters.LifecycleRules; r != nil {
+			spec.LifecycleRules = &r
+		}
 		if v := s.Spec.Clusters.KubernetesVersion; v != "" {
 			spec.KubernetesVersion = &v
 		}

@@ -198,6 +198,36 @@ template update and scale-down, all identical):
 Not simulated: PersistentVolume objects and storage capacity, the Recreate strategy (feature
 gate), retention-policy updates of existing claims, Events, hash collisions.
 
+### Lifecycle rules (task 20)
+
+Declarative rules (ADR 0015) in the format of KWOK's Stage API, a strict subset: documents of
+kind `LifecycleRule` (`simulation.kwoi.dev/v1alpha1`) or KWOK `Stage` (`kwok.x-k8s.io/v1alpha1`).
+Examples: [examples/lifecycle-rules.yaml](../examples/lifecycle-rules.yaml) (the built-in pod
+lifecycle as rules), [examples/lifecycle-rules-prometheus-operator.yaml](../examples/lifecycle-rules-prometheus-operator.yaml).
+
+| Field | Meaning |
+|---|---|
+| `resourceRef` | `apiGroup` (group or group/version, `v1` for core) and `kind` |
+| `selector` | `matchLabels`, `matchAnnotations`, `matchExpressions` with a field path key (`.status.phase`, `.spec.containers.0.name`, `.metadata.labels["app.kubernetes.io/name"]`) and `In`, `NotIn`, `Exists`, `DoesNotExist` (values compared as strings; numbers and booleans in JSON form) |
+| `delay` | `durationMilliseconds` plus `jitterDurationMilliseconds`: per object `hash(seed, cluster, namespace, name, uid, rule) mod jitter`, so a seed reproduces the delays |
+| `next.statusTemplate` | Go template over the object rendering YAML, merged into `.status` (JSON merge patch: maps merge, lists replace, `null` removes). Functions: `Now` (RFC 3339), `Quote`/`JSON`, `YAML`, `NodeIPWith NODE`, `PodIPWith NODE HOSTNETWORK UID NAME NAMESPACE`, `ImageID IMAGE`, `ContainerID UID NAME RESTARTS` |
+| `next.finalizers` | `add`/`remove` (`[{value: x}]`), `empty` |
+| `next.delete` | force-delete the object (after the finalizer changes) |
+
+Semantics: rules of a kind are evaluated in order and the first matching one applies, after its
+delay counted from when the object started matching it; the rule is checked again on the
+current object before the write. A transition that changes nothing writes nothing. Rules for
+`Pod` replace the built-in pod simulation (start, readiness, Job completion, termination, the
+failure simulation of task 17) of that cluster; scheduling stays built in. Rules for other kinds
+run next to the built-in controllers. Rejected KWOK features: jq expressions, `durationFrom`,
+`weight`, `event`, `patches`, `immediateNextStage`, `statusSubresource`.
+
+Set per cluster with `kwoi create|update cluster NAME --lifecycle-rules FILE`
+(`--clear-lifecycle-rules`), `lifecycleRules` in the admin `ClusterSpec` (`[]` removes them),
+or for every cluster in the Simulation file (`spec.clusters.lifecycleRules`, a list of
+`{name, resourceRef, selector, delay, next}`). Changing a cluster's rules re-evaluates its
+existing objects.
+
 ### Workload failures (task 17)
 
 Failures that show in resource state, not as API errors. Set per cluster with

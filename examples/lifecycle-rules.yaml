@@ -1,0 +1,164 @@
+# Lifecycle rules reproducing KWOI's built-in pod lifecycle (task 20, docs/adr/0015-lifecycle-rules.md).
+#
+#   kwoi create cluster rules-demo --lifecycle-rules examples/lifecycle-rules.yaml
+#
+# Pod rules replace the built-in simulated kubelet of that cluster (scheduling stays built in):
+# copy this file and change delays, statuses or add rules, e.g. pods of one app that never
+# become ready. Rules of a kind are evaluated in order; the first matching rule applies after
+# its delay. The same documents work in a Simulation file under spec.clusters.lifecycleRules
+# (as a list of {name, resourceRef, selector, delay, next}).
+#
+# Template data is the object (.metadata, .spec, .status); functions: Now, Quote/JSON, YAML,
+# NodeIPWith NODE, PodIPWith NODE HOSTNETWORK UID NAME NAMESPACE, ImageID IMAGE,
+# ContainerID UID NAME RESTARTS.
+apiVersion: simulation.kwoi.dev/v1alpha1
+kind: LifecycleRule
+metadata:
+  name: pod-start
+spec:
+  resourceRef:
+    apiGroup: v1
+    kind: Pod
+  selector:
+    matchExpressions:
+    - {key: .spec.nodeName, operator: Exists}
+    - {key: .status.phase, operator: In, values: [Pending]}
+    - {key: .metadata.deletionTimestamp, operator: DoesNotExist}
+  delay:
+    durationMilliseconds: 500
+  next:
+    statusTemplate: |
+      {{- $now := Now }}
+      {{- $ip := .status.podIP }}
+      {{- if not $ip }}{{ $ip = PodIPWith .spec.nodeName false .metadata.uid .metadata.name .metadata.namespace }}{{ end }}
+      phase: Running
+      startTime: {{ with .status.startTime }}{{ Quote . }}{{ else }}{{ Quote $now }}{{ end }}
+      hostIP: {{ Quote (NodeIPWith .spec.nodeName) }}
+      hostIPs:
+      - ip: {{ Quote (NodeIPWith .spec.nodeName) }}
+      podIP: {{ Quote $ip }}
+      podIPs:
+      - ip: {{ Quote $ip }}
+      conditions:
+      {{- range .status.conditions }}{{ if eq .type "PodScheduled" }}
+      - {{ JSON . }}
+      {{- end }}{{ end }}
+      - {type: PodReadyToStartContainers, status: "True", lastTransitionTime: {{ Quote $now }}}
+      - {type: Initialized, status: "True", lastTransitionTime: {{ Quote $now }}}
+      - {type: ContainersReady, status: "False", reason: ContainersNotReady, lastTransitionTime: {{ Quote $now }}}
+      - {type: Ready, status: "False", reason: ContainersNotReady, lastTransitionTime: {{ Quote $now }}}
+      containerStatuses:
+      {{- range .spec.containers }}
+      - name: {{ Quote .name }}
+        image: {{ Quote .image }}
+        imageID: {{ Quote (ImageID .image) }}
+        containerID: {{ Quote (ContainerID $.metadata.uid .name 0) }}
+        ready: false
+        started: true
+        restartCount: 0
+        state:
+          running:
+            startedAt: {{ Quote $now }}
+      {{- end }}
+---
+apiVersion: simulation.kwoi.dev/v1alpha1
+kind: LifecycleRule
+metadata:
+  name: job-pod-complete
+spec:
+  # Pods of a Job finish one second after they became ready.
+  resourceRef:
+    apiGroup: v1
+    kind: Pod
+  selector:
+    matchExpressions:
+    - {key: '.metadata.labels["batch.kubernetes.io/job-name"]', operator: Exists}
+    - {key: .status.phase, operator: In, values: [Running]}
+    - {key: .status.containerStatuses.0.ready, operator: In, values: ["true"]}
+    - {key: .metadata.deletionTimestamp, operator: DoesNotExist}
+  delay:
+    durationMilliseconds: 1000
+  next:
+    statusTemplate: |
+      {{- $now := Now }}
+      phase: Succeeded
+      conditions:
+      {{- range .status.conditions }}
+      {{- if eq .type "PodReadyToStartContainers" }}
+      - {type: PodReadyToStartContainers, status: "False", reason: PodSandboxNotReady, message: pod sandbox is not ready, lastTransitionTime: {{ Quote $now }}}
+      {{- else if eq .type "Initialized" }}
+      - {type: Initialized, status: "True", reason: PodCompleted, lastTransitionTime: {{ Quote .lastTransitionTime }}}
+      {{- else if or (eq .type "ContainersReady") (eq .type "Ready") }}
+      - {type: {{ .type }}, status: "False", reason: PodCompleted, lastTransitionTime: {{ Quote $now }}}
+      {{- else }}
+      - {{ JSON . }}
+      {{- end }}{{ end }}
+      containerStatuses:
+      {{- range .status.containerStatuses }}
+      - name: {{ Quote .name }}
+        image: {{ Quote .image }}
+        imageID: {{ Quote .imageID }}
+        containerID: {{ Quote .containerID }}
+        ready: false
+        started: false
+        restartCount: {{ .restartCount }}
+        state:
+          terminated:
+            exitCode: 0
+            reason: Completed
+            startedAt: {{ Quote .state.running.startedAt }}
+            finishedAt: {{ Quote $now }}
+            containerID: {{ Quote .containerID }}
+      {{- end }}
+---
+apiVersion: simulation.kwoi.dev/v1alpha1
+kind: LifecycleRule
+metadata:
+  name: pod-ready
+spec:
+  resourceRef:
+    apiGroup: v1
+    kind: Pod
+  selector:
+    matchExpressions:
+    - {key: .status.phase, operator: In, values: [Running]}
+    - {key: .status.containerStatuses.0.ready, operator: In, values: ["false"]}
+    - {key: .metadata.deletionTimestamp, operator: DoesNotExist}
+  delay:
+    durationMilliseconds: 200
+  next:
+    statusTemplate: |
+      {{- $now := Now }}
+      conditions:
+      {{- range .status.conditions }}
+      {{- if or (eq .type "ContainersReady") (eq .type "Ready") }}
+      - {type: {{ .type }}, status: "True", lastTransitionTime: {{ Quote $now }}}
+      {{- else }}
+      - {{ JSON . }}
+      {{- end }}{{ end }}
+      containerStatuses:
+      {{- range .status.containerStatuses }}
+      - name: {{ Quote .name }}
+        image: {{ Quote .image }}
+        imageID: {{ Quote .imageID }}
+        containerID: {{ Quote .containerID }}
+        ready: true
+        started: true
+        restartCount: {{ .restartCount }}
+        state: {{ JSON .state }}
+      {{- end }}
+---
+apiVersion: simulation.kwoi.dev/v1alpha1
+kind: LifecycleRule
+metadata:
+  name: pod-delete
+spec:
+  # A deleted pod disappears at once (built-in default terminationDelay: 0).
+  resourceRef:
+    apiGroup: v1
+    kind: Pod
+  selector:
+    matchExpressions:
+    - {key: .metadata.deletionTimestamp, operator: Exists}
+  next:
+    delete: true
