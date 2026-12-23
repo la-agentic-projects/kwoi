@@ -15,4 +15,10 @@ rules:
       - {group: lib.projectsveltos.io}
       - {group: "", resources: [configmaps]}
     userGroups: ["system:serviceaccounts:tenant-a", "system:serviceaccounts:tenant-b"]
+  # ConfigMaps read by Sveltos components: shows which controller reads policyRefs as a tenant
+  # (impersonatedUser) and which reads with its own identity.
+  - level: Metadata
+    verbs: [get]
+    resources: [{group: "", resources: [configmaps]}]
+    userGroups: ["system:serviceaccounts:projectsveltos"]
   - level: None

@@ -2,7 +2,8 @@
 # Sveltos multi-tenancy lab (docs/sveltos-multitenancy.md): a kind management cluster with
 # kube-apiserver audit logging, KWOI, Sveltos in agentless mode with agent grouping, two tenants
 # with 10 simulated clusters each, one real kind cluster both tenants share and one real kind
-# cluster owned by tenant-b.
+# cluster owned by tenant-b. Sharding: clusters 5-9 of each tenant and both real clusters carry
+# sharding.projectsveltos.io/key=shard-a; the others stay with the default controllers.
 #
 #   SVELTOS_LICENSE_FILE=/path/license.yaml scripts/sveltos-multitenancy.sh setup
 #   scripts/sveltos-multitenancy.sh test     # checks of the three layers, PASS/FAIL per check
@@ -50,7 +51,7 @@ nodes:
 EOF
   KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind-mgmt.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=0 \
     scripts/e2e-argocd.sh setup
-  for c in "$SHARED" "$OWNED"; do kind get clusters | grep -qx "$c" || kind create cluster --name "$c" --wait 120s; done
+  for c in "$SHARED" "$OWNED"; do kind get clusters | grep -cx "$c" >/dev/null || kind create cluster --name "$c" --wait 120s; done
 
   # Sveltos: agentless, agent grouping, license.
   $K create namespace projectsveltos --dry-run=client -o yaml | $K apply -f -
@@ -63,6 +64,8 @@ EOF
     --set agent.managementCluster=true --set telemetry.disabled=true \
     --set "classifierManager.manager.extraArgsAgentMgmtCluster.agent-clusters-per-instance=$g" \
     --set "addonController.controller.extraArgsAgentMgmtCluster.agent-clusters-per-instance=$g" \
+    --set "shardController.manager.extraArgsAgentMgmtCluster.sveltos-agent-clusters-per-instance=$g" \
+    --set "shardController.manager.extraArgsAgentMgmtCluster.drift-detection-clusters-per-instance=$g" \
     --wait --timeout 8m
 
   # Platform and tenants.
@@ -75,25 +78,28 @@ EOF
     bin/kwoi create clusters --replicas "$N" --prefix "t$t"
     for i in $(seq 0 $((N - 1))); do
       n=$(printf 't%s-%05d' "$t" "$i")
-      register "tenant-$t" "$n" "tenant: $t" "$(bin/kwoi kubeconfig "$n")"
+      shard=""; [ "$i" -ge $((N / 2)) ] && shard=shard-a
+      register "tenant-$t" "$n" "tenant: $t" "$(bin/kwoi kubeconfig "$n")" "$shard"
     done
   done
   # The shared real cluster, registered by the platform; reachable over the kind Docker network.
-  register platform shared 'shared: "true"' "$(kind get kubeconfig --internal --name "$SHARED")"
+  register platform shared 'shared: "true"' "$(kind get kubeconfig --internal --name "$SHARED")" shard-a
   # A real cluster owned by tenant-b (full isolation on a cluster that enforces RBAC).
-  register tenant-b real-b 'tenant: b, real: "true"' "$(kind get kubeconfig --internal --name "$OWNED")"
+  register tenant-b real-b 'tenant: b, real: "true"' "$(kind get kubeconfig --internal --name "$OWNED")" shard-a
   $K apply -f "$EX/shared-cluster.yaml" -f "$EX/tenant-clusters.yaml"
   echo "multi-tenancy lab ready: kube context kind-$MGMT (management), kind-$SHARED (shared), KWOI_DATA_DIR=$DIR/data"
 }
 
-# register NAMESPACE NAME LABELS KUBECONFIG: kubeconfig Secret + SveltosCluster.
+# register NAMESPACE NAME LABELS KUBECONFIG [SHARD]: kubeconfig Secret + SveltosCluster.
 register() {
   $K -n "$1" create secret generic "$2-sveltos-kubeconfig" --from-literal=kubeconfig="$4" \
     --dry-run=client -o yaml | $K apply -f - >/dev/null
+  local ann=""
+  [ -n "${5:-}" ] && ann=", annotations: {sharding.projectsveltos.io/key: $5}"
   $K apply -f - >/dev/null <<EOF
 apiVersion: lib.projectsveltos.io/v1beta1
 kind: SveltosCluster
-metadata: {name: $2, namespace: $1, labels: {$3}}
+metadata: {name: $2, namespace: $1, labels: {$3}$ann}
 EOF
 }
 

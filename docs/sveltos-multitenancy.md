@@ -1,8 +1,10 @@
 # Sveltos multi-tenancy with KWOI (measured 2026-12-23)
 
-Does Sveltos keep tenants apart, and at which layer? A reproducible lab with two tenants,
-simulated clusters from KWOI for the many clusters, and real kind clusters where RBAC in the
-managed cluster has to be enforced (KWOI has no RBAC).
+Does Sveltos keep tenants apart, and at which layer, and how do namespaces, sharding and agent
+grouping play together? A reproducible lab with two tenants, simulated clusters from KWOI for
+the many clusters, real kind clusters where RBAC in the managed cluster has to be enforced (KWOI
+has no RBAC), a second controller shard and drift detection.
+[How it all fits together](#how-it-all-fits-together) is the summary.
 
 ```bash
 SVELTOS_LICENSE_FILE=/path/sveltos-license.yaml scripts/sveltos-multitenancy.sh setup
@@ -22,20 +24,20 @@ flowchart LR
   subgraph mgmt["kind kwoi-mt: management cluster, audit log on"]
     direction TB
     subgraph sv["namespace projectsveltos"]
-      ctrl["Sveltos controllers<br>addon-controller, classifier, ..."]
-      agents["grouped sveltos-agents<br>5 clusters each, per namespace"]
+      ctrl["Sveltos controllers<br>default set + shard-a set"]
+      agents["grouped sveltos-agents and<br>drift-detection, 5 clusters each"]
     end
     subgraph ta["namespace tenant-a"]
       saa["ServiceAccount admin<br>Role: profiles, configmaps"]
-      ka["10 SveltosClusters ta-*<br>KWOI"]
+      ka["10 SveltosClusters ta-*<br>KWOI, 5-9 in shard-a"]
     end
     subgraph tb["namespace tenant-b"]
       sab["ServiceAccount admin"]
-      kb["10 SveltosClusters tb-*<br>KWOI"]
-      rb["SveltosCluster real-b"]
+      kb["10 SveltosClusters tb-*<br>KWOI, 5-9 in shard-a"]
+      rb["SveltosCluster real-b<br>shard-a"]
     end
     subgraph pf["namespace platform"]
-      sh["SveltosCluster shared"]
+      sh["SveltosCluster shared<br>shard-a"]
       rr["RoleRequests<br>ClusterProfile for namespaces"]
     end
     vap["ValidatingAdmissionPolicy<br>tenant profiles need own SA labels"]
@@ -52,7 +54,9 @@ flowchart LR
 
 | Part | Purpose |
 |---|---|
-| Sveltos 1.19.0, agentless, `agent-clusters-per-instance=5` | as in the grouping experiment ([sveltos.md](sveltos.md)) |
+| Sveltos 1.19.0, agentless, `agent-clusters-per-instance=5` (also for the shard-controller's drift-detection and sveltos-agent groups) | as in the grouping experiment ([sveltos.md](sveltos.md)) |
+| Annotation `sharding.projectsveltos.io/key: shard-a` on clusters 5-9 of each tenant and on both real clusters | the shard-controller starts a second controller set (`*-shard-a`) for them; the others stay with the default set |
+| Profiles with `syncMode: ContinuousWithDriftDetection` | drift-detection instances run, grouped per namespace and shard |
 | tenant-a, tenant-b: ServiceAccount `admin`, Role in its namespace (Profiles, ConfigMaps, read SveltosClusters/ClusterSummaries), ClusterRole for ClusterProfiles and `get namespaces` | tenant admins as Sveltos describes them |
 | ValidatingAdmissionPolicy `tenant-profile-labels` | a tenant's (Cluster)Profile must carry `projectsveltos.io/serviceaccount-name/-namespace` of the tenant itself; without the labels Sveltos treats a profile as a platform-admin profile |
 | 10 KWOI clusters per tenant, registered by the platform in the tenant namespace | full isolation, many clusters |
@@ -65,7 +69,7 @@ impersonation), so RBAC and the admission policy see the tenant.
 
 ## Results
 
-`scripts/sveltos-multitenancy.sh test`: 21 PASS, 0 FAIL, 1 BLOCKED.
+`scripts/sveltos-multitenancy.sh test`: 33 PASS, 0 FAIL, 1 BLOCKED.
 
 **Layer 1, management cluster (what a tenant admin can do)**
 
@@ -88,14 +92,69 @@ impersonation), so RBAC and the admission policy see the tenant.
 | tenant-a deploys into its namespace | Provisioned, ConfigMap present |
 | tenant-a deploys into tenant-b | Failed: `namespaces "tenant-b" is forbidden: User "system:serviceaccount:tenant-a:tenant-a--admin" ...`; nothing written |
 
+**Sharding (which controller acts, which groups exist)**
+
+| Check | Result |
+|---|---|
+| shard controllers `addon-controller-shard-a`, `classifier-manager-shard-a` (and event-, hc-, sc-manager) | running |
+| tenant-a's ClusterProfile on the shared shard-a cluster | its ConfigMap was read by `addon-controller-shard-a` **as `tenant-a:admin`**, never by the default addon-controller (audit log); the default controller reads as tenant-a only for tenant-a's clusters without shard |
+| ClusterProfile of tenant-a referencing tenant-b's ConfigMap, through the shard controller | `403` for `addon-controller-shard-a as tenant-a:admin` (audit log): impersonation works the same in every shard |
+| agent groups vs. namespaces | no group contains a cluster of another namespace |
+| drift-detection groups | one per namespace **and** shard: tenant-a has `drift-detection-6843afa3-0` (clusters 0-4) and `drift-detection-a17e24a5-0` (5-9, shard-a); tenant-b's real-b has its own `drift-detection-7348db34-0`; no group mixes shards |
+| sveltos-agent groups | per namespace only, no shard label; here they happened to split by shard because the clusters are filled in name order, the grouping experiment showed groups with mixed shards |
+| drift on simulated shard-a cluster ta-00007 | corrected; logged only by tenant-a's shard-a drift-detection group |
+| drift on tenant-b's real shard-a cluster | corrected back to tenant-b's content; logged only by tenant-b's shard-a group |
+
 **Layer 3, Sveltos components (audit log, `scripts/sveltos-multitenancy.sh audit`)**
 
 | Component | Permission | Secrets actually read |
 |---|---|---|
 | each grouped `sveltos-agent` instance | ServiceAccount `sveltos-agent-manager`, shared by all instances, ClusterRoleBinding: may read Secrets everywhere | exactly the kubeconfigs of its 5 members (e.g. `tenant-a/ta-00000..00004-sveltos-kubeconfig`) and `projectsveltos/sveltos-license` |
-| addon-controller, classifier-manager, sc-manager, event-manager, hc-manager, access-manager | own ServiceAccounts, cluster-wide | one `watch` on all Secrets of the cluster (informer cache) |
+| each `drift-detection` instance | ServiceAccount `drift-detection-manager`, shared, may read Secrets everywhere | exactly the kubeconfigs of its members |
+| addon-controller, classifier-manager, sc-manager, event-manager, hc-manager, **and each of their `-shard-a` copies** | the shard copy runs under the **same** ServiceAccount as the default controller, cluster-wide | `watch` on all Secrets of the cluster (informer cache): a shard limits what a controller works on, not what it can read |
+| access-manager | own ServiceAccount, cluster-wide | creates the tenant credentials of a RoleRequest as Secret `sveltos-<hash>` in the cluster's namespace (`platform` for `shared`, `tenant-b` for `real-b`) |
 
-drift-detection-manager did not run: the lab's profiles use `syncMode: Continuous`.
+sveltos-agent and drift-detection read the **platform** kubeconfig (`<cluster>-sveltos-kubeconfig`),
+not the tenant credentials: they observe a cluster with the platform's rights.
+
+## How it all fits together
+
+```mermaid
+flowchart TB
+  T["tenant-a admin<br>own ServiceAccount token"]
+  API["management kube-apiserver<br>RBAC + ValidatingAdmissionPolicy"]
+  T -->|"1 create Profile in tenant-a<br>or labeled ClusterProfile"| API
+  API --> SEL{"2 cluster selection<br>Profile: own namespace only"}
+  SEL -->|"no shard annotation"| AC0["addon-controller<br>default set"]
+  SEL -->|"annotation shard-a"| ACA["addon-controller-shard-a<br>created by shard-controller"]
+  AC0 & ACA -->|"3 read policyRefs<br>as tenant-a:admin"| CM["ConfigMaps in tenant-a<br>403 for tenant-b"]
+  AC0 & ACA -->|"4 tenant credentials<br>Secret sveltos-hash"| CRED["RoleRequest result<br>written by access-manager"]
+  CRED -->|"5 deploy as tenant-a--admin<br>RBAC of the managed cluster"| MC["managed cluster"]
+  DD["drift-detection group<br>per namespace + shard"] -->|"6 watch deployed resources<br>platform kubeconfig"| MC
+  DD -->|"7 drift: ResourceSummary"| ACA
+  AG["sveltos-agent group<br>per namespace"] -->|"classify, health, events<br>platform kubeconfig"| MC
+```
+
+1. The tenant admin can only create what RBAC and the admission policy allow: Profiles in its
+   namespace, ClusterProfiles only with its own ServiceAccount labels.
+2. A Profile can only select clusters of its own namespace. A ClusterProfile can select any
+   cluster, so the next steps must hold.
+3. The controller responsible for the cluster's shard reads the referenced ConfigMaps **as the
+   tenant**. A reference to another tenant's data fails with 403, in every shard.
+4. It deploys with the tenant's credentials for that cluster. Without a RoleRequest for the
+   tenant there are none, and the deployment fails.
+5. RBAC in the managed cluster limits what those credentials can do (namespace `tenant-a` on the
+   shared cluster). On KWOI this layer does not exist: every token is admin.
+6. Drift detection and the sveltos-agent watch the cluster with the platform's kubeconfig.
+7. A drift goes back to the responsible controller, which redeploys through steps 3-5.
+
+| Concept | Decides | Is a security boundary? |
+|---|---|---|
+| **Namespace** of the SveltosCluster | which tenant a cluster belongs to: Profiles, kubeconfig Secret, RoleRequest credentials; agent groups never cross it | yes, enforced by RBAC and by Sveltos reading as the tenant |
+| **Shard** (`sharding.projectsveltos.io/key`) | which controller set reconciles the cluster, across all namespaces; drift-detection groups are split by it | no: load distribution, same ServiceAccounts, same rights |
+| **Agent group size** (`agent-clusters-per-instance`) | how many clusters of one namespace (and shard for drift-detection) share one agent pod | no: resource consumption; all instances share one identity |
+| **RoleRequest** | which credentials a tenant gets for which clusters, and their RBAC there | yes, in the managed cluster (needs real RBAC and the TokenRequest API) |
+| **ValidatingAdmissionPolicy** (platform's own) | that a tenant's ClusterProfile is processed as that tenant | yes, without it a tenant ClusterProfile without labels runs with Sveltos' rights |
 
 ## What this means
 
@@ -106,6 +165,9 @@ drift-detection-manager did not run: the lab's profiles use `syncMode: Continuou
   `tenant-profile-labels`, a tenant allowed to create ClusterProfiles can create one without
   the labels, and Sveltos deploys it with its own permissions (documented by Sveltos; the lab
   checks that the policy blocks it, not the unprotected case).
+- **Sharding and grouping change who does the work, not who may do what.** Shard controllers
+  and agent groups follow the namespace boundary in what they do, but they share their
+  ServiceAccounts with the default controllers.
 - **The Sveltos components are not tenant-isolated.** The controllers watch every Secret, and
   all agent instances share one identity that may read every Secret. The agents read only
   their own members' kubeconfigs, but that is behavior, not an enforced boundary. Whoever
