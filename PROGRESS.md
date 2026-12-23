@@ -66,7 +66,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
 ## Test status (2026-12-23, local macOS arm64 and GitHub Actions)
 
 - `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 27); CI green for
-  3b8a0b9 (task 26).
+  7976ae6 (task 27).
 - pre-commit hooks pass on all files; `packaging.yaml` (GoReleaser snapshot, install.sh, cask on
   macOS, Docker) pass for 25d95f4.
 - `make test-compatibility`: 44/44 match against kind v1.37.0 (incl. CRDs, default tolerations, image
