@@ -81,12 +81,18 @@ type BulkResult struct {
 
 // Stats are aggregate process statistics.
 type Stats struct {
-	Clusters     int    `json:"clusters"`
-	Objects      int    `json:"objects"`
-	Goroutines   int    `json:"goroutines"`
-	HeapAlloc    uint64 `json:"heapAllocBytes"`
-	HeapInuse    uint64 `json:"heapInuseBytes"`
-	Sys          uint64 `json:"sysBytes"`
+	Clusters   int    `json:"clusters"`
+	Objects    int    `json:"objects"`
+	Goroutines int    `json:"goroutines"`
+	HeapAlloc  uint64 `json:"heapAllocBytes"`
+	HeapInuse  uint64 `json:"heapInuseBytes"`
+	Sys        uint64 `json:"sysBytes"`
+	// Where process memory goes (runtime.MemStats): heap spans kept but unused, of which
+	// returned to the OS; goroutine stacks; target heap size of the next GC.
+	HeapIdle     uint64 `json:"heapIdleBytes"`
+	HeapReleased uint64 `json:"heapReleasedBytes"`
+	StackSys     uint64 `json:"stackSysBytes"`
+	NextGC       uint64 `json:"nextGCBytes"`
 	TotalAlloc   uint64 `json:"totalAllocBytes"`
 	NumGC        uint32 `json:"numGC"`
 	PauseTotalNs uint64 `json:"gcPauseTotalNs"`
@@ -251,7 +257,8 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request, path string) erro
 		var ms runtime.MemStats
 		runtime.ReadMemStats(&ms)
 		st := Stats{Clusters: s.Clusters.Len(), Goroutines: runtime.NumGoroutine(), HeapAlloc: ms.HeapAlloc, HeapInuse: ms.HeapInuse,
-			Sys: ms.Sys, TotalAlloc: ms.TotalAlloc, NumGC: ms.NumGC, PauseTotalNs: ms.PauseTotalNs}
+			Sys: ms.Sys, HeapIdle: ms.HeapIdle, HeapReleased: ms.HeapReleased, StackSys: ms.StackSys, NextGC: ms.NextGC,
+			TotalAlloc: ms.TotalAlloc, NumGC: ms.NumGC, PauseTotalNs: ms.PauseTotalNs}
 		for _, c := range s.Clusters.List() {
 			st.Objects += c.Store.ObjectCount()
 		}

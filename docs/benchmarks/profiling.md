@@ -56,7 +56,7 @@ client (Argo CD per cluster) downloads and parses this document.
 - Live objects: ~1.5 KB JSON per object plus map/header overhead (heap profile at steady
   state: `Object.Finalize` 62%, `putLocked` 11%). Primary scenario (765,000 objects):
   steady-state heap 3.8 GiB (includes allocator fragmentation; RSS is not returned to the OS
-  promptly by the Go runtime; use `--memory-limit` to cap peaks). Addressed by §6.
+  promptly by the Go runtime; use `--memory-limit` to cap peaks, §7). Addressed by §6.
 - Peak memory during mass rollout is dominated by watch history of superseded versions (bounded
   by `--watch-history-size`, default 128 events per cluster, and `--watch-history-ttl` 75 s).
 - Candidate next optimization: compressing stored JSON (e.g. zstd with a shared dictionary);
@@ -123,3 +123,44 @@ default. Cost: CPU for writes (~4–6 µs per object, outside the store lock) an
 as a 22 % slower mass rollout. `--compress-objects=false` restores the previous
 representation. `BenchmarkObjectRead` (internal/storage) measures the codec per object.
 
+
+## 7. Process memory vs. live heap, soft memory limit (measured 2026-12-23)
+
+Primary scenario (15,000 clusters, 75,000 workloads, 765,000 objects), compression on, same
+binary, one run each (M5 Pro, 64 GiB, go1.27.5, macOS). Memory sampled every 5 s with
+`footprint` (macOS physical footprint, what Activity Monitor shows) besides `ps` RSS; heap
+figures from `kwoi get stats` style samples after a forced GC (`runtime.MemStats`, new fields
+`heapIdleMiB`, `heapReleasedMiB`, `nextGCMiB`, `sysMiB` in the bench samples).
+
+Where the memory goes without a limit, at readiness: live objects (HeapAlloc after GC)
+1,942 MiB, heap in use 2,613 MiB (span fragmentation), unused heap kept by the runtime
+(HeapIdle − HeapReleased) 1,302 MiB, next GC target 3,885 MiB, RSS 4,012 MiB. With GOGC=100 the heap grows to
+twice the live data between collections; that headroom, not leaked or retained objects, is
+the difference between ~1.9 GiB of data and ~4.3 GiB of process memory.
+
+| | no limit | `--memory-limit=3Gi` | `--memory-limit=2500Mi` |
+|---|---:|---:|---:|
+| limit / live heap | – | 1.6× | 1.3× |
+| peak footprint MiB | 4,353 | 3,035 (−30 %) | 2,460 (−43 %) |
+| peak RSS MiB | 4,499 | 3,126 | 2,519 |
+| GC cycles until readiness | 105 | 127 | 194 |
+| server CPU until readiness s | 285 | 331 (+16 %) | 443 (+55 %) |
+| workload-ready s | 26.9 | 29.5 | 35.8 |
+| GET p99 ms | 4.54 | 5.44 | 7.10 |
+| LIST pods p99 ms | 6.30 | 7.51 | 9.66 |
+| watch-delivery p99 ms | 6.11 | 6.66 | 11.06 |
+| Result | [md](results/20261223T123009Z-primary-memlimit-base.md), [footprint](results/20261223T123009Z-primary-memlimit-base-footprint.csv) | [md](results/20261223T123110Z-primary-memlimit-lim3g.md), [footprint](results/20261223T123110Z-primary-memlimit-lim3g-footprint.csv) | [md](results/20261223T123211Z-primary-memlimit-lim2500m.md), [footprint](results/20261223T123211Z-primary-memlimit-lim2500m-footprint.csv) |
+
+Conclusions:
+- No default limit: the live heap scales with clusters and objects, so a fixed value would
+  either do nothing (small setups) or make the GC run constantly (large ones).
+- Rule of thumb: `--memory-limit` (or `GOMEMLIMIT`) at about 1.5× the live heap at full load
+  (`heapAllocBytes` of `kwoi get stats`, which collects first) cuts peak memory by about a
+  third for about 15 % more CPU; closer to the live heap the CPU and latency cost rises
+  steeply. Below the live heap the GC runs continuously (Go caps it at about 50 % CPU).
+- `deploy/kwoi.yaml` sets `GOMEMLIMIT` from the container's memory limit (downward API, bytes),
+  so a limit added there is honored by the GC instead of ending in an OOM kill; `kwoi serve`
+  logs the effective limit at startup.
+- macOS: `ps` RSS keeps counting memory the runtime has returned (after cleanup: 1,148 MiB
+  released, RSS still 4,499 MiB, footprint 3,348 MiB). Compare runs by footprint (or
+  the container working set on Linux), not by RSS after a peak.

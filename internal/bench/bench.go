@@ -77,6 +77,10 @@ type Sample struct {
 	CPUSeconds       float64 `json:"cpuSeconds"`
 	HeapInuseMiB     float64 `json:"heapInuseMiB"`
 	HeapAllocMiB     float64 `json:"heapAllocMiB"`
+	HeapIdleMiB      float64 `json:"heapIdleMiB"`     // heap spans kept but unused
+	HeapReleasedMiB  float64 `json:"heapReleasedMiB"` // of HeapIdle, returned to the OS
+	NextGCMiB        float64 `json:"nextGCMiB"`
+	SysMiB           float64 `json:"sysMiB"` // memory obtained from the OS by the Go runtime
 	TotalAllocMiB    float64 `json:"totalAllocMiB"`
 	Goroutines       int     `json:"goroutines"`
 	Objects          int     `json:"objects"`
@@ -234,6 +238,8 @@ func (r *Runner) sample(after string) Sample {
 	if st, err := r.admin.Stats(true); err == nil {
 		s.HeapInuseMiB = float64(st.HeapInuse) / (1 << 20)
 		s.HeapAllocMiB = float64(st.HeapAlloc) / (1 << 20)
+		s.HeapIdleMiB, s.HeapReleasedMiB = float64(st.HeapIdle)/(1<<20), float64(st.HeapReleased)/(1<<20)
+		s.NextGCMiB, s.SysMiB = float64(st.NextGC)/(1<<20), float64(st.Sys)/(1<<20)
 		s.TotalAllocMiB = float64(st.TotalAlloc) / (1 << 20)
 		s.Goroutines, s.Objects, s.Clusters, s.WatchConnections = st.Goroutines, st.Objects, st.Clusters, st.WatchConnections
 		s.NumGC, s.GCPauseTotalMs = st.NumGC, float64(st.PauseTotalNs)/1e6

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -148,6 +149,8 @@ func serveCmd() *cobra.Command {
 				}
 				debug.SetMemoryLimit(q.Value())
 				log.Info("soft memory limit set", "bytes", q.Value())
+			} else if l := debug.SetMemoryLimit(-1); l != math.MaxInt64 { // -1 reads the limit
+				log.Info("soft memory limit set", "bytes", l, "source", "GOMEMLIMIT")
 			}
 			cfg.API.Hosts = hosts
 			cfg.API.DataDir = dataDir

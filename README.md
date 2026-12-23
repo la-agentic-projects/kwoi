@@ -212,6 +212,7 @@ activity rather than the number of clusters.
 | Command | Purpose |
 |---|---|
 | `kwoi serve [--config sim.yaml]` | Run the simulator (flags: delays, failure rate, workers, seed, watch limits, `--pprof`) |
+| `kwoi serve --memory-limit 3Gi` | Go soft memory limit (or `GOMEMLIMIT`): at ~1.5× the live heap (`heapAllocBytes` of `kwoi get stats`) about a third less peak memory for ~15 % more CPU ([measured](docs/benchmarks/profiling.md#7-process-memory-vs-live-heap-soft-memory-limit-measured-2026-12-23)) |
 | `kwoi create cluster NAME` / `create clusters --replicas N` | Create one / many clusters |
 | `kwoi get clusters`, `describe cluster NAME`, `get stats` | Inspect |
 | `kwoi update cluster NAME --nodes 5 --available=false` | Reconfigure (availability simulates an outage) |

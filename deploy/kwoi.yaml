@@ -43,6 +43,12 @@ spec:
               value: /var/lib/kwoi
             - name: KWOI_ADMIN_TOKEN
               valueFrom: {secretKeyRef: {name: kwoi-admin, key: token}}
+            # Go soft memory limit = the container's memory limit (bytes): with a limit set, the
+            # GC keeps the heap below it instead of growing to twice the live data and getting
+            # OOM-killed. Without a limit this is the node's memory and changes nothing.
+            # Measured trade-off: docs/benchmarks/profiling.md §7.
+            - name: GOMEMLIMIT
+              valueFrom: {resourceFieldRef: {resource: limits.memory}}
           ports:
             - {name: https, containerPort: 6443}
           readinessProbe:
