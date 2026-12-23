@@ -41,6 +41,7 @@ Use it to test software that manages many clusters, such as GitOps hubs, fleet m
 multi-cluster operators, at a scale that would otherwise need thousands of real control planes.
 
 > **KWOK removes the kubelets. KWOI removes the control planes too.**
+> KWOI was inspired by [KWOK](https://kwok.sigs.k8s.io/).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-quick-start.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-quick-start.png#gh-dark-mode-only" width="32" align="top" alt=""> Quick start
 
