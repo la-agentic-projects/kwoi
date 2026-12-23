@@ -143,7 +143,9 @@ func TestDaemonSets(t *testing.T) {
 			t.Fatal(err)
 		}
 		// maxSurge 1, maxUnavailable 0: at most one extra pod at a time; an old pod is deleted
-		// only once its replacement is available.
+		// only once its replacement is available. Terminating pods do not count against the
+		// surge (upstream findUpdatedPodsOnNode skips them), so a pod still terminating on one
+		// node may coexist with the next node's surge pod.
 		deadline := time.Now().Add(20 * time.Second)
 		for {
 			ds, err := cs.AppsV1().DaemonSets("default").Get(ctx, "surge", metav1.GetOptions{})
@@ -151,8 +153,14 @@ func TestDaemonSets(t *testing.T) {
 				t.Fatal(err)
 			}
 			pods := dsPods(t, cs, "surge")
-			if len(pods) > 4 {
-				t.Fatalf("more than maxSurge extra pods: %d", len(pods))
+			active := 0
+			for _, p := range pods {
+				if p.DeletionTimestamp == nil {
+					active++
+				}
+			}
+			if active > 4 {
+				t.Fatalf("more than maxSurge extra pods: %d active of %d", active, len(pods))
 			}
 			if ds.Status.UpdatedNumberScheduled == 3 && len(pods) == 3 && ds.Status.ObservedGeneration == ds.Generation {
 				break
