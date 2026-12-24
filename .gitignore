@@ -8,3 +8,4 @@ bin/
 .DS_Store
 /dist/
 .e2e-mt/
+.e2e-max/

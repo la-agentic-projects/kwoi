@@ -415,10 +415,26 @@ flowchart LR
 Agent pods are drawn inside the namespace they serve; they run in `projectsveltos`. Namespace
 `grouping` from the first run is set up the same way and left out of the diagram.
 
+## Maximal test: podinfo via Helm, drift detection, grouping and sharding (measured, 2026-12-24)
+
+How many clusters Sveltos manages on one machine (kind node in a 47 GiB VM), each with podinfo
+installed by Helm and drift detection on: [benchmarks/sveltos-max.md](benchmarks/sveltos-max.md).
+
+| Sveltos setup | Largest passing stage |
+|---|---:|
+| 1:1 (agent and drift-detection pod per cluster) | 750 clusters |
+| agent grouping, 100 clusters per instance | 2,000 clusters |
+| agent grouping, 500 clusters per instance | 1,000 clusters |
+| agent grouping, 100 per instance, without `sveltos-agent` | 10,000 clusters |
+
+The management plane (Sveltos agents, the management kube-apiserver) runs out of memory first;
+KWOI used 3.1 GiB and 0.10 cores at 10,000 clusters.
+
 ## Limitations relevant to Sveltos users
 
 - Features that require code running *inside* managed clusters need centralized agent mode
   (push) or the hybrid applier setup (pull mode).
 - Custom resources are not schema-validated (ADR 0008); Sveltos' report CRs are stored as sent.
 - Sveltos Enterprise features beyond the free tiers (more than 2 pull-mode clusters or
-  ClusterPromotions, agent grouping) were not evaluated.
+  ClusterPromotions) were not evaluated. Agent grouping was (sections above and
+  [maximal test](benchmarks/sveltos-max.md)).

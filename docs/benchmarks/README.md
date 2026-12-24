@@ -36,6 +36,9 @@ Profiles and before/after optimization results: [profiling.md](profiling.md).
 Largest scale on one machine (350,000 empty clusters; 125,000 clusters with 625,000
 workloads): [max-scale.md](max-scale.md).
 
+Maximal Sveltos test (podinfo via Helm with drift detection; 1:1 vs. agent grouping, up to
+10,000 managed clusters): [sveltos-max.md](sveltos-max.md).
+
 ## Reproduction
 
 ```bash

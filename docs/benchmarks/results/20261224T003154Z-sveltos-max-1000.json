@@ -1,0 +1,171 @@
+{
+  "clusters": 1000,
+  "newClusters": 500,
+  "shards": 2,
+  "groupSize": 100,
+  "sveltosVersion": "v1.19.1",
+  "podinfoChart": "7.1.0",
+  "started": "2026-12-24T00:31:54.498609Z",
+  "registerSeconds": 3.104154875,
+  "allClustersReadySeconds": 18.437538083,
+  "allProvisionedSeconds": 124.816296666,
+  "ready": 1000,
+  "provisioned": 1000,
+  "failed": 0,
+  "podinfoAvailableInSimulatedClusters": 1000,
+  "verifySeconds": 0.111872041,
+  "drift": [
+    {
+      "cluster": "svm-00000",
+      "shard": "",
+      "reverted": true,
+      "seconds": 9.041925791
+    },
+    {
+      "cluster": "svm-00084",
+      "shard": "",
+      "reverted": true,
+      "seconds": 9.041167833
+    },
+    {
+      "cluster": "svm-00168",
+      "shard": "",
+      "reverted": true,
+      "seconds": 9.041641958
+    },
+    {
+      "cluster": "svm-00250",
+      "shard": "shard-1",
+      "reverted": true,
+      "seconds": 12.051655792
+    },
+    {
+      "cluster": "svm-00334",
+      "shard": "shard-1",
+      "reverted": true,
+      "seconds": 12.051851792
+    },
+    {
+      "cluster": "svm-00418",
+      "shard": "shard-1",
+      "reverted": true,
+      "seconds": 12.051673666
+    },
+    {
+      "cluster": "svm-00500",
+      "shard": "shard-2",
+      "reverted": true,
+      "seconds": 12.051747667
+    },
+    {
+      "cluster": "svm-00584",
+      "shard": "shard-2",
+      "reverted": true,
+      "seconds": 12.051659375
+    },
+    {
+      "cluster": "svm-00668",
+      "shard": "shard-2",
+      "reverted": true,
+      "seconds": 12.051809208
+    },
+    {
+      "cluster": "svm-00750",
+      "shard": "",
+      "reverted": true,
+      "seconds": 9.041401625
+    },
+    {
+      "cluster": "svm-00834",
+      "shard": "",
+      "reverted": true,
+      "seconds": 9.04143525
+    },
+    {
+      "cluster": "svm-00918",
+      "shard": "",
+      "reverted": true,
+      "seconds": 9.041294041
+    }
+  ],
+  "driftReverted": 12,
+  "driftRevertP50Seconds": 12.051655792,
+  "driftRevertMaxSeconds": 12.051851792,
+  "sveltosPods": {
+    "total": 42,
+    "notReady": 0,
+    "restarts": 0,
+    "sveltosAgentInstances": 11,
+    "driftDetectionInstances": 12,
+    "shardControllerPods": 10
+  },
+  "sveltosTotalWorkingSetMiB": 16575.9296875,
+  "sveltosCPUCores": 0.24850376899999996,
+  "topContainers": [
+    "projectsveltos/sveltos-agent-ba61941a-2-795c97488d-c8qfw/manager 1485 MiB 0.01 cores",
+    "projectsveltos/sveltos-agent-ba61941a-0-576d95d776-dhhwb/manager 1405 MiB 0.01 cores",
+    "projectsveltos/sveltos-agent-ba61941a-4-867d876c8d-2qxrx/manager 1367 MiB 0.01 cores",
+    "projectsveltos/sveltos-agent-ba61941a-1-867cd949f8-kh9p7/manager 1365 MiB 0.02 cores",
+    "projectsveltos/sveltos-agent-ba61941a-7-6547d56798-hfc5n/manager 1365 MiB 0.02 cores",
+    "projectsveltos/sveltos-agent-ba61941a-3-7bbbdf68bb-p89ss/manager 1364 MiB 0.02 cores",
+    "projectsveltos/sveltos-agent-ba61941a-6-7c595d7b84-7l8fc/manager 1299 MiB 0.01 cores",
+    "projectsveltos/sveltos-agent-ba61941a-5-74cd75d5cd-sw9n2/manager 1280 MiB 0.01 cores"
+  ],
+  "kwoiWorkingSetMiB": 570.515625,
+  "kwoiCPUCores": 0.025630722,
+  "nodeMemory": {
+    "workingSetMiB": 21185.328125,
+    "availableMiB": 26972.01171875
+  },
+  "simulatorStats": {
+    "pid": 1,
+    "startedAt": "2026-12-24T00:27:19.370435489Z",
+    "clusters": 1000,
+    "objects": 25032,
+    "goroutines": 3092,
+    "heapAllocBytes": 200166480,
+    "heapInuseBytes": 289431552,
+    "sysBytes": 613570968,
+    "heapIdleBytes": 277356544,
+    "heapReleasedBytes": 11083776,
+    "stackSysBytes": 28803072,
+    "nextGCBytes": 410362954,
+    "totalAllocBytes": 6803919224,
+    "numGC": 75,
+    "gcPauseTotalNs": 70088209,
+    "queueDepth": 0,
+    "inFlightTransitions": 12,
+    "watchConnections": 3000,
+    "tcpConnections": 34
+  },
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"delete\"}": 4,
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 84301,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 7292,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 108,
+    "kwoi_api_requests_total{code=\"200\",verb=\"update\"}": 1072,
+    "kwoi_api_requests_total{code=\"200\",verb=\"watch\"}": 56,
+    "kwoi_api_requests_total{code=\"201\",verb=\"create\"}": 1036,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 3000,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 2000,
+    "kwoi_watch_connections": 3000,
+    "kwoi_watch_events_total": 3264
+  },
+  "timeline": [
+    "registered 500 new clusters (total 1000, shards 2) in 3.1s",
+    "3s ready=628 summaries=500 provisioned=488 failed=0/1000 pods=32 notReady=1 restarts=0 oom=0 node=10408MiB",
+    "18s ready=1000 summaries=500 provisioned=500 failed=0/1000 pods=33 notReady=1 restarts=0 oom=0 node=10862MiB",
+    "34s ready=1000 summaries=500 provisioned=500 failed=0/1000 pods=34 notReady=1 restarts=0 oom=0 node=13434MiB",
+    "49s ready=1000 summaries=576 provisioned=500 failed=0/1000 pods=36 notReady=1 restarts=0 oom=0 node=15006MiB",
+    "1m4s ready=1000 summaries=743 provisioned=638 failed=0/1000 pods=39 notReady=0 restarts=0 oom=0 node=18975MiB",
+    "1m19s ready=1000 summaries=822 provisioned=809 failed=0/1000 pods=39 notReady=0 restarts=0 oom=0 node=20227MiB",
+    "1m34s ready=1000 summaries=822 provisioned=822 failed=0/1000 pods=39 notReady=0 restarts=0 oom=0 node=20440MiB",
+    "1m50s ready=1000 summaries=974 provisioned=822 failed=0/1000 pods=42 notReady=3 restarts=0 oom=0 node=20835MiB",
+    "2m5s ready=1000 summaries=1000 provisioned=1000 failed=0/1000 pods=42 notReady=0 restarts=0 oom=0 node=21182MiB",
+    "podinfo available with 2 replicas in 1000/1000 simulated clusters (checked in 0.1s) []",
+    "drift baselines recorded for the sample after 0s (+30s settle)",
+    "drift reverted in 12/12 clusters, p50 12.1s, max 12.1s",
+    "result: success=true provisioned=1000/1000 in 125s, podinfo 1000/1000, drift 12/12, sveltos 42 pods 16576 MiB 0.25 cores, kwoi 571 MiB 0.03 cores, node 21185 MiB (available 26972)"
+  ],
+  "success": true
+}
