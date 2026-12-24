@@ -31,6 +31,28 @@ Every command talks to the simulator started with `kwoi serve` (credentials in `
 
 Declarative configuration: [examples/simulation.yaml](../examples/simulation.yaml).
 
+## Web UI
+
+`kwoi serve --ui` serves a read-only fleet view on `http://127.0.0.1:6480` (`--ui-listen` for
+another address); `kwoi ui` opens it. Design, security and measurements: [ADR 0025](adr/0025-read-only-web-ui.md).
+
+```bash
+kwoi serve --ui > kwoi.log 2>&1 &
+kwoi ui
+kwoi create clusters --replicas 10000
+kwoi update cluster cluster-00042 --available=false                   # outage (red)
+kwoi update cluster cluster-00100 --latency 200ms                     # fault profile (violet)
+kwoi simulate failure --type http-503 --clusters 500 --duration 10m   # scenario (pink)
+```
+
+- **Fleet overview:** clusters, nodes, deployments and pods; the fleet map (at most 400 squares;
+  colour: worst state of the clusters in a square, strength: share affected); active scenarios;
+  the cluster list, sorted by status, with search (name or `label=value`) and status filters.
+- **Cluster detail** (click a name): deployments, nodes with their pods, pods by phase (failing
+  includes image pull errors), fault profile, Events written by clients (KWOI emits none).
+- Values are at most 2 s old. The UI shows no credentials; use `kwoi kubeconfig NAME` to switch
+  to kubectl or another UI. It has no authentication: keep it on loopback.
+
 ## Failure scenarios
 
 A scenario breaks many clusters at once for a limited time and then reverts them, for example

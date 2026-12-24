@@ -4,7 +4,7 @@ Current status. Update after every task. History lives in git; details in docs/.
 
 ## Current milestone
 
-M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17), Job simulation (task 25), DaemonSet simulation (task 26), StatefulSet simulation (task 27), declarative lifecycle rules (task 20), hostname routing (task 21), compressed object storage (task 22), the etcd storage profile (task 23), the hybrid profiles evaluation (task 24) and the Argo CD infrastructure-stack comparison with KWOK. Remaining M6 work is optional or backlog.
+M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6: CRD support, Sveltos evaluation, Sveltos scale stages (task 11), rollouts under failures (task 12), pull mode (task 13, hybrid), the policyRefs reference check (task 18), Flux CD integration (task 19), API fault injection (task 14), watch disruption (task 15), the scenario CLI (task 16), node and workload failures (task 17), Job simulation (task 25), DaemonSet simulation (task 26), StatefulSet simulation (task 27), declarative lifecycle rules (task 20), hostname routing (task 21), compressed object storage (task 22), the etcd storage profile (task 23), the hybrid profiles evaluation (task 24), the Argo CD infrastructure-stack comparison with KWOK, TokenRequest, `kwoi stop` and the read-only web UI (ADR 0025). Remaining M6 work is optional or backlog.
 
 ## Tasks
 
@@ -82,8 +82,11 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
   disruption modes), ErrImagePull/ImagePullBackOff, ProgressDeadlineExceeded; default
   not-ready/unreachable tolerations on new pods.
 
-## Test status (2026-12-23, local macOS arm64 and GitHub Actions)
+## Test status (2026-12-24, local macOS arm64 and GitHub Actions)
 
+- (2026-12-24, web UI) `go vet ./...`, `go test ./...` and `go test -race ./internal/... ./cmd/... ./tests/integration/`
+  pass locally; CI green (test, lint, compatibility, etcd) for dc1d529, tagged v0.5.0.
+- (2026-12-23, TokenRequest) `make test-compatibility`: 57/57 match against kind v1.37.0.
 - `go vet ./...`, `go test -race ./...` pass locally (2026-12-23, after task 22); CI green for
   7976ae6 (task 27).
 - pre-commit hooks pass on all files; `packaging.yaml` (GoReleaser snapshot, install.sh, cask on

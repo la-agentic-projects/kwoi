@@ -222,7 +222,7 @@ See [docs/compatibility.md](docs/compatibility.md) for details.
 | Topic | |
 |---|---|
 | [Installation](docs/install.md) | Homebrew, install script, source, container image, update notice |
-| [CLI reference](docs/cli.md) | All commands, failure scenarios, lifecycle rules |
+| [CLI reference](docs/cli.md) | All commands, [web UI](docs/cli.md#web-ui), failure scenarios, lifecycle rules |
 | [GitOps integrations](docs/gitops.md) | Argo CD, Flux and Sveltos against simulated clusters |
 | [Testing with KWOI](docs/testing-with-kwoi.md) | Interpreting results, recommended test workflow |
 | [Compatibility](docs/compatibility.md) | Supported Kubernetes API surface and deviations |
