@@ -47,3 +47,13 @@ rotation); `tests/integration/tokenrequest_test.go` (client-go `CreateToken`, to
 cluster 401, bound Secret deleted 401, ServiceAccount recreated 401, `kubectl create token`);
 `tests/compatibility` 57/57 incl. 9 TokenRequest scenarios against kind v1.37; Sveltos
 multi-tenancy lab 34/34 with RoleRequests on 20 simulated clusters.
+
+## Amendment (2026-12-30): user identity for CertificateSigningRequests
+
+CertificateSigningRequests record the requesting user (`spec.username`, `uid`, `groups`), as
+kube-apiserver does. KWOI has no user database: a request with the cluster's bearer token is
+the cluster administrator `kwoi-admin` (groups `system:masters`, `system:authenticated`; kind's
+equivalent is `kubernetes-admin`), a request with a ServiceAccount token is
+`system:serviceaccount:<namespace>:<name>` with the ServiceAccount's UID and groups
+`system:serviceaccounts`, `system:serviceaccounts:<namespace>`, `system:authenticated`. The
+identity is derived from the token when needed; authorization is unchanged (no RBAC).

@@ -137,13 +137,20 @@ var supported = []struct {
 	// Stored only: KWOI never calls admission webhooks (charts install these alongside CRDs).
 	{gv("admissionregistration.k8s.io", "v1", "mutatingwebhookconfigurations"), true},
 	{gv("admissionregistration.k8s.io", "v1", "validatingwebhookconfigurations"), true},
+	// Stored only: KWOI does not evaluate CEL admission policies (no type checking status).
+	{gv("admissionregistration.k8s.io", "v1", "validatingadmissionpolicies"), true},
+	{gv("admissionregistration.k8s.io", "v1", "validatingadmissionpolicybindings"), true},
+	{gv("admissionregistration.k8s.io", "v1", "mutatingadmissionpolicies"), true},
+	{gv("admissionregistration.k8s.io", "v1", "mutatingadmissionpolicybindings"), true},
+	// Stored only: approval works, no signer issues certificates (no kube-controller-manager).
+	{gv("certificates.k8s.io", "v1", "certificatesigningrequests"), false},
 }
 
 // unstructuredGroups are served without typed client-go structs.
 var unstructuredGroups = map[string]bool{"apiextensions.k8s.io": true}
 
 // Subresources implemented by the API server (others are hidden from discovery).
-var implementedSubresources = map[string]bool{"status": true, "scale": true, "log": true, "binding": true, "eviction": true, "token": true}
+var implementedSubresources = map[string]bool{"status": true, "scale": true, "log": true, "binding": true, "eviction": true, "token": true, "approval": true}
 
 func gv(g, v, r string) schema.GroupVersionResource {
 	return schema.GroupVersionResource{Group: g, Version: v, Resource: r}

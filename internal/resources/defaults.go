@@ -200,6 +200,20 @@ func Default(obj runtime.Object) {
 				w.ReinvocationPolicy = ptr(admissionregistrationv1.NeverReinvocationPolicy)
 			}
 		}
+	case *admissionregistrationv1.ValidatingAdmissionPolicy:
+		if o.Spec.FailurePolicy == nil {
+			o.Spec.FailurePolicy = ptr(admissionregistrationv1.Fail)
+		}
+		defaultMatchResources(o.Spec.MatchConstraints)
+	case *admissionregistrationv1.MutatingAdmissionPolicy:
+		if o.Spec.FailurePolicy == nil {
+			o.Spec.FailurePolicy = ptr(admissionregistrationv1.Fail)
+		}
+		defaultMatchResources(o.Spec.MatchConstraints)
+	case *admissionregistrationv1.ValidatingAdmissionPolicyBinding:
+		defaultMatchResources(o.Spec.MatchResources)
+	case *admissionregistrationv1.MutatingAdmissionPolicyBinding:
+		defaultMatchResources(o.Spec.MatchResources)
 	case *rbacv1.RoleBinding:
 		if o.RoleRef.APIGroup == "" {
 			o.RoleRef.APIGroup = rbacv1.GroupName
@@ -351,6 +365,29 @@ func qosClass(s *corev1.PodSpec) corev1.PodQOSClass {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// defaultMatchResources mirrors kube-apiserver's admissionregistration/v1 MatchResources defaults.
+func defaultMatchResources(m *admissionregistrationv1.MatchResources) {
+	if m == nil {
+		return
+	}
+	if m.MatchPolicy == nil {
+		m.MatchPolicy = ptr(admissionregistrationv1.Equivalent)
+	}
+	if m.NamespaceSelector == nil {
+		m.NamespaceSelector = &metav1.LabelSelector{}
+	}
+	if m.ObjectSelector == nil {
+		m.ObjectSelector = &metav1.LabelSelector{}
+	}
+	for _, rules := range [][]admissionregistrationv1.NamedRuleWithOperations{m.ResourceRules, m.ExcludeResourceRules} {
+		for i := range rules {
+			if rules[i].Scope == nil {
+				rules[i].Scope = ptr(admissionregistrationv1.AllScopes)
+			}
+		}
+	}
+}
 
 // defaultWebhook mirrors kube-apiserver's admissionregistration/v1 webhook defaults.
 func defaultWebhook(fp **admissionregistrationv1.FailurePolicyType, mp **admissionregistrationv1.MatchPolicyType, timeout **int32,

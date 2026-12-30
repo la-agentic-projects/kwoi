@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"fmt"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	"sort"
 	"strings"
 	"time"
@@ -239,6 +240,50 @@ func printerFor(res *resources.Resource) ([]column, rowFunc) {
 			c := obj.(*admissionregistrationv1.MutatingWebhookConfiguration)
 			return []any{c.Name, int64(len(c.Webhooks)), age(obj, now)}
 		}
+	case "certificatesigningrequests":
+		return []column{nameCol, ageCol, {"SignerName", "string", "", 0}, {"Requestor", "string", "", 0}, {"RequestedDuration", "string", "", 0}, {"Condition", "string", "", 0}},
+			func(obj runtime.Object, now time.Time) []any {
+				c := obj.(*certificatesv1.CertificateSigningRequest)
+				dur := "<none>"
+				if c.Spec.ExpirationSeconds != nil {
+					dur = duration.HumanDuration(time.Duration(*c.Spec.ExpirationSeconds) * time.Second)
+				}
+				var conds []string
+				for _, cd := range c.Status.Conditions {
+					if cd.Status == corev1.ConditionTrue || cd.Status == "" {
+						conds = append(conds, string(cd.Type))
+					}
+				}
+				if len(c.Status.Certificate) > 0 {
+					conds = append(conds, "Issued")
+				}
+				cond := "Pending"
+				if len(conds) > 0 {
+					cond = strings.Join(conds, ",")
+				}
+				return []any{c.Name, age(obj, now), c.Spec.SignerName, c.Spec.Username, dur, cond}
+			}
+	case "validatingadmissionpolicies":
+		return []column{nameCol, {"Validations", "integer", "", 0}, {"ParamKind", "string", "", 0}, ageCol}, func(obj runtime.Object, now time.Time) []any {
+			p := obj.(*admissionregistrationv1.ValidatingAdmissionPolicy)
+			return []any{p.Name, int64(len(p.Spec.Validations)), paramKind(p.Spec.ParamKind), age(obj, now)}
+		}
+	case "mutatingadmissionpolicies":
+		return []column{nameCol, {"Mutations", "integer", "", 0}, {"ParamKind", "string", "", 0}, ageCol}, func(obj runtime.Object, now time.Time) []any {
+			p := obj.(*admissionregistrationv1.MutatingAdmissionPolicy)
+			return []any{p.Name, int64(len(p.Spec.Mutations)), paramKind(p.Spec.ParamKind), age(obj, now)}
+		}
+	case "validatingadmissionpolicybindings":
+		return []column{nameCol, {"PolicyName", "string", "", 0}, {"ParamRef", "string", "", 0}, ageCol}, func(obj runtime.Object, now time.Time) []any {
+			b := obj.(*admissionregistrationv1.ValidatingAdmissionPolicyBinding)
+			return []any{b.Name, b.Spec.PolicyName, paramRef(b.Spec.ParamRef), age(obj, now)}
+		}
+	case "mutatingadmissionpolicybindings":
+		return []column{nameCol, {"PolicyName", "string", "", 0}, {"ParamRef", "string", "", 0}, ageCol}, func(obj runtime.Object, now time.Time) []any {
+			b := obj.(*admissionregistrationv1.MutatingAdmissionPolicyBinding)
+			return []any{b.Name, b.Spec.PolicyName, paramRef(b.Spec.ParamRef), age(obj, now)}
+		}
+
 	}
 	return []column{nameCol, ageCol}, func(obj runtime.Object, now time.Time) []any {
 		return []any{name(obj), age(obj, now)}
@@ -315,4 +360,25 @@ func customPrinter(res *resources.Resource) ([]column, rowFunc) {
 		}
 		return row
 	}
+}
+
+// paramKind and paramRef print like kubectl's admission policy printers.
+func paramKind(k *admissionregistrationv1.ParamKind) string {
+	if k == nil {
+		return "<unset>"
+	}
+	return k.APIVersion + "/" + k.Kind
+}
+
+func paramRef(r *admissionregistrationv1.ParamRef) string {
+	if r == nil {
+		return "<unset>"
+	}
+	if r.Namespace != "" {
+		return r.Namespace + "/" + r.Name
+	}
+	if r.Name != "" {
+		return r.Name
+	}
+	return "*"
 }

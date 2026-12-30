@@ -3,6 +3,7 @@ package registry
 import (
 	"errors"
 	"fmt"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	"reflect"
 	"strconv"
 	"time"
@@ -276,6 +277,12 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 		newObj = curObj.DeepCopyObject()
 		newObj.(*corev1.Namespace).Spec.Finalizers = fin
 		nm, _ = meta.Accessor(newObj)
+	} else if opts.Subresource == "approval" {
+		// certificatesigningrequests/approval only changes the approval conditions.
+		conds := newObj.(*certificatesv1.CertificateSigningRequest).Status.Conditions
+		newObj = curObj.DeepCopyObject()
+		newObj.(*certificatesv1.CertificateSigningRequest).Status.Conditions = conds
+		nm, _ = meta.Accessor(newObj)
 	} else if opts.Subresource == "status" {
 		// Status updates only change status (metav1.ResetObjectMetaForStatus semantics).
 		st := statusField(newObj)
@@ -295,6 +302,10 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 		}
 		if res.HasStatus && !opts.AllFields {
 			setStatusField(newObj, statusField(curObj))
+		}
+		if csr, ok := newObj.(*certificatesv1.CertificateSigningRequest); ok && !opts.AllFields {
+			// kube-apiserver silently keeps the spec of a CSR (and its status, see above).
+			csr.Spec = curObj.(*certificatesv1.CertificateSigningRequest).Spec
 		}
 		if ns, ok := newObj.(*corev1.Namespace); ok && !opts.AllFields {
 			// spec.finalizers are only changed through the finalize subresource.

@@ -1,6 +1,10 @@
 package registry
 
 import (
+	"crypto/x509"
+	"encoding/pem"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	"strings"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -84,6 +88,20 @@ func Validate(res *resources.Resource, obj, old runtime.Object) field.ErrorList 
 				errs = append(errs, field.Forbidden(field.NewPath("data"), "field is immutable when `immutable` is set"))
 			}
 		}
+	case *certificatesv1.CertificateSigningRequest:
+		errs = append(errs, validateCSR(o)...)
+	case *admissionregistrationv1.MutatingAdmissionPolicy:
+		if o.Spec.ReinvocationPolicy == "" {
+			errs = append(errs, field.Required(field.NewPath("spec", "reinvocationPolicy"), ""))
+		}
+	case *admissionregistrationv1.ValidatingAdmissionPolicyBinding:
+		if o.Spec.PolicyName == "" {
+			errs = append(errs, field.Required(field.NewPath("spec", "policyName"), ""))
+		}
+	case *admissionregistrationv1.MutatingAdmissionPolicyBinding:
+		if o.Spec.PolicyName == "" {
+			errs = append(errs, field.Required(field.NewPath("spec", "policyName"), ""))
+		}
 	case *corev1.Service:
 		if old != nil {
 			os := old.(*corev1.Service)
@@ -162,4 +180,23 @@ func mapsEqual(a, b map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// validateCSR mirrors the kube-apiserver checks clients hit: a PEM CERTIFICATE REQUEST, a signer
+// and usages (updates keep the stored spec, see Registry.updateFrom).
+func validateCSR(o *certificatesv1.CertificateSigningRequest) field.ErrorList {
+	var errs field.ErrorList
+	spec := field.NewPath("spec")
+	if blk, _ := pem.Decode(o.Spec.Request); blk == nil || blk.Type != "CERTIFICATE REQUEST" {
+		errs = append(errs, field.Invalid(spec.Child("request"), string(o.Spec.Request), "PEM block type must be CERTIFICATE REQUEST"))
+	} else if _, err := x509.ParseCertificateRequest(blk.Bytes); err != nil {
+		errs = append(errs, field.Invalid(spec.Child("request"), string(o.Spec.Request), err.Error()))
+	}
+	if o.Spec.SignerName == "" {
+		errs = append(errs, field.Required(spec.Child("signerName"), ""))
+	}
+	if len(o.Spec.Usages) == 0 {
+		errs = append(errs, field.Required(spec.Child("usages"), ""))
+	}
+	return errs
 }

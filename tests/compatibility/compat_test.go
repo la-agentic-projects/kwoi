@@ -6,7 +6,14 @@ package compatibility
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"log/slog"
@@ -278,6 +285,59 @@ func TestCompatibility(t *testing.T) {
 			r.Fields = map[string]any{"mutatingDelete": m.Code}
 			return r
 		}, []string{"mutatingDelete"}},
+		{"create validating admission policy", func(tg *target) result {
+			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicies", jsonCT,
+				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"ValidatingAdmissionPolicy","metadata":{"name":"`+tg.ns+`"},"spec":{"matchConstraints":{"resourceRules":[{"apiGroups":["apps"],"apiVersions":["v1"],"operations":["CREATE"],"resources":["deployments"]}]},"validations":[{"expression":"object.spec.replicas <= 5"}]}}`)
+		}, []string{"kind", "metadata.generation", "spec.failurePolicy", "spec.matchConstraints.matchPolicy", "spec.matchConstraints.namespaceSelector", "spec.matchConstraints.objectSelector", "spec.matchConstraints.resourceRules.0.scope"}},
+		{"update validating admission policy spec bumps generation", func(tg *target) result {
+			return tg.do("PATCH", "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicies/"+tg.ns, mergeCT, `{"spec":{"failurePolicy":"Ignore"}}`)
+		}, []string{"metadata.generation", "spec.failurePolicy"}},
+		{"create validating admission policy binding", func(tg *target) result {
+			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicybindings", jsonCT,
+				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"ValidatingAdmissionPolicyBinding","metadata":{"name":"`+tg.ns+`"},"spec":{"policyName":"`+tg.ns+`","validationActions":["Deny"],"matchResources":{"resourceRules":[{"apiGroups":["apps"],"apiVersions":["v1"],"operations":["CREATE"],"resources":["deployments"]}]}}}`)
+		}, []string{"kind", "metadata.generation", "spec.matchResources.matchPolicy", "spec.matchResources.namespaceSelector", "spec.matchResources.resourceRules.0.scope"}},
+		{"binding without policyName is invalid", func(tg *target) result {
+			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicybindings", jsonCT,
+				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"ValidatingAdmissionPolicyBinding","metadata":{"name":"`+tg.ns+`-x"},"spec":{"validationActions":["Deny"]}}`)
+		}, []string{"reason"}},
+		{"create mutating admission policy", func(tg *target) result {
+			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies", jsonCT,
+				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"MutatingAdmissionPolicy","metadata":{"name":"`+tg.ns+`"},"spec":{"reinvocationPolicy":"Never","matchConstraints":{"resourceRules":[{"apiGroups":[""],"apiVersions":["v1"],"operations":["CREATE"],"resources":["configmaps"]}]},"mutations":[{"patchType":"ApplyConfiguration","applyConfiguration":{"expression":"Object{metadata: Object.metadata{labels: {\"a\": \"b\"}}}"}}]}}`)
+		}, []string{"kind", "metadata.generation", "spec.failurePolicy", "spec.matchConstraints.matchPolicy", "spec.matchConstraints.objectSelector"}},
+		{"mutating admission policy without reinvocationPolicy is invalid", func(tg *target) result {
+			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies", jsonCT,
+				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"MutatingAdmissionPolicy","metadata":{"name":"`+tg.ns+`-x"},"spec":{"mutations":[{"patchType":"ApplyConfiguration","applyConfiguration":{"expression":"Object{}"}}]}}`)
+		}, []string{"reason"}},
+		{"delete admission policies", func(tg *target) result {
+			r := tg.do("DELETE", "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicybindings/"+tg.ns, "", "")
+			p := tg.do("DELETE", "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicies/"+tg.ns, "", "")
+			m := tg.do("DELETE", "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies/"+tg.ns, "", "")
+			r.Fields = map[string]any{"policyDelete": p.Code, "mutatingDelete": m.Code}
+			return r
+		}, []string{"policyDelete", "mutatingDelete"}},
+		{"create certificate signing request", func(tg *target) result {
+			return tg.do("POST", "/apis/certificates.k8s.io/v1/certificatesigningrequests", jsonCT, csrJSON(tg.ns, csrPEM, `"usages":["client auth"]`))
+		}, []string{"kind", "metadata.generation", "spec.signerName", "spec.usages", "status"}},
+		{"approve certificate signing request", func(tg *target) result {
+			get := tg.do("GET", "/apis/certificates.k8s.io/v1/certificatesigningrequests/"+tg.ns, "", "")
+			o := get.Fields
+			o["status"] = map[string]any{"conditions": []any{map[string]any{"type": "Approved", "status": "True", "reason": "E2E", "message": "approved"}}}
+			o["spec"].(map[string]any)["signerName"] = "example.com/ignored" // approval ignores spec changes
+			b, _ := json.Marshal(o)
+			return tg.do("PUT", "/apis/certificates.k8s.io/v1/certificatesigningrequests/"+tg.ns+"/approval", jsonCT, string(b))
+		}, []string{"spec.signerName", "status.conditions.0.type", "status.conditions.0.status", "status.conditions.0.reason"}},
+		{"certificate signing request keeps its spec", func(tg *target) result {
+			return tg.do("PATCH", "/apis/certificates.k8s.io/v1/certificatesigningrequests/"+tg.ns, mergeCT, `{"spec":{"usages":["server auth"]},"metadata":{"labels":{"a":"b"}}}`)
+		}, []string{"spec.usages", "metadata.labels", "status.conditions.0.type"}},
+		{"certificate signing request with a bad request", func(tg *target) result {
+			return tg.do("POST", "/apis/certificates.k8s.io/v1/certificatesigningrequests", jsonCT, csrJSON(tg.ns+"-bad", []byte("hello"), `"usages":["client auth"]`))
+		}, []string{"reason"}},
+		{"certificate signing request without usages", func(tg *target) result {
+			return tg.do("POST", "/apis/certificates.k8s.io/v1/certificatesigningrequests", jsonCT, csrJSON(tg.ns+"-nousages", csrPEM, `"usages":[]`))
+		}, []string{"reason"}},
+		{"delete certificate signing request", func(tg *target) result {
+			return tg.do("DELETE", "/apis/certificates.k8s.io/v1/certificatesigningrequests/"+tg.ns, "", "")
+		}, nil},
 		{"pod default tolerations", func(tg *target) result {
 			// DefaultTolerationSeconds admission: only the missing not-ready toleration is added.
 			return tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/pods", jsonCT, `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"tol"},
@@ -749,4 +809,22 @@ func waitStatefulSet(tg *target, name string) result {
 		}
 	}
 	return s
+}
+
+// csrPEM is a PEM certificate request for the CSR scenarios.
+var csrPEM = func() []byte {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "kwoi-compat"}}, key)
+	if err != nil {
+		panic(err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})
+}()
+
+func csrJSON(name string, req []byte, usages string) string {
+	return `{"apiVersion":"certificates.k8s.io/v1","kind":"CertificateSigningRequest","metadata":{"name":"` + name +
+		`"},"spec":{"request":"` + base64.StdEncoding.EncodeToString(req) + `","signerName":"example.com/kwoi",` + usages + `}}`
 }

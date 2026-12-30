@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	"mime"
 	"net/http"
 	"reflect"
@@ -136,7 +137,7 @@ func (x *reqCtx) get() error {
 		return err
 	}
 	switch x.ri.Subresource {
-	case "", "status":
+	case "", "status", "approval":
 		return x.writeObject(http.StatusOK, o)
 	case "scale":
 		sc, err := x.toScale(o)
@@ -463,6 +464,11 @@ func (x *reqCtx) create() error {
 	if err := x.checkNamespace(obj); err != nil {
 		return err
 	}
+	if csr, ok := obj.(*certificatesv1.CertificateSigningRequest); ok {
+		// kube-apiserver records the requesting user and ignores the client's values.
+		u := x.s.userFor(x.c, bearer(x.r))
+		csr.Spec.Username, csr.Spec.UID, csr.Spec.Groups, csr.Spec.Extra = u.Name, u.UID, u.Groups, nil
+	}
 	o, err := x.s.Registry.Create(x.store(), x.res, obj, registry.WriteOptions{DryRun: x.dryRun(), FieldManager: x.manager()})
 	if err != nil {
 		return err
@@ -482,7 +488,7 @@ func (x *reqCtx) update() error {
 			return apierrors.NewBadRequest(err.Error())
 		}
 		return x.updateScale(sc)
-	case "", "status", "finalize":
+	case "", "status", "finalize", "approval":
 	default:
 		return apierrors.NewMethodNotSupported(x.res.GVR.GroupResource(), "PUT")
 	}
@@ -527,7 +533,7 @@ func (x *reqCtx) patch() error {
 	if x.ri.Subresource == "scale" {
 		return x.patchScale(pt, patch)
 	}
-	if x.ri.Subresource != "" && x.ri.Subresource != "status" {
+	if x.ri.Subresource != "" && x.ri.Subresource != "status" && x.ri.Subresource != "approval" {
 		return apierrors.NewMethodNotSupported(x.res.GVR.GroupResource(), "PATCH")
 	}
 	opts := registry.WriteOptions{DryRun: x.dryRun(), Subresource: x.ri.Subresource, FieldManager: x.manager()}

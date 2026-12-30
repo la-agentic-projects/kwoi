@@ -77,7 +77,10 @@ horizontalpodautoscalers; storage.k8s.io/v1 storageclasses, csinodes, csidrivers
 csistoragecapacities, volumeattachments; resource.k8s.io/v1 deviceclasses, resourceclaims,
 resourceslices, devicetaintrules; scheduling.k8s.io/v1
 priorityclasses; admissionregistration.k8s.io/v1 mutatingwebhookconfigurations,
-validatingwebhookconfigurations (with kube-apiserver's webhook defaults; reference-tested).
+validatingwebhookconfigurations (with kube-apiserver's webhook defaults; reference-tested),
+validatingadmissionpolicies (+ `/status`), validatingadmissionpolicybindings,
+mutatingadmissionpolicies, mutatingadmissionpolicybindings; certificates.k8s.io/v1
+certificatesigningrequests (+ `/status`, `/approval`).
 
 Also served: `apiextensions.k8s.io/v1` CustomResourceDefinitions and the custom resources they
 define (per cluster; see below).
@@ -124,6 +127,8 @@ HPA).
 | CronJob, HPA, PDB, Ingress, PV | Stored only (no controller): their status is not populated. |
 | ReplicationController, CSI and DRA types | Stored only, so a real kube-scheduler can run against a simulated cluster (task 28): no pods are created for ReplicationControllers (`/scale` works), nothing attaches volumes or allocates claims. Field selectors as kube-apiserver: replicationcontrollers `status.replicas`, resourceslices `spec.nodeName`, `spec.driver`, `spec.pool.name`. Reference-tested (scale, field selectors). |
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
+| Validating/MutatingAdmissionPolicy and bindings | Stored only: CEL policies are never evaluated and the type-checking status (`status.observedGeneration`, `typeChecking`) stays empty. Defaults (`failurePolicy`, `matchPolicy`, selectors, rule `scope`), generation, required `reinvocationPolicy`/`policyName` and kubectl columns as kube-apiserver; reference-tested. Found missing by Freelens, which hides these pages otherwise. |
+| CertificateSigningRequest | Stored, no signer: `spec.username`, `uid` and `groups` record the requesting user (cluster token: `kwoi-admin`, groups `system:masters`, `system:authenticated`; ServiceAccount token: `system:serviceaccount:<ns>:<name>`), updates keep the spec, `/approval` changes only the conditions (`kubectl certificate approve`), the request must be a PEM `CERTIFICATE REQUEST`, signer and usages are required. No certificate is ever issued. Reference-tested except the user name (kind's admin is `kubernetes-admin`). |
 | Events (core/v1 Event) | Stored; the simulator does not emit Events. |
 
 Pod lifecycle (delays from the simulation config, e.g. [examples/simulation.yaml](../examples/simulation.yaml)):

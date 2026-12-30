@@ -157,3 +157,26 @@ func objectExists(c *cluster.Cluster, gvr schema.GroupVersionResource, ns string
 	o, err := c.Store.Get(res.ID, ns, ref.Name)
 	return err == nil && o != nil && string(o.UID) == ref.UID && !o.Terminating()
 }
+
+// userInfo is the authenticated user of a request: the cluster's bearer token is the cluster
+// administrator (like kind's kubernetes-admin), a ServiceAccount token its ServiceAccount.
+type userInfo struct {
+	Name, UID string
+	Groups    []string
+}
+
+const adminUser = "kwoi-admin"
+
+func (s *Server) userFor(c *cluster.Cluster, token string) userInfo {
+	if cluster.IsServiceAccountToken(token) {
+		if cl, ok := c.VerifyServiceAccountToken(token, time.Now()); ok {
+			k := cl.Kubernetes
+			return userInfo{
+				Name:   "system:serviceaccount:" + k.Namespace + ":" + k.ServiceAccount.Name,
+				UID:    k.ServiceAccount.UID,
+				Groups: []string{"system:serviceaccounts", "system:serviceaccounts:" + k.Namespace, "system:authenticated"},
+			}
+		}
+	}
+	return userInfo{Name: adminUser, Groups: []string{"system:masters", "system:authenticated"}}
+}
