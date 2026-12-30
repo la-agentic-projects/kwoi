@@ -29,7 +29,8 @@ APIs. Entries without a test say so.
 | Rancher Fleet | ❌ not a fit | needs the fleet-agent inside each downstream cluster | – |
 | MultiKueue | ❌ not a fit (default), hybrid not tested | each worker must run its own Kueue ("acts like a standalone Kueue cluster"), and Kueue relies on admission webhooks, which KWOI never calls. A hybrid with one Kueue per worker in the management cluster (like OCM hosted mode) was not tried | – |
 | **Freelens** | ✅ tested | Freelens' own Playwright UI tests (`cluster-pages`, unmodified) against a simulated cluster: catalog, sidebar, every common cluster page, namespace and pod created in the editor and deleted from the context menu; also with 1,000 contexts in the catalog. Found two missing API types in KWOI (fixed) | `scripts/freelens-e2e.sh` (below) |
-| Lens, k9s | not tested | interactive desktop/terminal clients of the same APIs Radar, Headlamp and Freelens use | – |
+| ConfigHub | not tested yet | candidate: the `cub kubara` plugin ([confighub/kubara-confighub](https://github.com/confighub/kubara-confighub)) hands a kubara hub to ConfigHub, whose Argo CD then delivers approved releases per cluster; would run on the kubara hub with simulated spokes. Needs a ConfigHub organization | – |
+| k9s | not tested | interactive terminal client of the same APIs Radar, Headlamp and Freelens use | – |
 
 ## Kratix (measured 2026-12-30)
 
