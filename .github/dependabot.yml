@@ -1,0 +1,55 @@
+# Nightly dependency update pull requests. Each PR runs ci.yaml (and packaging.yaml for the
+# Dockerfile), so an update is merged only when the normal CI passes.
+# KWOI-specific rules (see .agents/skills/dep-updates/SKILL.md):
+# - k8s.io/api, apimachinery and client-go move in lockstep: one grouped PR, patch bumps only.
+#   A minor bump changes the emulated Kubernetes version and needs the k8s-version-bump skill.
+# - The Go version follows go.mod: Dependabot does not bump the golang base image's minor.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: daily
+      time: "02:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: deps
+    groups:
+      k8s-io:
+        patterns: ["k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go"]
+      go-modules:
+        patterns: ["*"]
+        exclude-patterns: ["k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: k8s.io/api
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: k8s.io/apimachinery
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: k8s.io/client-go
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "02:00"
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: daily
+      time: "02:00"
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: deps
+    ignore:
+      - dependency-name: golang
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
