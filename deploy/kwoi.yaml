@@ -1,5 +1,5 @@
 # KWOI deployed into a (management) Kubernetes cluster. The CA (Secret kwoi-ca) and the admin
-# token (Secret kwoi-admin) are created by scripts/e2e-argocd.sh or by hand:
+# token (Secret kwoi-admin) are created by scripts/e2e.sh or by hand:
 #   kwoi init-ca --data-dir ./ca
 #   kubectl -n kwoi-system create secret generic kwoi-ca --from-file=ca.crt=./ca/ca.crt --from-file=ca.key=./ca/ca.key
 #   kubectl -n kwoi-system create secret generic kwoi-admin --from-literal=token=$(openssl rand -hex 24)

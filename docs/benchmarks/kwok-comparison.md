@@ -201,12 +201,12 @@ little, so the controller's own limits become measurable.
 ## Reproduce
 
 ```bash
-scripts/e2e-argocd.sh setup
+scripts/e2e.sh setup
 # B: one controller without limit
-KWOI_STACK_STEPS=10,25,50,75,100 KWOI_STACK_MEMORY_LIMIT=none scripts/e2e-argocd.sh test -run TestArgoCDStack -v -timeout 4h
+KWOI_STACK_STEPS=10,25,50,75,100 KWOI_STACK_MEMORY_LIMIT=none scripts/e2e.sh test -run TestArgoCDStack -v -timeout 4h
 # A: simple 2 GiB limit, until OOMKilled
-KWOI_STACK_STEPS=2,4,6,8,10,12,15,20 KWOI_STACK_MEMORY_LIMIT=2Gi scripts/e2e-argocd.sh test -run TestArgoCDStack -v -timeout 3h
+KWOI_STACK_STEPS=2,4,6,8,10,12,15,20 KWOI_STACK_MEMORY_LIMIT=2Gi scripts/e2e.sh test -run TestArgoCDStack -v -timeout 3h
 # C2: three round-robin shards with 6 GiB each
 KWOI_STACK_STEPS=30,45,60,75 KWOI_STACK_MEMORY_LIMIT=6Gi KWOI_STACK_SHARDS=3 KWOI_STACK_SHARDING=round-robin \
-  scripts/e2e-argocd.sh test -run TestArgoCDStack -v -timeout 4h
+  scripts/e2e.sh test -run TestArgoCDStack -v -timeout 4h
 ```

@@ -28,7 +28,7 @@ simulated clusters' API state.
 `tests/e2e/sveltos_rollout_test.go` (gated by `KWOI_E2E=1`).
 
 ## Validation commands
-`scripts/e2e-argocd.sh test -run TestSveltosRollouts`
+`scripts/e2e.sh test -run TestSveltosRollouts`
 
 ## Expected deliverables
 Rollout test, examples under examples/sveltos/, docs/sveltos.md section.

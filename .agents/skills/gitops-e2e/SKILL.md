@@ -11,10 +11,10 @@ from ClusterSummary/SveltosCluster/ClassifierReport status.
 ## Environment
 
 ```bash
-scripts/e2e-argocd.sh setup      # kind "kwoi-mgmt", KWOI in-cluster, Argo CD (pinned), git server, port-forward
-scripts/e2e-argocd.sh sveltos    # Sveltos Addon Controller, centralized agent mode
-scripts/e2e-argocd.sh sveltos-pull  # 2 pull-mode clusters, real sveltos-applier in kwoi-pull (hybrid)
-scripts/e2e-argocd.sh flux       # Flux CD (upstream install.yaml); FLUX_CONCURRENT=N for more workers
+scripts/e2e.sh setup      # kind "kwoi-mgmt", KWOI in-cluster, Argo CD (pinned), git server, port-forward
+scripts/e2e.sh sveltos    # Sveltos Addon Controller, centralized agent mode
+scripts/e2e.sh sveltos-pull  # 2 pull-mode clusters, real sveltos-applier in kwoi-pull (hybrid)
+scripts/e2e.sh flux       # Flux CD (upstream install.yaml); FLUX_CONCURRENT=N for more workers
 ```
 
 - KWOI runs in `kwoi-system` (`deploy/kwoi.yaml`); Argo CD/Sveltos reach clusters at
@@ -30,11 +30,11 @@ scripts/e2e-argocd.sh flux       # Flux CD (upstream install.yaml); FLUX_CONCURR
 ## Run
 
 ```bash
-ARGOCD_VERSION=v3.6.4 scripts/e2e-argocd.sh test -run TestArgoCDScenarios     # functional scenarios
-scripts/e2e-argocd.sh test -run TestSveltos
-scripts/e2e-argocd.sh test -run 'TestFlux$'; KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run 'TestFluxScale$'
-for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run TestArgoCDScale; done
-scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale   # ~25 min
+ARGOCD_VERSION=v3.6.4 scripts/e2e.sh test -run TestArgoCDScenarios     # functional scenarios
+scripts/e2e.sh test -run TestSveltos
+scripts/e2e.sh test -run 'TestFlux$'; KWOI_E2E_STAGE=3 scripts/e2e.sh test -run 'TestFluxScale$'
+for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e.sh test -run TestArgoCDScale; done
+scripts/e2e.sh tune && KWOI_E2E_STAGE=4 scripts/e2e.sh test -run TestArgoCDScale   # ~25 min
 ```
 
 Stage results: `docs/benchmarks/results/*-argocd-stage<N>.json`; regenerate
@@ -44,7 +44,7 @@ Infrastructure-stack capacity test (Argo CD + ApplicationSets with podinfo, kps,
 cert-manager from upstream Helm repos; needs internet from kind):
 
 ```bash
-KWOI_STACK_STEPS=10,25,50 KWOI_STACK_MEMORY_LIMIT=none scripts/e2e-argocd.sh test -run TestArgoCDStack -v -timeout 4h
+KWOI_STACK_STEPS=10,25,50 KWOI_STACK_MEMORY_LIMIT=none scripts/e2e.sh test -run TestArgoCDStack -v -timeout 4h
 KWOI_STACK_MEMORY_LIMIT=6Gi KWOI_STACK_SHARDS=3 KWOI_STACK_SHARDING=round-robin ...   # sharded
 ```
 
@@ -52,7 +52,7 @@ Results `results/*-argocd-stack-*.json`, write-up docs/benchmarks/kwok-compariso
 
 Tool comparison on the same charts (`KWOI_GITOPS_TOOL=argocd|flux|sveltos`, needs Flux and
 Sveltos addon-only installed; restart KWOI and controllers between runs for a clean baseline):
-`KWOI_GITOPS_TOOL=flux KWOI_STACK_LABEL=stack-10-100 scripts/e2e-argocd.sh test -run TestGitOpsStack -v -timeout 10h`,
+`KWOI_GITOPS_TOOL=flux KWOI_STACK_LABEL=stack-10-100 scripts/e2e.sh test -run TestGitOpsStack -v -timeout 10h`,
 tables with `scripts/gitops-compare.py`, chart with `scripts/kwok-chart.py`
 (docs/benchmarks/gitops-comparison.md, kwok-vs-kwoi.svg).
 

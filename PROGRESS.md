@@ -97,7 +97,7 @@ M0–M5 complete (quality gates 1–9 have evidence). M6 in progress. Done in M6
   pull failure + progress deadline, Jobs, DaemonSets, StatefulSets, Deployment hash) on 2026-12-23; CI ran the previous 32-scenario set green.
 - Argo CD, Flux and Sveltos quick examples (now docs/gitops.md, with `kwoi` instead of `bin/kwoi`) executed on a fresh kind cluster (2026-12-22).
 - README split (2026-12-23): README keeps overview, quick start, KWOK comparison, use cases, an Argo CD sneak peek, limitations and links; details in docs/install.md, docs/cli.md, docs/gitops.md, docs/testing-with-kwoi.md, docs/development.md.
-- (2026-12-23) `scripts/e2e-argocd.sh test -run TestArgoCDScenarios`: 17/17 pass (incl. CRD app, outage,
+- (2026-12-23) `scripts/e2e.sh test -run TestArgoCDScenarios`: 17/17 pass (incl. CRD app, outage,
   503 scenario, workload failures, Jobs/hooks, DaemonSets, StatefulSets, hostname routing, mixed fleet; failure checks require a failing sync operation of the
   new revision).
 - (2026-12-17) Argo CD scale: stages 1 (1/1), 2 (10/50), 3 (100/500), 4 (1,000/5,000, with scale-tuning.yaml) all Synced+Healthy.
@@ -172,15 +172,15 @@ git tag -a vX.Y.Z -m "kwoi vX.Y.Z" && git push origin vX.Y.Z   # release (CI)
 make test-compatibility                       # kind reference cluster
 scripts/benchmark.sh initial                  # simulator-only benchmark
 scripts/benchmark-etcd.sh initial             # same on the etcd profile (Docker etcd)
-scripts/e2e-argocd.sh setup                   # kind + KWOI + Argo CD + git server
-scripts/e2e-argocd.sh test -run TestArgoCDScenarios
-KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run TestArgoCDScale
-scripts/e2e-argocd.sh sveltos && scripts/e2e-argocd.sh test -run TestSveltos
-SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run 'TestSveltosScale$'
-scripts/e2e-argocd.sh test -run 'TestSveltosRollouts$'
-scripts/e2e-argocd.sh sveltos-pull && scripts/e2e-argocd.sh test -run 'TestSveltosPullMode$'
-make test-compatibility && scripts/e2e-argocd.sh test -run 'TestSveltosPolicySwitchReference$'
-scripts/e2e-argocd.sh flux && scripts/e2e-argocd.sh test -run 'TestFlux$'
-KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run 'TestFluxScale$'
-scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
+scripts/e2e.sh setup                   # kind + KWOI + Argo CD + git server
+scripts/e2e.sh test -run TestArgoCDScenarios
+KWOI_E2E_STAGE=3 scripts/e2e.sh test -run TestArgoCDScale
+scripts/e2e.sh sveltos && scripts/e2e.sh test -run TestSveltos
+SVELTOS_PROFILE=addon-only scripts/e2e.sh sveltos && KWOI_E2E_STAGE=4 scripts/e2e.sh test -run 'TestSveltosScale$'
+scripts/e2e.sh test -run 'TestSveltosRollouts$'
+scripts/e2e.sh sveltos-pull && scripts/e2e.sh test -run 'TestSveltosPullMode$'
+make test-compatibility && scripts/e2e.sh test -run 'TestSveltosPolicySwitchReference$'
+scripts/e2e.sh flux && scripts/e2e.sh test -run 'TestFlux$'
+KWOI_E2E_STAGE=4 scripts/e2e.sh test -run 'TestFluxScale$'
+scripts/e2e.sh tune && KWOI_E2E_STAGE=4 scripts/e2e.sh test -run TestArgoCDScale
 ```

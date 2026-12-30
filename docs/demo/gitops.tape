@@ -1,5 +1,5 @@
 # GitOps sneak peek: simulated clusters registered in a real Argo CD.
-# Record from the repository root after `scripts/e2e-argocd.sh setup`:
+# Record from the repository root after `scripts/e2e.sh setup`:
 #   vhs docs/demo/gitops.tape
 # Uses its own copy of the kind kubeconfig, so the current kubectl context is not changed.
 # Removes the Applications, cluster Secrets and clusters it created at the end.

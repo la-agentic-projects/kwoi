@@ -28,7 +28,7 @@ var (
 
 func sveltosInstalled(t *testing.T) {
 	if _, err := mgmtDyn.Resource(sveltosClusterGVR).List(ctx, metav1.ListOptions{Limit: 1}); err != nil {
-		t.Skipf("Sveltos Addon Controller not installed (scripts/e2e-argocd.sh sveltos): %v", err)
+		t.Skipf("Sveltos Addon Controller not installed (scripts/e2e.sh sveltos): %v", err)
 	}
 }
 

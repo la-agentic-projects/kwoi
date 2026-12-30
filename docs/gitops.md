@@ -9,7 +9,7 @@ All three engines run in the same kind setup. From a repository checkout (Docker
 kubectl and Go; Helm for Sveltos):
 
 ```bash
-scripts/e2e-argocd.sh setup              # kind cluster kwoi-mgmt with KWOI, Argo CD and a Git server
+scripts/e2e.sh setup              # kind cluster kwoi-mgmt with KWOI, Argo CD and a Git server
 kubectl config use-context kind-kwoi-mgmt
 export KWOI_DATA_DIR=$PWD/.e2e/data      # kwoi reaches the in-cluster KWOI via port-forward
 kwoi create clusters --replicas 3        # cluster-00000 … cluster-00002
@@ -41,7 +41,7 @@ and uninstall, outage recovery and cluster deletion. See [docs/flux.md](flux.md)
 Start Flux, add a cluster as kubeconfig Secret and sync an app to it:
 
 ```bash
-scripts/e2e-argocd.sh flux
+scripts/e2e.sh flux
 kwoi kubeconfig cluster-00001 > cluster-00001.kubeconfig
 kubectl -n flux-system create secret generic cluster-00001-kubeconfig \
   --from-file=value=cluster-00001.kubeconfig
@@ -61,7 +61,7 @@ sveltos-applier running next to the hub. See [docs/sveltos.md](sveltos.md) and
 Start Sveltos, register a cluster (kubeconfig Secret + `SveltosCluster`) and deploy an add-on:
 
 ```bash
-scripts/e2e-argocd.sh sveltos
+scripts/e2e.sh sveltos
 kwoi kubeconfig cluster-00002 > cluster-00002.kubeconfig
 kubectl create namespace kwoi
 kubectl -n kwoi create secret generic cluster-00002-sveltos-kubeconfig \

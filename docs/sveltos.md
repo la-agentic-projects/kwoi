@@ -19,7 +19,7 @@ and from the simulated cluster's API.
 | Stop matching (`stopMatchingBehavior` default) | **Works.** Deployed resources and the Helm release are removed (the release namespace remains, as with Helm on real clusters) |
 | Default agent mode (agents deployed into managed clusters) | **Partially works.** Add-on deployment works and Sveltos' CRDs/agent Deployments are created in the simulated cluster, but the agent pods are simulated and run no process: Classifier, drift detection, health checks, event sources and reloader do not work. **Use centralized agent mode** (`--set agent.managementCluster=true`) |
 
-Automated: `scripts/e2e-argocd.sh sveltos && scripts/e2e-argocd.sh test -run TestSveltos`
+Automated: `scripts/e2e.sh sveltos && scripts/e2e.sh test -run TestSveltos`
 (`tests/e2e/sveltos_test.go`): registration, ConfigMap resources + Helm chart, drift detection,
 classifier, update propagation, stop-matching cleanup: **6/6 pass**.
 
@@ -99,10 +99,10 @@ Observations:
 
 Reproduction:
 ```bash
-scripts/e2e-argocd.sh setup
-SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos
-for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run 'TestSveltosScale$'; done
-SVELTOS_SHARDS=2 KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run 'TestSveltosScale$'
+scripts/e2e.sh setup
+SVELTOS_PROFILE=addon-only scripts/e2e.sh sveltos
+for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e.sh test -run 'TestSveltosScale$'; done
+SVELTOS_SHARDS=2 KWOI_E2E_STAGE=3 scripts/e2e.sh test -run 'TestSveltosScale$'
 ```
 
 ## Rollouts under cluster failures (measured, task 12)
@@ -137,7 +137,7 @@ Sveltos behavior these runs showed:
   74 s at stage 4). This matches the field documentation ("when list of add-ons/applications in
   ClusterProfile changes").
 
-Reproduction: `scripts/e2e-argocd.sh test -run 'TestSveltosRollouts$'` (~10 min).
+Reproduction: `scripts/e2e.sh test -run 'TestSveltosRollouts$'` (~10 min).
 
 ## Pull mode (measured, hybrid, task 13)
 
@@ -184,9 +184,9 @@ Limitations:
 
 Reproduction:
 ```bash
-SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos
-scripts/e2e-argocd.sh sveltos-pull
-scripts/e2e-argocd.sh test -run 'TestSveltosPullMode$'
+SVELTOS_PROFILE=addon-only scripts/e2e.sh sveltos
+scripts/e2e.sh sveltos-pull
+scripts/e2e.sh test -run 'TestSveltosPullMode$'
 ```
 
 ## Agent grouping with sharding (measured, Enterprise, 2026-12-23)

@@ -28,7 +28,7 @@ tests/e2e/argocd (script + Go test gated by env KWOI_E2E=1).
 `make test-e2e`
 
 ## Expected deliverables
-examples/argocd, scripts/e2e-argocd.sh, docs/benchmarks/argocd-*.md.
+examples/argocd, scripts/e2e.sh, docs/benchmarks/argocd-*.md.
 
 ## Non-goals
 Modifying Argo CD; Sveltos.

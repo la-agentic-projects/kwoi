@@ -119,12 +119,12 @@ clusters) because of its watches.
 ## Reproduce
 
 ```bash
-scripts/e2e-argocd.sh setup && scripts/e2e-argocd.sh flux && SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos
-# restart KWOI (scripts/e2e-argocd.sh setup) and the controllers before each run for a clean baseline
+scripts/e2e.sh setup && scripts/e2e.sh flux && SVELTOS_PROFILE=addon-only scripts/e2e.sh sveltos
+# restart KWOI (scripts/e2e.sh setup) and the controllers before each run for a clean baseline
 for tool in argocd flux sveltos; do
   KWOI_GITOPS_TOOL=$tool KWOI_STACK_APPS=podinfo KWOI_STACK_LABEL=podinfo-max \
-    KWOI_STACK_STEPS=500,1000,2000,3000,4000,5000,6000 scripts/e2e-argocd.sh test -run TestGitOpsStack -v -timeout 10h
-  KWOI_GITOPS_TOOL=$tool KWOI_STACK_LABEL=stack-10-100 scripts/e2e-argocd.sh test -run TestGitOpsStack -v -timeout 10h
+    KWOI_STACK_STEPS=500,1000,2000,3000,4000,5000,6000 scripts/e2e.sh test -run TestGitOpsStack -v -timeout 10h
+  KWOI_GITOPS_TOOL=$tool KWOI_STACK_LABEL=stack-10-100 scripts/e2e.sh test -run TestGitOpsStack -v -timeout 10h
 done
 scripts/gitops-compare.py
 ```

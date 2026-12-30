@@ -8,7 +8,7 @@ SPECIFICATION §24 lists mixed simulated and real cluster environments: one mana
 KWOI clusters are ordinary API endpoints with kubeconfigs, so no KWOI change should be needed.
 
 ## Experiment (2026-12-23)
-On the e2e management cluster (`scripts/e2e-argocd.sh setup`: kind v1.37, Argo CD, in-cluster
+On the e2e management cluster (`scripts/e2e.sh setup`: kind v1.37, Argo CD, in-cluster
 KWOI, git server): one simulated cluster registered with `kwoi argocd clusters`, then two
 Argo CD Applications from the same git path (`apps/app-0`) with automated sync, one to the real
 kind cluster (`https://kubernetes.default.svc`), one to the simulated cluster. Both were

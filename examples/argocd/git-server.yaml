@@ -2,7 +2,7 @@
 # 9418, used by Argo CD) and smart HTTP (git http-backend, port 8080, used by Flux:
 # http://git-server.kwoi-e2e.svc:8080/cgi-bin/git/repo).
 # The repository content comes from ConfigMap "repo-files" (keys use "__" as path separator),
-# created by scripts/e2e-argocd.sh. Updates are committed with `kubectl exec`.
+# created by scripts/e2e.sh. Updates are committed with `kubectl exec`.
 apiVersion: v1
 kind: Namespace
 metadata:

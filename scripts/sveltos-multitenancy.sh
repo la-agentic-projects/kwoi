@@ -50,7 +50,7 @@ nodes:
             - {name: audit-log, hostPath: /var/log/kubernetes/audit, mountPath: /var/log/kubernetes/audit, pathType: DirectoryOrCreate}
 EOF
   KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind-mgmt.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=0 \
-    scripts/e2e-argocd.sh setup
+    scripts/e2e.sh setup
   for c in "$SHARED" "$OWNED"; do kind get clusters | grep -cx "$c" >/dev/null || kind create cluster --name "$c" --wait 120s; done
 
   # Sveltos: agentless, agent grouping, license.

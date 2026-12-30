@@ -49,7 +49,7 @@ test-compatibility:
 
 # Real Argo CD on kind against simulated clusters (see examples/argocd).
 test-e2e: build docker-build
-	scripts/e2e-argocd.sh
+	scripts/e2e.sh
 
 benchmark-go:
 	$(GO) test -run '^$$' -bench . -benchmem ./internal/...
@@ -62,7 +62,7 @@ benchmark-scale: build
 	scripts/benchmark.sh large extended primary
 
 # README demo GIFs (VHS, https://github.com/charmbracelet/vhs) with the kwoi on PATH.
-# quickstart needs port 6443 free; gitops needs the e2e environment (scripts/e2e-argocd.sh setup).
+# quickstart needs port 6443 free; gitops needs the e2e environment (scripts/e2e.sh setup).
 demos:
 	vhs docs/demo/quickstart.tape
 	vhs docs/demo/gitops.tape

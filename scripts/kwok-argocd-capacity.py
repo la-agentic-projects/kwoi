@@ -7,7 +7,7 @@ Application is Synced (sync operation Succeeded); peaks of the Argo CD applicati
 VM's minimum available memory and swap are recorded. Stops when the VM has less than
 --min-free available or uses more than 1 GiB swap.
 
-Needs the e2e environment (kind cluster kwoi-mgmt with Argo CD, scripts/e2e-argocd.sh setup)
+Needs the e2e environment (kind cluster kwoi-mgmt with Argo CD, scripts/e2e.sh setup)
 and kwokctl. Argo CD reaches each KWOK API server through its published port on the kind
 network gateway (TLS verification off, client certificate from kwokctl's kubeconfig).
 

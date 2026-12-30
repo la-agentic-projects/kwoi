@@ -46,7 +46,7 @@ EOF
 
 setup_argocd() {
   kind_config
-  KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=1 scripts/e2e-argocd.sh setup
+  KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=1 scripts/e2e.sh setup
   # e2e setup shortens timeout.reconciliation to 30s for functional tests; the max test uses
   # Argo CD's defaults (or the scale tuning).
   $K -n argocd patch configmap argocd-cm --type merge -p '{"data":{"timeout.reconciliation":null,"timeout.reconciliation.jitter":null}}'
@@ -65,8 +65,8 @@ setup_argocd() {
 
 setup_flux() {
   kind_config
-  KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=0 scripts/e2e-argocd.sh setup
-  KIND_CLUSTER=$MGMT KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT scripts/e2e-argocd.sh flux
+  KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=0 scripts/e2e.sh setup
+  KIND_CLUSTER=$MGMT KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT scripts/e2e.sh flux
   # Remove the upstream limits (1 CPU, 1Gi) of the controllers that do the work, as in TestGitOpsStack.
   for d in helm-controller source-controller; do
     $K -n flux-system patch deployment "$d" --type strategic \

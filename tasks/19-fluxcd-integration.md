@@ -5,7 +5,7 @@ Validate KWOI with a real Flux CD installation that manages simulated clusters r
 second GitOps reference integration next to Argo CD (SPECIFICATION §4 lists Flux).
 
 ## Scope
-- `scripts/e2e-argocd.sh flux`: install upstream Flux (pinned version, unmodified
+- `scripts/e2e.sh flux`: install upstream Flux (pinned version, unmodified
   `flux install` manifests or Helm chart) in the kind management cluster.
 - Remote clusters: one kubeconfig Secret per simulated cluster; Flux `Kustomization` and
   `HelmRelease` with `spec.kubeConfig.secretRef` target the simulated cluster (no Flux
@@ -40,9 +40,9 @@ SPECIFICATION §4, §17 (GitOps compatibility, measure simulator separately), §
 
 ## Validation commands
 ```bash
-scripts/e2e-argocd.sh flux
-scripts/e2e-argocd.sh test -run 'TestFlux$'
-for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run 'TestFluxScale$'; done
+scripts/e2e.sh flux
+scripts/e2e.sh test -run 'TestFlux$'
+for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e.sh test -run 'TestFluxScale$'; done
 ```
 
 ## Expected deliverables

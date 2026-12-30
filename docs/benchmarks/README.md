@@ -51,9 +51,9 @@ scripts/benchmark.sh smoke small baseline medium initial      # make benchmark
 scripts/benchmark.sh large extended primary                   # make benchmark-scale
 scripts/benchmark.sh empty-1000 dense-1000 wide-5000 empty-15000
 KWOI_BENCH_ARGS="--steady-wait 90s" scripts/benchmark.sh initial   # adds a steady-state sample
-scripts/e2e-argocd.sh setup
-for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run TestArgoCDScale; done
-scripts/e2e-argocd.sh tune && KWOI_E2E_STAGE=4 scripts/e2e-argocd.sh test -run TestArgoCDScale
+scripts/e2e.sh setup
+for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e.sh test -run TestArgoCDScale; done
+scripts/e2e.sh tune && KWOI_E2E_STAGE=4 scripts/e2e.sh test -run TestArgoCDScale
 ```
 
 ## Infrastructure stack with Argo CD, compared with KWOK (`TestArgoCDStack`)

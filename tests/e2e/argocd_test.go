@@ -1,4 +1,4 @@
-// Package e2e validates KWOI with a real Argo CD installation (scripts/e2e-argocd.sh setup).
+// Package e2e validates KWOI with a real Argo CD installation (scripts/e2e.sh setup).
 // Sync and health results are read from Argo CD's own Application status; nothing is mocked.
 //
 // Env: KWOI_E2E=1, KWOI_DATA_DIR (admin.json of the in-cluster KWOI via port-forward),
@@ -52,7 +52,7 @@ var (
 func setup(t *testing.T) {
 	t.Helper()
 	if os.Getenv("KWOI_E2E") != "1" {
-		t.Skip("KWOI_E2E!=1: run scripts/e2e-argocd.sh")
+		t.Skip("KWOI_E2E!=1: run scripts/e2e.sh")
 	}
 	if admin != nil {
 		return

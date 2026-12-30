@@ -63,8 +63,8 @@ until the test's cleanup removed them. No 5xx.
 
 Reproduction:
 ```bash
-scripts/e2e-argocd.sh setup && scripts/e2e-argocd.sh flux
-scripts/e2e-argocd.sh test -run 'TestFlux$'
-for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run 'TestFluxScale$'; done
-FLUX_CONCURRENT=20 scripts/e2e-argocd.sh flux   # optional: more kustomize/helm workers
+scripts/e2e.sh setup && scripts/e2e.sh flux
+scripts/e2e.sh test -run 'TestFlux$'
+for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e.sh test -run 'TestFluxScale$'; done
+FLUX_CONCURRENT=20 scripts/e2e.sh flux   # optional: more kustomize/helm workers
 ```

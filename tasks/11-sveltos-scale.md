@@ -7,7 +7,7 @@ test without thousands of real clusters.
 
 ## Scope
 - Upgrade the e2e Sveltos installation to chart 1.19.x (Sveltos v1.19), telemetry disabled.
-- Install profiles in `scripts/e2e-argocd.sh sveltos`, selected by `SVELTOS_PROFILE`:
+- Install profiles in `scripts/e2e.sh sveltos`, selected by `SVELTOS_PROFILE`:
   - `centralized` (default): `agent.managementCluster=true`, all features.
   - `addon-only`: `agent.managementCluster=true`, `agent.enabled=false` (no sveltos-agent per
     cluster; Classifier/HealthCheck/EventTrigger disabled by Sveltos itself).
@@ -36,9 +36,9 @@ SPECIFICATION §17 (GitOps compatibility), §19 (scale), §26 M6.
 
 ## Validation commands
 ```bash
-SVELTOS_PROFILE=addon-only scripts/e2e-argocd.sh sveltos
-for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e-argocd.sh test -run TestSveltosScale; done
-SVELTOS_SHARDS=2 KWOI_E2E_STAGE=3 scripts/e2e-argocd.sh test -run TestSveltosScale
+SVELTOS_PROFILE=addon-only scripts/e2e.sh sveltos
+for s in 1 2 3 4; do KWOI_E2E_STAGE=$s scripts/e2e.sh test -run TestSveltosScale; done
+SVELTOS_SHARDS=2 KWOI_E2E_STAGE=3 scripts/e2e.sh test -run TestSveltosScale
 ```
 
 ## Expected deliverables

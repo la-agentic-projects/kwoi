@@ -12,7 +12,7 @@ import (
 	"kwoi.dev/kwoi/internal/apiserver"
 )
 
-// Task 13: Sveltos pull mode with simulated clusters. `scripts/e2e-argocd.sh sveltos-pull`
+// Task 13: Sveltos pull mode with simulated clusters. `scripts/e2e.sh sveltos-pull`
 // registers srp-00000/1 with `sveltosctl register cluster --pullmode`; the registration objects
 // live in the simulated clusters and the real sveltos-applier runs in the management cluster
 // with --kubeconfig pointing at its simulated cluster (hybrid). Sveltos itself does not push to
@@ -56,7 +56,7 @@ func TestSveltosPullMode(t *testing.T) {
 	for _, n := range pullClusters {
 		sc, err := mgmtDyn.Resource(sveltosClusterGVR).Namespace(pullNS).Get(ctx, n, metav1.GetOptions{})
 		if apierrors.IsNotFound(err) {
-			t.Skipf("pull-mode cluster %s/%s not registered: run scripts/e2e-argocd.sh sveltos-pull", pullNS, n)
+			t.Skipf("pull-mode cluster %s/%s not registered: run scripts/e2e.sh sveltos-pull", pullNS, n)
 		}
 		if err != nil {
 			t.Fatal(err)

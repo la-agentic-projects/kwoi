@@ -32,7 +32,7 @@ management cluster.
 ## Validation commands
 ```bash
 make test-compatibility   # creates kwoi-ref if missing
-scripts/e2e-argocd.sh test -run 'TestSveltosPolicySwitchReference$'
+scripts/e2e.sh test -run 'TestSveltosPolicySwitchReference$'
 ```
 
 ## Expected deliverables

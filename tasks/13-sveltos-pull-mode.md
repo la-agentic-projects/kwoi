@@ -25,7 +25,7 @@ Documented outcome in docs/sveltos.md with reproduction steps; automated test if
 `tests/e2e/sveltos_pullmode_test.go` if the setup is feasible.
 
 ## Validation commands
-`scripts/e2e-argocd.sh test -run TestSveltosPullMode`
+`scripts/e2e.sh test -run TestSveltosPullMode`
 
 ## Expected deliverables
 docs/sveltos.md pull mode section; test or recorded limitation.

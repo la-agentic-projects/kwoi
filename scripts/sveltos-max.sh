@@ -45,7 +45,7 @@ nodes:
           extraArgs:
             - {name: node-cidr-mask-size, value: "20"}
 EOF
-  KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=0 scripts/e2e-argocd.sh setup
+  KIND_CLUSTER=$MGMT KIND_CONFIG=$DIR/kind.yaml KWOI_E2E_DIR=$DIR KWOI_E2E_PORT=$PORT KWOI_E2E_ARGOCD=0 scripts/e2e.sh setup
   $K create namespace projectsveltos --dry-run=client -o yaml | $K apply -f -
   $K apply -f "$SVELTOS_LICENSE_FILE" >/dev/null
   helm repo add projectsveltos https://projectsveltos.github.io/helm-charts >/dev/null 2>&1 || true
