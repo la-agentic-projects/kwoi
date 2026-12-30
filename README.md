@@ -102,7 +102,11 @@ or [break them on purpose](docs/cli.md#failure-scenarios).
 
 Use KWOK when exact API server behavior matters or when 10 to 50 clusters are enough. Use KWOI when the number of clusters is the problem.
 
-Measured on one MacBook (47 GiB container VM), Argo CD without limits deploying podinfo alone, or podinfo with kube-prometheus-stack, External Secrets and cert-manager ("4 apps"), to every cluster through ApplicationSets ("VM full" = less than 4 GiB left):
+The simulators alone, without any GitOps tool, on the same MacBook (47 GiB container VM): KWOK holds 125 clusters, empty or with podinfo; KWOI holds 1,500,000 empty clusters or 500,000 with podinfo (about 290 MiB vs. 25–79 KiB per cluster; [kwok-vs-kwoi-baseline.md](docs/benchmarks/kwok-vs-kwoi-baseline.md)).
+
+<img src="docs/benchmarks/kwok-vs-kwoi-baseline-light.svg#gh-light-mode-only" align="top" alt=""><img src="docs/benchmarks/kwok-vs-kwoi-baseline-dark.svg#gh-dark-mode-only" align="top" alt="">
+
+With a GitOps tool, the tool becomes the limit. Measured on one MacBook (47 GiB container VM), Argo CD without limits deploying podinfo alone, or podinfo with kube-prometheus-stack, External Secrets and cert-manager ("4 apps"), to every cluster through ApplicationSets ("VM full" = less than 4 GiB left):
 
 | | KWOK | KWOI |
 |---|---|---|

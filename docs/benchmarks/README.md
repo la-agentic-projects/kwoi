@@ -34,7 +34,8 @@ Results: `results/*-argocd-stage<N>.json`, summary in [summary.md](summary.md).
 Profiles and before/after optimization results: [profiling.md](profiling.md).
 
 Largest scale on one machine (350,000 empty clusters; 125,000 clusters with 625,000
-workloads): [max-scale.md](max-scale.md).
+workloads): [max-scale.md](max-scale.md). KWOK vs. KWOI without GitOps in the same container VM
+(empty clusters and clusters with podinfo, series 2026-12-30): [kwok-vs-kwoi-baseline.md](kwok-vs-kwoi-baseline.md).
 
 Maximal GitOps tests, series 2026-12-30 (podinfo via Helm in every managed cluster, drift
 correction, sharding; same test for all tools): [argocd-max.md](argocd-max.md) (up to 4,000
