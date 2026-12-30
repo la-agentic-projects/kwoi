@@ -139,7 +139,7 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 Argo CD, Flux and the Sveltos Addon Controller manage simulated clusters unmodified, each one
 registered like a real cluster with its own kubeconfig:
 
-![Benchmark setup: a GitOps engine manages simulated clusters](docs/diagrams/readme-gitops-setup.png)
+<img src="docs/diagrams/readme-gitops-setup-light.png#gh-light-mode-only" alt="Benchmark setup: a GitOps engine manages simulated clusters"><img src="docs/diagrams/readme-gitops-setup-dark.png#gh-dark-mode-only" alt="Benchmark setup: a GitOps engine manages simulated clusters">
 
 With KWOI and Argo CD running in a kind cluster ([setup](docs/gitops.md#setup)), create
 clusters and add them to Argo CD:
@@ -157,7 +157,7 @@ Flux, Sveltos and the full setup: [docs/gitops.md](docs/gitops.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-how-it-works.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-how-it-works.png#gh-dark-mode-only" width="32" align="top" alt=""> How it works
 
-![KWOI: shared API server, per-cluster stores, one simulation engine](docs/diagrams/readme-overview.png)
+<img src="docs/diagrams/readme-overview-light.png#gh-light-mode-only" alt="KWOI: shared API server, per-cluster stores, one simulation engine"><img src="docs/diagrams/readme-overview-dark.png#gh-dark-mode-only" alt="KWOI: shared API server, per-cluster stores, one simulation engine">
 
 All clusters share one API server and one simulation engine. Pods, Deployments, Jobs,
 DaemonSets and StatefulSets move through realistic status transitions, and idle clusters cost
