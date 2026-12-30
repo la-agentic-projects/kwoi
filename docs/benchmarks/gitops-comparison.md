@@ -56,7 +56,8 @@ Helm release Secrets, which Argo CD does not create).
   36 GiB were still available. Their maximum on this machine is higher and not measured.
 - The follow-up maximal tests install podinfo with Helm, correct drift and run until a limit:
   Argo CD 4,000 clusters (3 shards + tuning), Flux 15,000 (not at a limit), Sveltos 10,000
-  ([gitops-max.md](gitops-max.md), [sveltos-max.md](sveltos-max.md)).
+  ([gitops-max.md](gitops-max.md); per tool [argocd-max.md](argocd-max.md),
+  [flux-max.md](flux-max.md), [sveltos-max.md](sveltos-max.md)).
 
 ## Scenario 2: four apps, 10 to 100 clusters
 

@@ -80,4 +80,5 @@ kubectl -n kwoi get clustersummary web-sveltos-cluster-00002 \
 Scale stages, troubleshooting and the full scenario list: [tests/e2e](../tests/e2e/) and the
 `gitops-e2e` skill in `.agents/skills/`. Measured comparisons:
 [benchmarks/gitops-comparison.md](benchmarks/gitops-comparison.md); maximal tests per tool:
-[benchmarks/gitops-max.md](benchmarks/gitops-max.md), [benchmarks/sveltos-max.md](benchmarks/sveltos-max.md).
+[benchmarks/gitops-max.md](benchmarks/gitops-max.md) (comparison), per tool
+[argocd-max](benchmarks/argocd-max.md), [flux-max](benchmarks/flux-max.md), [sveltos-max](benchmarks/sveltos-max.md).
