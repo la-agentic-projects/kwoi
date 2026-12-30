@@ -6,6 +6,8 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apiextclient "k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -13,6 +15,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/rest"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
 
 	"kwoi.dev/kwoi/internal/cluster"
@@ -288,5 +292,65 @@ func TestCRDValidation(t *testing.T) {
 	noStorage := fromYAML(t, strings.Replace(gadgetCRD, "storage: true", "storage: false", 1))
 	if _, err := dc.Resource(crdGVR).Create(ctx, noStorage, metav1.CreateOptions{}); !apierrors.IsInvalid(err) {
 		t.Fatalf("CRD without storage version: want Invalid, got %v", err)
+	}
+}
+
+// TestCRDProtobufClient: operators that install their own CRDs (e.g. the OCM klusterlet
+// operator) use the typed apiextensions clientset with protobuf request bodies, as kube-apiserver
+// accepts them; the response may be JSON (Accept lists both).
+func TestCRDProtobufClient(t *testing.T) {
+	_, rc := newCluster(t, 0)
+	pc := rest.CopyConfig(rc)
+	pc.ContentType = "application/vnd.kubernetes.protobuf"
+	pc.AcceptContentTypes = "application/vnd.kubernetes.protobuf,application/json"
+	ac, err := apiextclient.NewForConfig(pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crd := &apiextensionsv1.CustomResourceDefinition{
+		ObjectMeta: metav1.ObjectMeta{Name: "probes.example.com", Labels: map[string]string{"via": "protobuf"}},
+		Spec: apiextensionsv1.CustomResourceDefinitionSpec{
+			Group: "example.com", Scope: apiextensionsv1.NamespaceScoped,
+			Names: apiextensionsv1.CustomResourceDefinitionNames{Plural: "probes", Singular: "probe", Kind: "Probe"},
+			Versions: []apiextensionsv1.CustomResourceDefinitionVersion{{Name: "v1", Served: true, Storage: true,
+				Schema: &apiextensionsv1.CustomResourceValidation{OpenAPIV3Schema: &apiextensionsv1.JSONSchemaProps{
+					Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+						"spec": {Type: "object", XPreserveUnknownFields: ptr.To(true)}}}}}},
+		},
+	}
+	got, err := ac.ApiextensionsV1().CustomResourceDefinitions().Create(ctx, crd, metav1.CreateOptions{})
+	if err != nil {
+		t.Fatalf("create CRD with a protobuf body: %v", err)
+	}
+	if got.Labels["via"] != "protobuf" || got.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"].Type != "object" {
+		t.Fatalf("CRD content lost in transcoding: %+v", got)
+	}
+	eventually(t, 5*time.Second, "CRD Established", func() (bool, error) {
+		c, err := ac.ApiextensionsV1().CustomResourceDefinitions().Get(ctx, crd.Name, metav1.GetOptions{})
+		if err != nil {
+			return false, err
+		}
+		for _, cond := range c.Status.Conditions {
+			if cond.Type == apiextensionsv1.Established && cond.Status == apiextensionsv1.ConditionTrue {
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+	got, err = ac.ApiextensionsV1().CustomResourceDefinitions().Get(ctx, crd.Name, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Spec.Names.ShortNames = []string{"pb"}
+	if _, err := ac.ApiextensionsV1().CustomResourceDefinitions().Update(ctx, got, metav1.UpdateOptions{}); err != nil {
+		t.Fatalf("update CRD with a protobuf body: %v", err)
+	}
+	_, dc := clients(t, rc)
+	u, err := dc.Resource(crdGVR).Get(ctx, crd.Name, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sn, _, _ := unstructured.NestedStringSlice(u.Object, "spec", "names", "shortNames"); len(sn) != 1 || sn[0] != "pb" {
+		t.Fatalf("update not stored: %v", sn)
 	}
 }

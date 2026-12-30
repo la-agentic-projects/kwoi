@@ -17,6 +17,7 @@ import (
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -27,6 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/runtime/serializer/protobuf"
 	"k8s.io/apimachinery/pkg/types"
+	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -41,7 +43,15 @@ import (
 
 const maxBodyBytes = 3 << 20
 
-var protoSerializer = protobuf.NewSerializer(scheme.Scheme, scheme.Scheme)
+// protoSerializer decodes protobuf request bodies: client-go's built-in types plus
+// apiextensions.k8s.io/v1 (CRDs are stored unstructured, ADR 0008, but typed clients such as
+// operators that install their own CRDs send them as protobuf, which kube-apiserver accepts).
+var protoSerializer = func() *protobuf.Serializer {
+	s := runtime.NewScheme()
+	utilruntime.Must(scheme.AddToScheme(s))
+	utilruntime.Must(apiextensionsv1.AddToScheme(s))
+	return protobuf.NewSerializer(s, s)
+}()
 
 // reqCtx carries per-request state for resource handlers.
 type reqCtx struct {

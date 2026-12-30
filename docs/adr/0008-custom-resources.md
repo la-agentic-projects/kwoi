@@ -32,3 +32,12 @@ clusters without CRDs must not pay for the feature.
 No OpenAPI publication, schema validation, pruning or defaulting for custom resources; no
 conversion webhooks; no `scale` subresource for custom resources; SSA treats custom-resource
 lists as atomic.
+
+## Amendment (2026-12-30): protobuf request bodies for CRDs
+Typed clients send CRDs as protobuf (the OCM klusterlet operator installs its CRDs this way),
+which kube-apiserver accepts; KWOI's protobuf decoder only knew client-go's scheme and answered
+400. The decoder now also registers `apiextensions.k8s.io/v1` from
+`k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1`. Only the types package is linked
+(validation and server code are not): `go mod tidy` adds one requirement, the `kwoi` binary grows
+by 0.8 MB (62.3 → 63.2 MB, +1.3 %). Storage and handling stay unstructured as decided above.
+
