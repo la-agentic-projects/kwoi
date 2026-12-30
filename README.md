@@ -125,18 +125,29 @@ Details, Argo CD sizing (OOMKilled points, sharding) and deviations: [docs/bench
 
 KWOI fits when one controller manages many clusters through the Kubernetes API.
 
+| Purpose | What it looks like |
+|---|---|
+| Scale-test a multi-cluster control plane | GitOps hubs and platform orchestrators against 1,000+ clusters on one machine |
+| Test your own multi-cluster operators | locally or in CI, including outages, latency and API errors (`kwoi simulate`) |
+| Compare versions, sharding and settings | the same reproducible fleet for every run |
+| Demos and training | thousands of clusters on a laptop, no cloud account |
+
 | Fit | Use case |
 |---|---|
-| ✅ Great | Scaling GitOps hubs such as Argo CD, Flux, or Sveltos in centralized agent mode |
+| ✅ Great | GitOps hubs: Argo CD, Flux, Sveltos in centralized agent mode |
+| ✅ Great | Platform orchestrators: Kratix (simulated clusters as Destinations), Crossplane with provider-kubernetes and provider-helm |
 | ✅ Great | Testing your own multi-cluster operators, locally or in CI |
 | ✅ Great | Comparing versions, sharding and settings under the same load |
 | 🟡 Partial | Capacity planning: calibrate against real control planes first |
-| 🟡 Partial | MultiKueue: worker admission must be simulated |
-| 🟡 Partial | Crossplane: only providers that target Kubernetes clusters |
+| 🟡 Partial | Sveltos local and pull mode: deployment works, in-cluster drift detection does not |
+| ❔ Not tested | MultiKueue, Open Cluster Management (hosted mode), Karmada (push mode) |
 | ❌ Not a fit | Checking whether your application works |
-| ❌ Not a fit | Tools that need agents running inside each cluster |
+| ❌ Not a fit | Tools that need agents running inside each cluster (e.g. Rancher Fleet), Crossplane cloud providers |
 | ❌ Not a fit | Real network, storage or runtime performance |
 | ❌ Not a fit | Single-cluster tests: use kind or KWOK |
+
+Every ✅ has an end-to-end test with the unmodified tool; the tool matrix with test names and
+measurements (Kratix and Crossplane with 1,000 clusters) is in [docs/integrations.md](docs/integrations.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
 
