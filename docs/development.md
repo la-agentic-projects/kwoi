@@ -19,6 +19,12 @@ compatibility check once per push to `main` or pull request, and skips documenta
 changes. `packaging.yaml` dry-runs the release (GoReleaser snapshot, `install.sh`, Homebrew
 cask, Docker image) only when packaging files change, or by hand.
 
+Dependency updates: Dependabot (`.github/dependabot.yml`) opens pull requests every night at
+02:00 Europe/Berlin for Go modules, GitHub Actions and the Dockerfile base images; they run the
+same CI. k8s.io/api, apimachinery and client-go come as one grouped PR with patch bumps only
+(a minor bump changes the emulated Kubernetes version, see the `k8s-version-bump` skill), and
+the golang image keeps the Go minor of `go.mod`.
+
 Releases: only pushing a tag `v*` publishes a version, via `.github/workflows/release.yaml`. GoReleaser builds
 Linux/macOS binaries for amd64 and arm64, publishes a GitHub release with `checksums.txt` and
 commits the Homebrew cask `Casks/kwoi.rb` to `main`.
