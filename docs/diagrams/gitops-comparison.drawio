@@ -1,0 +1,40 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="How each GitOps engine loads the simulated clusters" id="gitops-comparison">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="gitops-comparison-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1372" height="622" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-mgmt" value="kind management cluster" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="90" width="1300" height="460" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-2" value="How each GitOps engine loads the simulated clusters" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1300" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-argo" value="Argo CD application controller&lt;br&gt;ApplicationSets, cluster Secrets" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="150" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-flux" value="Flux helm-controller&lt;br&gt;HelmRelease per cluster and chart" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="290" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-sv" value="Sveltos addon-controller&lt;br&gt;ClusterProfile per chart" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="430" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-kwoi" value="KWOI pod&lt;br&gt;simulated clusters" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="280" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-7" value="watches every resource type,&lt;br&gt;keeps a full live cache" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.2;entryDx=0;entryDy=0;" edge="1" parent="1" source="gitops-comparison-argo" target="gitops-comparison-kwoi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-8" value="Helm install or upgrade&lt;br&gt;at reconcile time" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="gitops-comparison-flux" target="gitops-comparison-kwoi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gitops-comparison-9" value="applies when a profile&lt;br&gt;or cluster changes" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.8;entryDx=0;entryDy=0;" edge="1" parent="1" source="gitops-comparison-sv" target="gitops-comparison-kwoi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

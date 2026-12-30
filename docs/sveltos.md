@@ -149,24 +149,7 @@ pod without a process. The applier supports `--kubeconfig` ("Only required if ou
 so the real applier runs as a pod in the management cluster and uses the simulated cluster as
 its managed cluster:
 
-```mermaid
-flowchart LR
-  subgraph mgmt["kind management cluster"]
-    api["management cluster API<br>SveltosCluster srp-0000N (pullMode: true)<br>ClusterProfile"]
-    addon["addon-controller"]
-    applier["real sveltos-applier pod<br>namespace kwoi-pull<br>--kubeconfig: simulated cluster"]
-    subgraph kwoi["KWOI pod"]
-      subgraph sim["simulated cluster srp-0000N"]
-        secret["Namespace, RBAC, Secret with the<br>management kubeconfig<br>(server kubernetes.default.svc)"]
-        addons["pulled add-ons<br>Namespace, ConfigMap"]
-      end
-    end
-  end
-  addon -- "prepares configuration" --> api
-  applier -- "1 reads its Secret" --> secret
-  applier -- "2 pulls configuration,<br>reports status" --> api
-  applier -- "3 applies add-ons" --> addons
-```
+![Sveltos pull mode: a real sveltos-applier talks to a simulated cluster](diagrams/sveltos-pull-mode.png)
 
 1. `sveltosctl register cluster --namespace=sveltos-pull --cluster=srp-0000N --pullmode`
    (unmodified) creates the SveltosCluster (`spec.pullMode: true`) and prints the registration
@@ -275,40 +258,7 @@ of drift-detection have their own hash and the label `agentgroup.projectsveltos.
 
 State before `grp-00000` was moved to shard-a (see the shard change above):
 
-```mermaid
-flowchart LR
-  subgraph S0["default shard: no annotation"]
-    direction LR
-    c0["addon-controller<br>classifier-manager"] -- starts --> d0["drift-detection<br>c4d17251-0, -1, -2"]
-    d0 -- watches --> k0a["grp 0-19"]
-    d0 -- watches --> k0b["grp 20-29"]
-  end
-  subgraph SA["shard-a"]
-    direction LR
-    ca["addon-controller-shard-a<br>classifier-manager-shard-a"] -- starts --> da["drift-detection<br>dd97918a-0"]
-    da -- watches --> ka["grp 30-39"]
-  end
-  subgraph SB["shard-b"]
-    direction LR
-    cb["addon-controller-shard-b<br>classifier-manager-shard-b"] -- starts --> db["drift-detection<br>0da6724d-0"]
-    db -- watches --> kb["grp 40-49"]
-  end
-  subgraph AG["sveltos-agent groups: per namespace, across shards"]
-    direction TB
-    a0["c4d17251-0: grp 0-9"]
-    a1["c4d17251-1: grp 10-19"]
-    a2["c4d17251-2: grp 20-26 + 30, 32, 34"]
-    a3["c4d17251-3: grp 27-29 + 31, 33, 35-39"]
-    a4["c4d17251-4: grp 40-49"]
-  end
-  k0a -. "watched by" .-> a0
-  k0a -. "watched by" .-> a1
-  k0b -. "watched by" .-> a2
-  k0b -. "watched by" .-> a3
-  ka -. "watched by" .-> a2
-  ka -. "watched by" .-> a3
-  kb -. "watched by" .-> a4
-```
+![Sveltos sharding: drift-detection per shard, sveltos-agent groups per namespace](diagrams/sveltos-sharding.png)
 
 Observed membership (from the group ConfigMaps):
 
@@ -370,47 +320,7 @@ with and without shards (as grouping behavior; see below for RBAC).
   work on simulated clusters registered with `kwoi kubeconfig NAME --routing host` (Sveltos
   rejects a server URL with a path).
 
-```mermaid
-flowchart LR
-  subgraph CTRL["Controllers: shard decides who reconciles"]
-    direction TB
-    cdef["default set<br>addon-controller<br>classifier-manager"]
-    csa["shard-a set<br>addon-controller-shard-a<br>classifier-manager-shard-a"]
-  end
-
-  subgraph NA["namespace group-a = tenant A"]
-    direction LR
-    ka0["ga 0-14 + tenant-x<br>no shard"]
-    ka1["ga 15-19<br>shard-a"]
-    aA["sveltos-agent<br>fa89778b-0, -1, -2"]
-    dA0["drift-detection<br>fa89778b-0, -1"]
-    dA1["drift-detection<br>a8147231-0"]
-  end
-
-  subgraph NB["namespace group-b = tenant B"]
-    direction LR
-    kb0["gb 0-14 + tenant-x<br>no shard"]
-    kb1["gb 15-19<br>shard-a"]
-    aB["sveltos-agent<br>6125ef48-0, -1, -2"]
-    dB0["drift-detection<br>6125ef48-0, -1"]
-    dB1["drift-detection<br>5bbaa8bc-0"]
-  end
-
-  cdef -- reconciles --> ka0
-  cdef -- reconciles --> kb0
-  csa -- reconciles --> ka1
-  csa -- reconciles --> kb1
-
-  ka0 -. "watched by" .-> aA
-  ka1 -. "watched by" .-> aA
-  ka0 -. "watched by" .-> dA0
-  ka1 -. "watched by" .-> dA1
-
-  kb0 -. "watched by" .-> aB
-  kb1 -. "watched by" .-> aB
-  kb0 -. "watched by" .-> dB0
-  kb1 -. "watched by" .-> dB1
-```
+![Namespaces = tenants, shards decide who reconciles](diagrams/sveltos-tenants-shards.png)
 
 Agent pods are drawn inside the namespace they serve; they run in `projectsveltos`. Namespace
 `grouping` from the first run is set up the same way and left out of the diagram.

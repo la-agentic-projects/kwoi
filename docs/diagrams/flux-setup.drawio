@@ -1,0 +1,52 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="Flux CD deploys into a simulated cluster" id="flux-setup">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="flux-setup-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1572" height="722" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-mgmt" value="kind management cluster" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="90" width="1500" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-flux" value="flux-system" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="320" y="140" width="480" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-kwoi" value="KWOI pod" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="290" width="290" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-2" value="Flux CD deploys into a simulated cluster" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1500" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-git" value="Git server&lt;br&gt;smart HTTP" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f5f5f5;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="180" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-src" value="source-controller&lt;br&gt;GitRepository kwoi-repo" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="360" y="180" width="400" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-ctl" value="kustomize-controller, helm-controller&lt;br&gt;Kustomization, HelmRelease" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="360" y="340" width="400" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-sec" value="Secret cluster-00001-kubeconfig&lt;br&gt;key value" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#fff2cc;strokeColor=#d6b656;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="360" y="510" width="400" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-c1" value="simulated cluster&lt;br&gt;cluster-00001" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="338" width="250" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-8" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="flux-setup-git" target="flux-setup-src">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-9" value="artifact" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="flux-setup-src" target="flux-setup-ctl">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-10" value="spec.kubeConfig.secretRef" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="flux-setup-ctl" target="flux-setup-sec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="flux-setup-11" value="apply, health checks&lt;br&gt;kwoi.kwoi-system.svc:6443/clusters/cluster-00001" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="flux-setup-ctl" target="flux-setup-c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,120 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="Namespaces = tenants, shards decide who reconciles" id="sveltos-tenants-shards">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sveltos-tenants-shards-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1552" height="922" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-NA" value="namespace group-a = tenant A" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="540" y="100" width="920" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-NB" value="namespace group-b = tenant B" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="540" y="470" width="920" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-CTRL" value="Controllers: shard decides&lt;br&gt;who reconciles" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="90" width="380" height="710" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-2" value="Namespaces = tenants, shards decide who reconciles" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1480" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-cdef" value="default set&lt;br&gt;addon-controller&lt;br&gt;classifier-manager" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="220" width="320" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-csa" value="shard-a set&lt;br&gt;addon-controller-shard-a&lt;br&gt;classifier-manager-shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="560" width="320" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-ka0" value="ga 0-14 + tenant-x&lt;br&gt;no shard" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="580" y="170" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-ka1" value="ga 15-19&lt;br&gt;shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="580" y="320" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-aA" value="sveltos-agent&lt;br&gt;fa89778b-0, -1, -2" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="150" width="280" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-dA0" value="drift-detection&lt;br&gt;fa89778b-0, -1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="240" width="280" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-dA1" value="drift-detection&lt;br&gt;a8147231-0" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="330" width="280" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-kb0" value="gb 0-14 + tenant-x&lt;br&gt;no shard" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="580" y="540" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-kb1" value="gb 15-19&lt;br&gt;shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="580" y="690" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-aB" value="sveltos-agent&lt;br&gt;6125ef48-0, -1, -2" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="520" width="280" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-dB0" value="drift-detection&lt;br&gt;6125ef48-0, -1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="610" width="280" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-dB1" value="drift-detection&lt;br&gt;5bbaa8bc-0" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="700" width="280" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-27" value="──&amp;gt;  reconciles     - - -&amp;gt;  watched by" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="540" y="820" width="600" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-10" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-ka0" target="sveltos-tenants-shards-aA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-11" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-ka1" target="sveltos-tenants-shards-aA">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="990" y="341" />
+              <mxPoint x="990" y="198" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-12" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-ka0" target="sveltos-tenants-shards-dA0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-13" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-ka1" target="sveltos-tenants-shards-dA1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-19" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-kb0" target="sveltos-tenants-shards-aB">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-20" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-kb1" target="sveltos-tenants-shards-aB">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="990" y="711" />
+              <mxPoint x="990" y="568" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-21" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-kb0" target="sveltos-tenants-shards-dB0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-22" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-kb1" target="sveltos-tenants-shards-dB1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-23" value="reconciles" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-cdef" target="sveltos-tenants-shards-ka0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-24" value="reconciles" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-cdef" target="sveltos-tenants-shards-kb0">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="430" y="290" />
+              <mxPoint x="430" y="575" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-25" value="reconciles" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-csa" target="sveltos-tenants-shards-ka1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="590" />
+              <mxPoint x="490" y="355" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-tenants-shards-26" value="reconciles" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-tenants-shards-csa" target="sveltos-tenants-shards-kb1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

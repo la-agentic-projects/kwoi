@@ -1,0 +1,92 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="Simulated pod lifecycle" id="pod-lifecycle">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="pod-lifecycle-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1832" height="747" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-2" value="Simulated pod lifecycle" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1760" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-start" value="" style="ellipse;aspect=fixed;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#000000;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="0" y="215" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-U" value="Pending, unscheduled" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#fff2cc;strokeColor=#d6b656;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="120" y="195" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-S" value="Pending, scheduled" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#fff2cc;strokeColor=#d6b656;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="560" y="195" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-R" value="Running, not ready" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="195" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-Y" value="Running, Ready" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="195" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-C" value="CrashLoopBackOff" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f8cecc;strokeColor=#b85450;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="445" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-F" value="Failed" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f8cecc;strokeColor=#b85450;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="560" y="605" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-OK" value="Succeeded" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="445" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-end" value="" style="ellipse;shape=doubleEllipse;aspect=fixed;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffffff;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1710" y="465" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-12" value="created" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="pod-lifecycle-start" target="pod-lifecycle-U">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-13" value="schedulingDelay,&lt;br&gt;a node fits" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="pod-lifecycle-U" target="pod-lifecycle-S">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-14" value="no node fits (Unschedulable)" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pod-lifecycle-U" target="pod-lifecycle-U">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="192" y="120" />
+              <mxPoint x="288" y="120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pod-lifecycle-15" value="podStartupDelay" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="pod-lifecycle-S" target="pod-lifecycle-R">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-16" value="simulated failure, restartPolicy&lt;br&gt;Always or OnFailure" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="pod-lifecycle-S" target="pod-lifecycle-C">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-17" value="simulated failure,&lt;br&gt;restartPolicy Never" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.4;exitY=1;exitDx=0;exitDy=0;entryX=0.4;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pod-lifecycle-S" target="pod-lifecycle-F">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-18" value="back-off 10 s x 2^restarts,&lt;br&gt;max 5 min" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="pod-lifecycle-C" target="pod-lifecycle-R">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-19" value="fails again" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="pod-lifecycle-C" target="pod-lifecycle-C">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1072" y="590" />
+              <mxPoint x="1168" y="590" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pod-lifecycle-20" value="readinessDelay" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="pod-lifecycle-R" target="pod-lifecycle-Y">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-21" value="pod of a Job,&lt;br&gt;jobPodDuration" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="pod-lifecycle-Y" target="pod-lifecycle-OK">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-22" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pod-lifecycle-Y" target="pod-lifecycle-end">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-23" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="pod-lifecycle-OK" target="pod-lifecycle-end">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pod-lifecycle-24" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="pod-lifecycle-F" target="pod-lifecycle-end">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

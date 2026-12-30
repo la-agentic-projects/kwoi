@@ -137,20 +137,7 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 Argo CD, Flux and the Sveltos Addon Controller manage simulated clusters unmodified, each one
 registered like a real cluster with its own kubeconfig:
 
-```mermaid
-flowchart LR
-  subgraph kind["kind management cluster"]
-    direction LR
-    engine["GitOps engine<br>Argo CD, Flux or Sveltos"]
-    subgraph kwoi["KWOI pod"]
-      direction TB
-      c1["cluster-00000"]
-      c2["cluster-00001"]
-      cn["… cluster-N"]
-    end
-  end
-  engine -- "one kubeconfig per cluster<br>kwoi.kwoi-system.svc:6443/clusters/NAME" --> kwoi
-```
+![Benchmark setup: a GitOps engine manages simulated clusters](docs/diagrams/readme-gitops-setup.png)
 
 With KWOI and Argo CD running in a kind cluster ([setup](docs/gitops.md#setup)), create
 clusters and add them to Argo CD:
@@ -168,31 +155,7 @@ Flux, Sveltos and the full setup: [docs/gitops.md](docs/gitops.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-how-it-works.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-how-it-works.png#gh-dark-mode-only" width="32" align="top" alt=""> How it works
 
-```mermaid
-flowchart TB
-    clients["kubectl · client-go · Argo CD · Sveltos Addon Controller"]
-
-    subgraph kwoi["KWOI process"]
-        direction TB
-        api["<b>Shared API server</b><br/>one HTTPS listener<br/>discovery · OpenAPI · CRUD · PATCH · WATCH"]
-
-        subgraph stores["Per-cluster in-memory stores"]
-            direction LR
-            a["cluster-a<br/>objects · RVs · watches"]
-            b["cluster-b<br/>objects · RVs · watches"]
-            n["cluster-n<br/>objects · RVs · watches"]
-        end
-
-        engine["<b>One shared simulation engine</b><br/>scheduler · pods · ReplicaSets · Deployments · GC"]
-    end
-
-    clients -- "HTTPS /clusters/&lt;name&gt;/api/...<br/>per-cluster bearer token" --> api
-    api -- "routes by cluster" --> stores
-    stores -- "change hooks" --> engine
-    engine -- "status updates" --> stores
-    stores -. "watch events" .-> api
-    api -. "watch streams" .-> clients
-```
+![KWOI: shared API server, per-cluster stores, one simulation engine](docs/diagrams/readme-overview.png)
 
 All clusters share one API server and one simulation engine. Pods, Deployments, Jobs,
 DaemonSets and StatefulSets move through realistic status transitions, and idle clusters cost

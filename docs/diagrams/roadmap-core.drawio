@@ -1,0 +1,91 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="Core milestones: task dependencies" id="roadmap-core">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="roadmap-core-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1472" height="926" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-2" value="Core milestones: task dependencies" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1400" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t00" value="00 research" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="490" y="100" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t01" value="01 vertical slice" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="490" y="210" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t02" value="02 cluster registry" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="170" y="330" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t03" value="03 storage" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="490" y="330" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t04" value="04 API semantics" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="810" y="330" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t05" value="05 watch engine" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="490" y="450" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t06" value="06 workload simulation" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="490" y="560" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t07" value="07 Argo CD integration" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="250" y="680" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t08" value="08 scale testing" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="730" y="680" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t09" value="09 optimization" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="730" y="800" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-t10" value="10 delivery" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#fff2cc;strokeColor=#d6b656;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="680" width="220" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-14" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t00" target="roadmap-core-t01">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-15" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t01" target="roadmap-core-t02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-16" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t02" target="roadmap-core-t05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-17" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t01" target="roadmap-core-t03">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-18" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t03" target="roadmap-core-t05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-19" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t01" target="roadmap-core-t04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-20" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t04" target="roadmap-core-t05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-21" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t05" target="roadmap-core-t06">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-22" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t06" target="roadmap-core-t07">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-23" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t06" target="roadmap-core-t08">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-24" value="GitOps benchmark stages" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t07" target="roadmap-core-t08">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-25" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t08" target="roadmap-core-t09">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-26" value="starts after 01" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t01" target="roadmap-core-t10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap-core-27" value="finalized&lt;br&gt;after 08" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="roadmap-core-t08" target="roadmap-core-t10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

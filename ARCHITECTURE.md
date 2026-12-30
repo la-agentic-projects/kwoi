@@ -7,32 +7,7 @@ rejected alternatives: docs/adr/. API coverage: docs/compatibility.md.
 
 One process (`kwoi serve`) hosts every simulated cluster:
 
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
-flowchart TB
-  clients["kubectl · client-go · Argo CD · Flux · Sveltos"]
-  clients -- "HTTPS (HTTP/2), path /clusters/NAME/…<br>bearer token per cluster" --> srv
-
-  subgraph proc["kwoi serve: one process for all clusters"]
-    srv["internal/apiserver<br>Server.ServeHTTP"]
-    srv --> cl["/clusters/NAME/…<br>serveCluster: lookup → availability → token auth → route"]
-    srv --> admin["/kwoi/v1/… admin API (admin token)<br>cluster lifecycle, kubeconfig, credentials, stats"]
-    srv --> metrics["/metrics<br>Prometheus, aggregate labels only"]
-    srv --> pprof["/debug/pprof/<br>optional: --pprof, admin token"]
-
-    cl --> health["/version /healthz /livez /readyz<br>unauthenticated"]
-    cl --> disc["discovery /api /apis, legacy + aggregated v2<br>/openapi/v2 (JSON + protobuf), /openapi/v3<br>pre-encoded, shared by all clusters"]
-    cl --> authz["authorization.k8s.io self reviews<br>always allowed"]
-    cl --> res["resources: get · list · watch · create · update · patch · delete · deletecollection<br>subresources status, scale, log, binding, eviction, namespaces/finalize"]
-    cl -. "lookup" .-> ids["internal/cluster.Registry<br>identities: name, UID, token, config, store"]
-    admin --> ids
-
-    res --> reg["internal/registry: object semantics shared by API handlers and controllers<br>metadata, defaulting, validation subset, generation, status subresource, no-op detection,<br>optimistic concurrency (GuaranteedUpdate), finalizers, graceful pod deletion,<br>propagation, server-side apply via the apimachinery field manager (ADR 0007)"]
-    reg --> store["internal/storage/memory.ClusterStore, one per cluster<br>lock · RV counter · tables[resource][namespace][name] · owner-UID index<br>bounded event ring (count + age) · watchers per resource"]
-    store -- "hook under lock: enqueue only" --> eng["internal/simulation.Engine<br>ONE shared delaying work queue + fixed worker pool<br>pod lifecycle + scheduler · ReplicaSet · Deployment · Job · DaemonSet · StatefulSet<br>node pool/status · namespace · GC · lifecycle rules"]
-    eng -- "writes through the registry" --> reg
-  end
-```
+![KWOI architecture: one process serves every simulated cluster](docs/diagrams/architecture.png)
 
 `internal/cluster.Registry` owns cluster identities (name, UID, token, config, store).
 `internal/app` wires everything; `cmd/kwoi` is the CLI. `internal/resources` holds the catalog

@@ -19,38 +19,7 @@ Manifests: [examples/sveltos/multitenancy/](../examples/sveltos/multitenancy/).
 
 ## Setup
 
-```mermaid
-flowchart LR
-  subgraph mgmt["kind kwoi-mt: management cluster, audit log on"]
-    direction TB
-    subgraph sv["namespace projectsveltos"]
-      ctrl["Sveltos controllers<br>default set + shard-a set"]
-      agents["grouped sveltos-agents and<br>drift-detection, 5 clusters each"]
-    end
-    subgraph ta["namespace tenant-a"]
-      saa["ServiceAccount admin<br>Role: profiles, configmaps"]
-      ka["10 SveltosClusters ta-*<br>KWOI, 5-9 in shard-a"]
-    end
-    subgraph tb["namespace tenant-b"]
-      sab["ServiceAccount admin"]
-      kb["10 SveltosClusters tb-*<br>KWOI, 5-9 in shard-a"]
-      rb["SveltosCluster real-b<br>shard-a"]
-    end
-    subgraph pf["namespace platform"]
-      sh["SveltosCluster shared<br>shard-a"]
-      rr["RoleRequests<br>ClusterProfile for namespaces"]
-    end
-    vap["ValidatingAdmissionPolicy<br>tenant profiles need own SA labels"]
-    kwoi["KWOI pod"]
-  end
-  realb["kind kwoi-mt-b<br>owned by tenant-b"]
-  shared["kind kwoi-mt-shared<br>namespaces tenant-a, tenant-b"]
-
-  ka --> kwoi
-  kb --> kwoi
-  rb --> realb
-  sh --> shared
-```
+![Sveltos multi-tenancy test setup](diagrams/sveltos-mt-setup.png)
 
 | Part | Purpose |
 |---|---|
@@ -119,21 +88,7 @@ not the tenant credentials: they observe a cluster with the platform's rights.
 
 ## How it all fits together
 
-```mermaid
-flowchart TB
-  T["tenant-a admin<br>own ServiceAccount token"]
-  API["management kube-apiserver<br>RBAC + ValidatingAdmissionPolicy"]
-  T -->|"1 create Profile in tenant-a<br>or labeled ClusterProfile"| API
-  API --> SEL{"2 cluster selection<br>Profile: own namespace only"}
-  SEL -->|"no shard annotation"| AC0["addon-controller<br>default set"]
-  SEL -->|"annotation shard-a"| ACA["addon-controller-shard-a<br>created by shard-controller"]
-  AC0 & ACA -->|"3 read policyRefs<br>as tenant-a:admin"| CM["ConfigMaps in tenant-a<br>403 for tenant-b"]
-  AC0 & ACA -->|"4 tenant credentials<br>Secret sveltos-hash"| CRED["RoleRequest result<br>written by access-manager"]
-  CRED -->|"5 deploy as tenant-a--admin<br>RBAC of the managed cluster"| MC["managed cluster"]
-  DD["drift-detection group<br>per namespace + shard"] -->|"6 watch deployed resources<br>platform kubeconfig"| MC
-  DD -->|"7 drift: ResourceSummary"| ACA
-  AG["sveltos-agent group<br>per namespace"] -->|"classify, health, events<br>platform kubeconfig"| MC
-```
+![Sveltos multi-tenancy: request flow of a tenant](diagrams/sveltos-mt-flow.png)
 
 1. The tenant admin can only create what RBAC and the admission policy allow: Profiles in its
    namespace, ClusterProfiles only with its own ServiceAccount labels.

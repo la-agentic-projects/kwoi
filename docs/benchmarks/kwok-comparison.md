@@ -6,30 +6,7 @@ Argo CD and ApplicationSets deploying the same charts. The difference is the spo
 clusters: KWOK runs a real kube-apiserver and etcd per cluster, KWOI simulates all
 clusters in one process.
 
-```mermaid
-flowchart LR
-  subgraph kwokside["KWOK"]
-    direction TB
-    argo1["Argo CD"]
-    k1["cluster 1<br>kube-apiserver + etcd"]
-    k2["cluster 2<br>kube-apiserver + etcd"]
-    kn["cluster N<br>kube-apiserver + etcd"]
-    argo1 --> k1 & k2 & kn
-  end
-  subgraph kwoiside["KWOI"]
-    direction TB
-    argo2["Argo CD"]
-    subgraph proc["one KWOI process"]
-      api["shared API server"]
-      st["in-memory store per cluster<br>cluster 1 … N"]
-      eng["one simulation engine"]
-    end
-    argo2 --> api
-    api --> st
-    eng --> st
-  end
-  kwokside ~~~ kwoiside
-```
+![KWOK vs. KWOI: what runs per simulated cluster](../diagrams/kwok-comparison.png)
 
 Measured with the infrastructure stack: KWOK ~950 MiB per cluster, KWOI ~7 MiB live heap per
 cluster (details below).

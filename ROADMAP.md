@@ -18,18 +18,7 @@ Status lives in PROGRESS.md (not here).
 
 ## Task dependency graph
 
-```mermaid
-flowchart TD
-  t00["00 research"] --> t01["01 vertical slice"]
-  t01 --> t02["02 cluster registry"] & t03["03 storage"] & t04["04 API semantics"]
-  t02 & t03 & t04 --> t05["05 watch engine"]
-  t05 --> t06["06 workload simulation"]
-  t06 --> t07["07 Argo CD integration"] & t08["08 scale testing"]
-  t07 -- "GitOps benchmark stages" --> t08
-  t08 --> t09["09 optimization"]
-  t01 -. "starts after 01" .-> t10["10 delivery"]
-  t08 -. "finalized after 08" .-> t10
-```
+![Core milestones: task dependencies](docs/diagrams/roadmap-core.png)
 
 Eligibility rule: a task is eligible when all upstream tasks are complete (or explicitly
 marked "sufficient for downstream" in PROGRESS.md).
@@ -60,21 +49,4 @@ disruption, 16 scenario CLI, 17 node/workload failures, 25 Job simulation, 26 Da
 | done | 29 Leave KWOK-managed nodes to KWOK | 24, 20 | ADR 0021, docs/hybrid.md |
 | done | 30 kine-compatible deletes (etcd profile) | 23, 24 | ADR 0023 |
 
-```mermaid
-flowchart LR
-  t11["11 Sveltos scale"] --> t18["18 Sveltos policyRefs"]
-  t07["07 Argo CD"] --> t19["19 Flux CD"]
-  t02["02 cluster registry"] & t04["04 API semantics"] --> t14["14 API fault injection"]
-  t14 --> t15["15 watch disruption"] --> t16["16 scenario CLI"] --> t17["17 node/workload failures"]
-  t06["06 workload simulation"] --> t17
-  t06 --> t20["20 lifecycle rules"]
-  t06 --> t25["25 Job"] & t27["27 StatefulSet"]
-  t06 & t17 --> t26["26 DaemonSet"]
-  t03["03 storage"] & t05["05 watch engine"] & t08["08 scale testing"] --> t23["23 etcd profile"]
-  t20 & t23 --> t24["24 hybrid profiles"]
-  t01["01 vertical slice"] & t02 --> t21["21 hostname routing"]
-  t03 & t09["09 optimization"] --> t22["22 storage compression"]
-  t24 --> t28["28 external scheduler"] & t29["29 KWOK-managed nodes"] & t30["30 kine deletes"]
-  t20 --> t29
-  t23 --> t30
-```
+![Extension tasks: dependencies on core milestones](docs/diagrams/roadmap-extensions.png)

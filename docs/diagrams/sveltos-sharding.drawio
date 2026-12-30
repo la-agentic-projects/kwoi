@@ -1,0 +1,118 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="Sveltos sharding: drift-detection per shard, sveltos-agent groups per namespace" id="sveltos-sharding">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sveltos-sharding-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1632" height="872" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-AG" value="sveltos-agent groups:&lt;br&gt;per namespace, across shards" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="90" width="420" height="660" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-S0" value="default shard: no annotation" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="90" width="1000" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-SA" value="shard-a" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="380" width="1000" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-SB" value="shard-b" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="580" width="1000" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-2" value="Sveltos sharding: drift-detection per shard, sveltos-agent groups per namespace" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1560" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-c0" value="addon-controller&lt;br&gt;classifier-manager" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="195.0" width="320" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-d0" value="drift-detection&lt;br&gt;c4d17251-0, -1, -2" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="450" y="195.0" width="260" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-k0a" value="grp 0-19" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f5f5f5;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="800" y="140" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-k0b" value="grp 20-29" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f5f5f5;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="800" y="250" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-ca" value="addon-controller-shard-a&lt;br&gt;classifier-manager-shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="440.0" width="320" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-da" value="drift-detection&lt;br&gt;dd97918a-0" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="450" y="440.0" width="260" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-ka" value="grp 30-39" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f5f5f5;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="800" y="452.0" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-cb" value="addon-controller-shard-b&lt;br&gt;classifier-manager-shard-b" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="640.0" width="320" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-db" value="drift-detection&lt;br&gt;0da6724d-0" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="450" y="640.0" width="260" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-kb" value="grp 40-49" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f5f5f5;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="800" y="652.0" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-a0" value="c4d17251-0: grp 0-9" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="160" width="380" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-a1" value="c4d17251-1: grp 10-19" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="250" width="380" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-a2" value="c4d17251-2: grp 20-26 + 30, 32, 34" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="400" width="380" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-a3" value="c4d17251-3: grp 27-29 + 31, 33, 35-39" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="490" width="380" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-a4" value="c4d17251-4: grp 40-49" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="640" width="380" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-32" value="- - -&amp;gt;  watched by" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="770" width="300" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-5" value="starts" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="sveltos-sharding-c0" target="sveltos-sharding-d0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-7" value="watches" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-d0" target="sveltos-sharding-k0a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-9" value="watches" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-d0" target="sveltos-sharding-k0b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-12" value="starts" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="sveltos-sharding-ca" target="sveltos-sharding-da">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-14" value="watches" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-da" target="sveltos-sharding-ka">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-17" value="starts" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="sveltos-sharding-cb" target="sveltos-sharding-db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-19" value="watches" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-db" target="sveltos-sharding-kb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-25" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-k0a" target="sveltos-sharding-a0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-26" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-k0a" target="sveltos-sharding-a1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-27" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-k0b" target="sveltos-sharding-a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-28" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-k0b" target="sveltos-sharding-a3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-29" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-ka" target="sveltos-sharding-a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-30" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-ka" target="sveltos-sharding-a3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-sharding-31" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;dashed=1;dashPattern=8 6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-sharding-kb" target="sveltos-sharding-a4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,88 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="Sveltos multi-tenancy test setup" id="sveltos-mt-setup">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sveltos-mt-setup-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1572" height="982" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-mgmt" value="kind kwoi-mt: management cluster, audit log on" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="90" width="1100" height="820" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-sv" value="namespace projectsveltos" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="140" width="720" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-ta" value="namespace tenant-a" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="310" width="720" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-tb" value="namespace tenant-b" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="480" width="720" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-pf" value="namespace platform" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;dashed=1;strokeWidth=2;fillColor=none;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="650" width="720" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-2" value="Sveltos multi-tenancy test setup" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1500" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-ctrl" value="Sveltos controllers&lt;br&gt;default set + shard-a set" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="50" y="185" width="330" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-agents" value="grouped sveltos-agents and&lt;br&gt;drift-detection, 5 clusters each" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="400" y="185" width="330" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-saa" value="ServiceAccount admin&lt;br&gt;Role: profiles, configmaps" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="50" y="355" width="330" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-ka" value="10 SveltosClusters ta-*&lt;br&gt;KWOI, 5-9 in shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="400" y="355" width="330" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-sab" value="ServiceAccount admin" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="50" y="525" width="213" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-rb" value="SveltosCluster real-b&lt;br&gt;shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="283" y="525" width="213" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-kb" value="10 SveltosClusters tb-*&lt;br&gt;KWOI, 5-9 in shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="516" y="525" width="214" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-rr" value="RoleRequests&lt;br&gt;ClusterProfile for namespaces" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="50" y="695" width="330" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-sh" value="SveltosCluster shared&lt;br&gt;shard-a" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="400" y="695" width="330" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-vap" value="ValidatingAdmissionPolicy&lt;br&gt;tenant profiles need own SA labels" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f8cecc;strokeColor=#b85450;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="815" width="720" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-kwoi" value="KWOI pod" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#fff2cc;strokeColor=#d6b656;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="830" y="420" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-realb" value="kind kwoi-mt-b&lt;br&gt;owned by tenant-b" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="570" width="300" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-shared" value="kind kwoi-mt-shared&lt;br&gt;namespaces tenant-a, tenant-b" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="695" width="300" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-16" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-setup-ka" target="sveltos-mt-setup-kwoi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-17" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-setup-kb" target="sveltos-mt-setup-kwoi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-18" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-setup-rb" target="sveltos-mt-setup-realb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="389" y="635" />
+              <mxPoint x="1140" y="635" />
+              <mxPoint x="1140" y="607" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-mt-setup-19" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-setup-sh" target="sveltos-mt-setup-shared">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

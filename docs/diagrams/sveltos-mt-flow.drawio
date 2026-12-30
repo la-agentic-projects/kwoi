@@ -1,0 +1,97 @@
+<mxfile host="Electron" agent="kwoi diagram generator">
+  <diagram name="Sveltos multi-tenancy: request flow of a tenant" id="sveltos-mt-flow">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sveltos-mt-flow-card" value="" style="rounded=1;absoluteArcSize=1;arcSize=80;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d7de;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="-36" y="-36" width="1712" height="1202" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-2" value="Sveltos multi-tenancy: request flow of a tenant" style="text;html=1;strokeColor=#3700CC;fillColor=#6a00ff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=24;fontStyle=1;fontFamily=Comic Sans MS;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1640" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-T" value="tenant-a admin&lt;br&gt;own ServiceAccount token" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="640" y="100" width="360" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-API" value="management kube-apiserver&lt;br&gt;RBAC + ValidatingAdmissionPolicy" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#dae8fc;strokeColor=#6c8ebf;fontFamily=Comic Sans MS;fontStyle=1;fontSize=15;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="620" y="260" width="400" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-SEL" value="2 cluster selection&lt;br&gt;Profile: own namespace only" style="rhombus;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#fff2cc;strokeColor=#d6b656;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="640" y="400" width="360" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-AC0" value="addon-controller&lt;br&gt;default set" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="240" y="620" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-ACA" value="addon-controller-shard-a&lt;br&gt;created by shard-controller" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#ffe6cc;strokeColor=#d79b00;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="980" y="620" width="360" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-CM" value="ConfigMaps in tenant-a&lt;br&gt;403 for tenant-b" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="200" y="840" width="360" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-CRED" value="RoleRequest result&lt;br&gt;written by access-manager" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#e1d5e7;strokeColor=#9673a6;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="800" y="840" width="380" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-MC" value="managed cluster" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f8cecc;strokeColor=#b85450;fontFamily=Comic Sans MS;fontStyle=1;fontSize=16;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="800" y="1060" width="380" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-DD" value="drift-detection group&lt;br&gt;per namespace + shard" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f5f5f5;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="840" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-AG" value="sveltos-agent group&lt;br&gt;per namespace" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;fillColor=#f5f5f5;strokeColor=#666666;fontFamily=Comic Sans MS;fontStyle=1;fontSize=14;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="200" y="1060" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-5" value="1 create Profile in tenant-a&lt;br&gt;or labeled ClusterProfile" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="sveltos-mt-flow-T" target="sveltos-mt-flow-API">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-7" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="sveltos-mt-flow-API" target="sveltos-mt-flow-SEL">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-10" value="no shard annotation" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-SEL" target="sveltos-mt-flow-AC0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-11" value="annotation shard-a" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-SEL" target="sveltos-mt-flow-ACA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-14" value="3 read policyRefs&lt;br&gt;as tenant-a:admin" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.4;exitY=1;exitDx=0;exitDy=0;entryX=0.45;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-AC0" target="sveltos-mt-flow-CM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-15" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.85;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-ACA" target="sveltos-mt-flow-CM">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1052" y="760" />
+              <mxPoint x="506" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-16" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-AC0" target="sveltos-mt-flow-CRED">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="496" y="790" />
+              <mxPoint x="914" y="790" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-17" value="4 tenant credentials&lt;br&gt;Secret sveltos-hash" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.85;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-ACA" target="sveltos-mt-flow-CRED">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1160" y="800" />
+              <mxPoint x="1123" y="800" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-19" value="5 deploy as tenant-a--admin&lt;br&gt;RBAC of the managed cluster" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;" edge="1" parent="1" source="sveltos-mt-flow-CRED" target="sveltos-mt-flow-MC">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-21" value="6 watch deployed resources&lt;br&gt;platform kubeconfig" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-DD" target="sveltos-mt-flow-MC">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-22" value="7 drift: ResourceSummary" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-DD" target="sveltos-mt-flow-ACA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sveltos-mt-flow-24" value="classify, health, events&lt;br&gt;platform kubeconfig" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;sketch=1;curveFitting=1;jiggle=2;strokeWidth=2;strokeColor=#000000;fontFamily=Comic Sans MS;fontStyle=1;fontSize=13;labelBackgroundColor=#ffffff;endArrow=classic;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="sveltos-mt-flow-AG" target="sveltos-mt-flow-MC">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
