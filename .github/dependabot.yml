@@ -3,6 +3,9 @@
 # KWOI-specific rules (see .agents/skills/dep-updates/SKILL.md):
 # - k8s.io/api, apimachinery and client-go move in lockstep: one grouped PR, patch bumps only.
 #   A minor bump changes the emulated Kubernetes version and needs the k8s-version-bump skill.
+# - kube-openapi, structured-merge-diff, sigs.k8s.io/json, gnostic-models and json-patch.v4
+#   follow what client-go/apimachinery require: no own updates (security fixes come through
+#   Dependabot security updates and are reviewed by hand).
 # - The Go version follows go.mod: Dependabot does not bump the golang base image's minor.
 version: 2
 updates:
@@ -29,6 +32,11 @@ updates:
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: k8s.io/client-go
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: k8s.io/kube-openapi
+      - dependency-name: sigs.k8s.io/structured-merge-diff/*
+      - dependency-name: sigs.k8s.io/json
+      - dependency-name: github.com/google/gnostic-models
+      - dependency-name: gopkg.in/evanphx/json-patch.v4
 
   - package-ecosystem: github-actions
     directory: /

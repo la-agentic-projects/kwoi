@@ -35,7 +35,7 @@ the `golang:` base image in `Dockerfile` together).
 ## KWOI-specific rules
 
 - **Dependabot** (`.github/dependabot.yml`) opens nightly PRs that follow these rules (k8s.io
-  core grouped, patch only; no golang minor). Review them like a manual bump: supply-chain review
+  core grouped, patch only; modules that follow client-go ignored; no golang minor). Review them like a manual bump: supply-chain review
   and the validation below; a k8s.io minor stays a `k8s-version-bump` task.
 
 - **k8s.io lockstep.** `k8s.io/api`, `k8s.io/apimachinery`, `k8s.io/client-go` must have the
