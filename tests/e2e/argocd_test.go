@@ -905,7 +905,9 @@ func containerUsage(t *testing.T) map[string]Usage {
 	_ = json.Unmarshal(raw, &sum)
 	out := map[string]Usage{}
 	for _, p := range sum.Pods {
-		if p.PodRef.Namespace != "argocd" && p.PodRef.Namespace != "kwoi-system" && p.PodRef.Namespace != "projectsveltos" && p.PodRef.Namespace != "flux-system" {
+		switch p.PodRef.Namespace {
+		case "argocd", "kwoi-system", "projectsveltos", "flux-system", "kwoi-pull": // kwoi-pull: Sveltos pull-mode appliers
+		default:
 			continue
 		}
 		for _, c := range p.Containers {

@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# Maximal Argo CD and Flux tests (docs/benchmarks/gitops-max.md), the counterparts of
-# scripts/sveltos-max.sh: how many simulated clusters one machine can manage when the tool installs
-# podinfo via Helm into every cluster and corrects drift. Same kind node ("kwoi-max", maxPods 2000),
-# same stages, same pass criteria and machine guard as the Sveltos test.
+# Maximal GitOps tests with one method for Argo CD, Flux and Sveltos (docs/benchmarks/gitops-max.md,
+# argocd-max.md, flux-max.md, sveltos-max.md): how many simulated clusters one machine can manage
+# when the tool installs podinfo via Helm into every cluster and corrects drift. One kind node
+# ("kwoi-max", maxPods 2000), same stages, pass criteria and machine guard for every tool
+# (tests/e2e/gitops_max_test.go).
 #
-#   scripts/gitops-max.sh argocd setup | flux setup
+#   scripts/gitops-max.sh argocd setup | flux setup | sveltos setup
 #   scripts/gitops-max.sh argocd stage 100 500 1000 ...   # one go test per total cluster count, stops at the first failure
 #   scripts/gitops-max.sh down
 #
+# sveltos setup uses scripts/sveltos-max.sh setup (needs SVELTOS_LICENSE_FILE for agent grouping;
+# defaults here: SVM_GROUP_SIZE 100, SVM_AGENT 0, i.e. grouped drift detection without sveltos-agent).
+# Further Sveltos variants: SVM_AGENT_MODE=local (agents in the managed clusters; run the stages
+# with GM_DRIFT=0, drift correction cannot work there in KWOI), SVM_PULL=1 (pull mode, a real
+# sveltos-applier per cluster, scripts/sveltos-pull-register.sh). GM_VARIANT labels the results.
+#
 # Env: GM_SHARDS (1): Argo CD application controller replicas (clusters pinned round-robin through
 #      the cluster Secret's shard field) or Flux helm-controller instances (default instance plus
-#      GM_SHARDS-1 shards selected by the sharding.fluxcd.io/key label);
+#      GM_SHARDS-1 shards selected by the sharding.fluxcd.io/key label) or Sveltos controller
+#      instances (default plus GM_SHARDS-1 shards through the sharding.projectsveltos.io/key annotation);
 #      GM_ARGO_TUNE (0; 1: examples/argocd/scale-tuning.yaml: resource.inclusions and more processors);
 #      FLM_INTERVAL (5m): HelmRelease interval, Flux corrects drift at the next reconcile;
 #      FLUX_CONCURRENT (upstream 4): --concurrent of helm-controller;
@@ -103,11 +111,12 @@ json.dump(d, sys.stdout)' "$i" | $K apply -f -
 stage() {
   local tool=$1; shift
   local test
-  case "$tool" in argocd) test=TestArgoCDMax ;; flux) test=TestFluxMax ;; *) echo "tool: argocd|flux"; exit 2 ;; esac
+  case "$tool" in argocd) test=TestArgoCDMax ;; flux) test=TestFluxMax ;; sveltos) test=TestSveltosGitOpsMax ;; *) echo "tool: argocd|flux|sveltos"; exit 2 ;; esac
   mkdir -p "$DIR/logs"
   for n in "$@"; do
     echo "=== $tool stage: $n clusters"
     if ! KWOI_E2E=1 KWOI_DATA_DIR="$DIR/data" KWOI_E2E_CONTEXT="kind-$MGMT" GM_TOTAL="$n" GM_SHARDS="${GM_SHARDS:-1}" \
+      SVM_GROUP_SIZE="${SVM_GROUP_SIZE:-100}" SVM_AGENT="${SVM_AGENT:-0}" KWOI_E2E_PORT="$PORT" \
       go test -count=1 -timeout 300m -v -run "^$test\$" ./tests/e2e/ >"$DIR/logs/$tool-stage-$n.log" 2>&1; then
       tail -20 "$DIR/logs/$tool-stage-$n.log"
       echo "stage $n failed; larger stages skipped"
@@ -125,7 +134,8 @@ down() {
 case "${1:-}/${2:-}" in
   argocd/setup) setup_argocd ;;
   flux/setup) setup_flux ;;
-  argocd/stage | flux/stage) t=$1; shift 2; stage "$t" "$@" ;;
+  sveltos/setup) SVM_GROUP_SIZE=${SVM_GROUP_SIZE:-100} SVM_AGENT=${SVM_AGENT:-0} scripts/sveltos-max.sh setup ;;
+  argocd/stage | flux/stage | sveltos/stage) t=$1; shift 2; stage "$t" "$@" ;;
   down/*) down ;;
-  *) echo "usage: $0 argocd|flux setup | argocd|flux stage N... | down"; exit 2 ;;
+  *) echo "usage: $0 argocd|flux|sveltos setup | argocd|flux|sveltos stage N... | down"; exit 2 ;;
 esac

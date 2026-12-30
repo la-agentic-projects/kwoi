@@ -22,7 +22,7 @@ import (
 	"kwoi.dev/kwoi/internal/apiserver"
 )
 
-// Maximal Sveltos test (scripts/sveltos-max.sh, docs/benchmarks/sveltos-max.md).
+// Sveltos agent-grouping study (scripts/sveltos-max.sh stage, docs/benchmarks/sveltos-agent-grouping.md).
 const (
 	maxNS      = "sveltos-max"
 	maxProfile = "podinfo"

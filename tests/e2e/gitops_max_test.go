@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -22,8 +24,8 @@ import (
 	"kwoi.dev/kwoi/internal/argocd"
 )
 
-// Maximal Argo CD and Flux tests (scripts/gitops-max.sh, docs/benchmarks/gitops-max.md), the
-// counterparts of TestSveltosMax: the same application (podinfo 7.1.0 via Helm, 2 replicas), the
+// Maximal GitOps tests for Argo CD, Flux and Sveltos (scripts/gitops-max.sh, docs/benchmarks/
+// gitops-max.md) with one method: the same application (podinfo 7.1.0 via Helm, 2 replicas), the
 // same cumulative stages, the same pass criteria (tool reports every app deployed, podinfo 2/2 in
 // every simulated cluster checked in KWOI, drift reverted in a sample, no OOMKilled pod) and the
 // same machine guard.
@@ -38,6 +40,8 @@ type GitOpsMaxResult struct {
 	NewClusters       int                `json:"newClusters"`
 	Shards            int                `json:"shards"`
 	Config            map[string]string  `json:"config"`
+	Variant           string             `json:"variant,omitempty"`
+	DriftChecked      bool               `json:"driftChecked"`
 	PodinfoChart      string             `json:"podinfoChart"`
 	Started           time.Time          `json:"started"`
 	RegisterSeconds   float64            `json:"registerSeconds"`
@@ -75,7 +79,8 @@ type toolPods struct {
 // maxTool adapts the stage logic to one GitOps tool.
 type maxTool struct {
 	name, ns, prefix string
-	controller       string // pod name prefix of the reconciling controller (counted per shard)
+	extraNS          []string // further namespaces whose pods belong to the tool (resources, OOM check)
+	controller       string   // pod name prefix of the reconciling controller (counted per shard)
 	version          func(t *testing.T) string
 	config           func() map[string]string
 	prepare          func(t *testing.T)
@@ -83,15 +88,19 @@ type maxTool struct {
 	register func(t *testing.T, creds []apiserver.Credentials, first, shards int)
 	// deployed counts apps the tool reports deployed (and failed), from its own status.
 	deployed func(t *testing.T) (total, ok, failed int)
+	// beforeDrift (optional) waits until the tool can detect drift in the sampled clusters.
+	beforeDrift func(t *testing.T, creds []apiserver.Credentials, picks []int)
 }
 
-func toolPodState(ns, controller string) toolPods {
+func toolPodState(namespaces []string, controller string) toolPods {
 	var s toolPods
-	l, err := mgmt.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return s
+	var items []corev1.Pod
+	for _, ns := range namespaces {
+		if l, err := mgmt.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{}); err == nil {
+			items = append(items, l.Items...)
+		}
 	}
-	for _, p := range l.Items {
+	for _, p := range items {
 		s.Total++
 		if strings.HasPrefix(p.Name, controller) {
 			s.Controllers++
@@ -277,6 +286,101 @@ func fluxMaxTool() *maxTool {
 	}
 }
 
+// ---- Sveltos ----
+
+const (
+	sgmNS      = "sveltos-gm"
+	sgmProfile = "podinfo-gm"
+)
+
+func sveltosMaxTool() *maxTool {
+	return &maxTool{
+		name: "sveltos", ns: sveltosNamespace, extraNS: []string{"kwoi-pull"}, prefix: "sgm", controller: "drift-detection",
+		version: func(t *testing.T) string { return sveltosVersion() },
+		config: func() map[string]string {
+			out := map[string]string{"syncMode": "ContinuousWithDriftDetection", "groupSize": os.Getenv("SVM_GROUP_SIZE"),
+				"sveltosAgent": strconv.FormatBool(os.Getenv("SVM_AGENT") != "0"), "agentMode": envOr("SVM_AGENT_MODE", "central"),
+				"pullMode": strconv.FormatBool(os.Getenv("SVM_PULL") == "1")}
+			if _, err := mgmt.AppsV1().Deployments(sveltosNamespace).Get(ctx, "shard-controller", metav1.GetOptions{}); err == nil {
+				out["shardController"] = "true"
+			}
+			return out
+		},
+		prepare: func(t *testing.T) {
+			applyU(t, clusterProfileGVR, map[string]any{"apiVersion": "config.projectsveltos.io/v1beta1", "kind": "ClusterProfile",
+				"metadata": map[string]any{"name": sgmProfile},
+				"spec": map[string]any{
+					"clusterSelector": map[string]any{"matchLabels": map[string]any{gitopsMaxLabel: "true"}},
+					"syncMode":        "ContinuousWithDriftDetection",
+					"helmCharts": []any{map[string]any{
+						"repositoryURL": "https://stefanprodan.github.io/podinfo", "repositoryName": "podinfo",
+						"chartName": "podinfo/podinfo", "chartVersion": maxChart,
+						"releaseName": "podinfo", "releaseNamespace": maxAppNS, "helmChartAction": "Install",
+						"values": fmt.Sprintf("replicaCount: %d\n", maxReplica)}}}})
+		},
+		register: func(t *testing.T, creds []apiserver.Credentials, first, shards int) {
+			if os.Getenv("SVM_PULL") == "1" {
+				registerSveltosPull(t, creds)
+				return
+			}
+			registerSveltosClusters(t, sgmNS, creds, map[string]string{gitopsMaxLabel: "true"}, func(i int) map[string]any {
+				if s := maxShard(first+i, shards-1); s != "" { // default controllers + shards-1 shards, as for Flux
+					return map[string]any{shardKey: s}
+				}
+				return nil
+			})
+		},
+		deployed: func(t *testing.T) (total, ok, failed int) {
+			n, p, f, err := summariesProvisioned(sgmNS, sgmProfile)
+			if err != nil {
+				t.Logf("list ClusterSummaries: %v", err)
+			}
+			return n, p, f
+		},
+		// Drift detection records the deployed state some seconds after Provisioned; a change made
+		// before that becomes its baseline and is never reverted (sveltos-agent-grouping.md, finding 4).
+		beforeDrift: func(t *testing.T, creds []apiserver.Credentials, picks []int) {
+			for t0 := time.Now(); time.Since(t0) < 10*time.Minute; time.Sleep(5 * time.Second) {
+				if os.Getenv("SVM_PULL") == "1" && time.Since(t0) > time.Minute {
+					// Pull mode: the applier keeps drift state in the managed cluster; no records to wait for.
+					t.Logf("pull mode: no central drift baselines, waited %.0fs", time.Since(t0).Seconds())
+					return
+				}
+				recorded := 0
+				for _, i := range picks {
+					rs, err := mgmtDyn.Resource(resourceSummaryGVR).Namespace(sgmNS).Get(ctx, sgmProfile+"-sveltos-"+creds[i].Name, metav1.GetOptions{})
+					if err == nil {
+						if h, _, _ := unstructured.NestedSlice(rs.Object, "status", "helmResourceHashes"); len(h) > 0 {
+							recorded++
+						}
+					}
+				}
+				if recorded == len(picks) {
+					t.Logf("drift baselines recorded for the sample after %.0fs", time.Since(t0).Seconds())
+					return
+				}
+			}
+			t.Logf("drift baselines not recorded for the whole sample within 10 min")
+		},
+	}
+}
+
+// registerSveltosPull registers clusters in Sveltos pull mode through scripts/sveltos-pull-register.sh
+// (sveltosctl register --pullmode, registration objects into the simulated cluster, a real
+// sveltos-applier per cluster in namespace kwoi-pull of the management cluster).
+func registerSveltosPull(t *testing.T, creds []apiserver.Credentials) {
+	names := make([]string, len(creds))
+	for i, cr := range creds {
+		names[i] = cr.Name
+	}
+	cmd := exec.Command("../../scripts/sveltos-pull-register.sh")
+	cmd.Env = append(os.Environ(), "SGM_NS="+sgmNS, "SGM_LABELS="+gitopsMaxLabel+"=true")
+	cmd.Stdin = strings.NewReader(strings.Join(names, "\n") + "\n")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("pull-mode registration: %v\n%s", err, out)
+	}
+}
+
 // TestArgoCDMax: Argo CD (ApplicationSet with a cluster generator, automated sync with selfHeal)
 // deploys podinfo to GM_TOTAL clusters; GM_SHARDS application controller replicas.
 func TestArgoCDMax(t *testing.T) { runGitOpsMax(t, argoMaxTool()) }
@@ -289,13 +393,25 @@ func TestFluxMax(t *testing.T) {
 	runGitOpsMax(t, fluxMaxTool())
 }
 
+// TestSveltosGitOpsMax: Sveltos (one ClusterProfile, ContinuousWithDriftDetection) deploys podinfo
+// to GM_TOTAL clusters with the same stages and criteria as Argo CD and Flux; GM_SHARDS controller
+// instances (default plus GM_SHARDS-1 shards). Agent setup comes from scripts/sveltos-max.sh setup.
+func TestSveltosGitOpsMax(t *testing.T) {
+	setup(t)
+	sveltosInstalled(t)
+	runGitOpsMax(t, sveltosMaxTool())
+}
+
 func runGitOpsMax(t *testing.T, tool *maxTool) {
 	setup(t)
 	total := envInt("GM_TOTAL", 100)
 	shards := envInt("GM_SHARDS", 1)
 	timeout := time.Duration(envInt("GM_TIMEOUT_MIN", 20+total*15/1000)) * time.Minute
+	// GM_DRIFT=0 skips criterion 3 for setups where drift correction cannot work in KWOI
+	// (Sveltos' local agent mode: the drift-detection pods run inside simulated clusters).
+	checkDrift := os.Getenv("GM_DRIFT") != "0"
 	res := &GitOpsMaxResult{Tool: tool.name, Version: tool.version(t), Clusters: total, Shards: shards, Config: tool.config(),
-		PodinfoChart: maxChart, Started: time.Now().UTC()}
+		Variant: os.Getenv("GM_VARIANT"), DriftChecked: checkDrift, PodinfoChart: maxChart, Started: time.Now().UTC()}
 	defer writeGitOpsMax(t, res)
 	logf := func(format string, a ...any) {
 		line := fmt.Sprintf(format, a...)
@@ -337,7 +453,7 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 		n, ok, failed := tool.deployed(t)
 		res.Deployed, res.Failed = ok, failed
 		el := time.Since(start)
-		pods := toolPodState(tool.ns, tool.controller)
+		pods := toolPodState(append([]string{tool.ns}, tool.extraNS...), tool.controller)
 		logf("%s apps=%d deployed=%d failed=%d/%d pods=%d notReady=%d restarts=%d oom=%d node=%.0fMiB",
 			el.Round(time.Second), n, ok, failed, total, pods.Total, pods.NotReady, pods.Restarts, len(pods.OOMKilled), nodeMem().WorkingSetMiB)
 		if ok == total {
@@ -374,12 +490,15 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 	logf("podinfo available with %d replicas in %d/%d simulated clusters (checked in %.1fs) %v", maxReplica, res.PodinfoAvailable, total, res.VerifySeconds, missing)
 
 	// Phase 3: drift (podinfo scaled to 0) in a sample spread over the fleet and the shards.
-	if depAt > 0 {
+	if depAt > 0 && checkDrift {
 		sample := envInt("GM_DRIFT_SAMPLE", 12)
 		driftTimeout := time.Duration(envInt("GM_DRIFT_TIMEOUT_MIN", 10)) * time.Minute
 		var picks []int
 		for k := 0; k < sample && k < total; k++ {
 			picks = append(picks, min((k*total)/min(sample, total)+k%3, total-1))
+		}
+		if tool.beforeDrift != nil {
+			tool.beforeDrift(t, creds, picks)
 		}
 		time.Sleep(30 * time.Second) // same settle time as TestSveltosMax after its baseline wait
 		results := make([]driftResult, len(picks))
@@ -423,7 +542,7 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 	}
 
 	// Resources.
-	res.Pods = toolPodState(tool.ns, tool.controller)
+	res.Pods = toolPodState(append([]string{tool.ns}, tool.extraNS...), tool.controller)
 	type kv struct {
 		k string
 		u Usage
@@ -431,7 +550,7 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 	var all []kv
 	for k, u := range containerUsage(t) {
 		switch {
-		case strings.HasPrefix(k, tool.ns+"/"):
+		case strings.HasPrefix(k, tool.ns+"/") || hasNSPrefix(k, tool.extraNS):
 			res.ToolTotalMiB += u.WorkingSetMiB
 			res.ToolCPUCores += u.CPUCores
 			all = append(all, kv{k, u})
@@ -447,13 +566,23 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 	res.NodeMemory = nodeMem()
 	res.SimulatorStats, _ = admin.Stats(true)
 	res.SimulatorRequests = simulatorRequests()
-	res.Success = depAt > 0 && res.PodinfoAvailable == total && res.DriftReverted == len(res.Drift) && len(res.Drift) > 0 && len(res.Pods.OOMKilled) == 0
+	driftOK := !checkDrift || (len(res.Drift) > 0 && res.DriftReverted == len(res.Drift))
+	res.Success = depAt > 0 && res.PodinfoAvailable == total && driftOK && len(res.Pods.OOMKilled) == 0
 	logf("result: success=%v deployed=%d/%d in %.0fs, podinfo %d/%d, drift %d/%d, %s %d pods %.0f MiB %.2f cores, kwoi %.0f MiB %.2f cores, node %.0f MiB (available %.0f)",
 		res.Success, res.Deployed, total, res.AllDeployedSecs, res.PodinfoAvailable, total, res.DriftReverted, len(res.Drift), tool.name,
 		res.Pods.Total, res.ToolTotalMiB, res.ToolCPUCores, res.KWOIWorkingSetMiB, res.KWOICPUCores, res.NodeMemory.WorkingSetMiB, res.NodeMemory.AvailableMiB)
 	if !res.Success {
 		t.Fail()
 	}
+}
+
+func hasNSPrefix(key string, namespaces []string) bool {
+	for _, ns := range namespaces {
+		if strings.HasPrefix(key, ns+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func writeGitOpsMax(t *testing.T, res *GitOpsMaxResult) {

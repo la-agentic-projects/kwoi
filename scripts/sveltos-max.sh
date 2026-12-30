@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Maximal Sveltos test (docs/benchmarks/sveltos-max.md): how many simulated clusters one machine
-# can manage with Sveltos deploying podinfo via Helm, drift detection, agent grouping and
-# sharding. kind management cluster "kwoi-max" with KWOI and Sveltos (centralized agent mode,
-# agent grouping; needs a license), stages grow the fleet cumulatively.
+# Sveltos setup for the maximal tests: `setup` is used by `scripts/gitops-max.sh sveltos`
+# (docs/benchmarks/sveltos-max.md, series 2026-12-30); `stage` runs the older agent-grouping
+# study (docs/benchmarks/sveltos-agent-grouping.md). kind management cluster "kwoi-max" with KWOI
+# and Sveltos (centralized or local agent mode, agent grouping; needs a license), stages grow the
+# fleet cumulatively.
 #
 #   SVELTOS_LICENSE_FILE=/path/license.yaml scripts/sveltos-max.sh setup
 #   scripts/sveltos-max.sh stage 100 500 1000 ...   # one go test per total cluster count, stops at the first failure
@@ -14,7 +15,9 @@
 #      drift-detection-manager; 0: no grouping), SVM_SHARDS (2: clusters round-robin over default + N shards),
 #      SVM_AGENT_MEMORY (4Gi), SVM_DRIFT_MEMORY (2Gi): limits of grouped agents,
 #      SVM_REQUESTS ("cpu: 100m, memory: 128Mi", the chart's): agent requests, SVM_MAX_PODS (2000),
-#      SVM_AGENT (1; 0: no sveltos-agent), SVM_MAX_NODE_MIB (40000), SVM_MAX_SWAP_GROWTH_MIB (2048):
+#      SVM_AGENT (1; 0: no sveltos-agent), SVM_AGENT_MODE (central; local: agents deployed into the
+#      managed clusters, Sveltos' default; their pods run no process in KWOI),
+#      SVM_MAX_NODE_MIB (40000), SVM_MAX_SWAP_GROWTH_MIB (2048):
 #      a stage stops when the kind node or the host's swap grows beyond these
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -77,9 +80,11 @@ EOF
       --set "shardController.manager.extraArgsAgentMgmtCluster.sveltos-agent-clusters-per-instance=$g"
       --set "shardController.manager.extraArgsAgentMgmtCluster.drift-detection-clusters-per-instance=$g")
   fi
+  local mode=(--set agent.managementCluster=true)   # centralized agent mode
+  [ "${SVM_AGENT_MODE:-central}" = local ] && mode=()
   helm --kube-context "kind-$MGMT" upgrade --install projectsveltos projectsveltos/projectsveltos \
     --version "${SVELTOS_CHART_VERSION:-1.19.0}" -n projectsveltos \
-    --set agent.managementCluster=true --set telemetry.disabled=true ${grouping[@]+"${grouping[@]}"} \
+    ${mode[@]+"${mode[@]}"} --set telemetry.disabled=true ${grouping[@]+"${grouping[@]}"} \
     ${agent_off:+--set agent.enabled=false} -f "$DIR/agent-resources.yaml" --wait --timeout 8m
   echo "ready: kube context kind-$MGMT, KWOI_DATA_DIR=$DIR/data"
 }
