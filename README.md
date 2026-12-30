@@ -129,6 +129,7 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 |---|---|
 | Scale-test a multi-cluster control plane | GitOps hubs and platform orchestrators against 1,000+ clusters on one machine |
 | Test your own multi-cluster operators | locally or in CI, including outages, latency and API errors (`kwoi simulate`) |
+| Try troubleshooting tools on broken fleets | simulated image-pull failures, unreachable nodes and outages show up in UIs and AI agents (Radar) |
 | Compare versions, sharding and settings | the same reproducible fleet for every run |
 | Demos and training | thousands of clusters on a laptop, no cloud account |
 
@@ -136,18 +137,21 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 |---|---|
 | ✅ Great | GitOps hubs: Argo CD, Flux, Sveltos in centralized agent mode |
 | ✅ Great | Platform orchestrators: Kratix (simulated clusters as Destinations), Crossplane with provider-kubernetes and provider-helm |
+| ✅ Great | Multi-cluster schedulers: Karmada in Push mode |
+| ✅ Great | Cluster UIs and AI agents: Skyhook Radar (dashboard, issues, MCP), Headlamp (backend) |
 | ✅ Great | Testing your own multi-cluster operators, locally or in CI |
 | ✅ Great | Comparing versions, sharding and settings under the same load |
 | 🟡 Partial | Capacity planning: calibrate against real control planes first |
 | 🟡 Partial | Sveltos local and pull mode: deployment works, in-cluster drift detection does not |
-| ❔ Not tested | MultiKueue, Open Cluster Management (hosted mode), Karmada (push mode) |
+| 🟡 Partial | Open Cluster Management in hosted mode: works, but one klusterlet agent per cluster runs in the management cluster |
 | ❌ Not a fit | Checking whether your application works |
-| ❌ Not a fit | Tools that need agents running inside each cluster (e.g. Rancher Fleet), Crossplane cloud providers |
+| ❌ Not a fit | Tools that need agents running inside each cluster (Rancher Fleet, Karmada Pull mode, MultiKueue workers), Crossplane cloud providers |
 | ❌ Not a fit | Real network, storage or runtime performance |
 | ❌ Not a fit | Single-cluster tests: use kind or KWOK |
 
 Every ✅ has an end-to-end test with the unmodified tool; the tool matrix with test names and
-measurements (Kratix and Crossplane with 1,000 clusters) is in [docs/integrations.md](docs/integrations.md).
+measurements (Kratix, Crossplane, Karmada, Radar and Headlamp with 1,000 clusters) is in
+[docs/integrations.md](docs/integrations.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
 

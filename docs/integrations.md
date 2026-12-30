@@ -5,9 +5,10 @@ therefore works with KWOI when it manages clusters **from outside, through their
 puller that runs in the management cluster). It does not work where it needs **its own agent
 running inside each managed cluster**.
 
-Every "tested" entry below has an end-to-end test in [tests/e2e](../tests/e2e/) that runs the
-unmodified tool in the kind management cluster of `scripts/e2e.sh` and checks the result in the
-simulated clusters' APIs. Entries without a test say so.
+Every "tested" entry below has an end-to-end test that runs the unmodified tool, in the kind
+management cluster of `scripts/e2e.sh` ([tests/e2e](../tests/e2e/)) or, for Radar, next to a local
+`kwoi serve` ([tests/radar](../tests/radar/)), and checks the result in the simulated clusters'
+APIs. Entries without a test say so.
 
 ## Matrix
 
@@ -19,11 +20,15 @@ simulated clusters' APIs. Entries without a test say so.
 | **Kratix** | ✅ tested | simulated clusters as Destinations; Promise dependencies to every Destination; resource request through a real pipeline Job, scheduled to one Destination; deletion; 1,000 Destinations | `TestKratix`, `TestKratixScale` (below) |
 | **Crossplane** provider-kubernetes, provider-helm | ✅ tested | one ClusterProviderConfig per simulated cluster; Object create, drift revert, delete; Helm release of podinfo and uninstall; 1,000 clusters | `TestCrossplane`, `TestCrossplaneScale` (below) |
 | Crossplane cloud providers (AWS, GCP, Azure …) | ❌ not a fit | they talk to cloud APIs, not to a Kubernetes cluster | – |
-| Open Cluster Management | not tested | the klusterlet normally runs in each managed cluster (❌); its hosted mode runs it outside and may work | – |
-| Karmada | not tested | push mode works through the member cluster's API and may work; pull mode needs an agent in each cluster (❌) | – |
+| **Karmada** (Push mode) | ✅ tested | simulated clusters as Push members; health and node summaries; label-based propagation with aggregated status; weighted replica division; OverridePolicy; outage; deletion; 1,000 members | `TestKarmada`, `TestKarmadaScale` (below) |
+| Karmada (Pull mode) | ❌ not a fit | karmada-agent runs inside each member cluster | – |
+| **Open Cluster Management** (hosted mode) | ✅ tested, hybrid | klusterlet agent per simulated cluster in the management cluster (hosted mode, by OCM's design); registration, ManifestWork with status feedback, Placement, outage, deletion | `TestOCMHosted`, `TestOCMHostedScale` (below) |
+| Open Cluster Management (default mode) | ❌ not a fit | the klusterlet runs inside each managed cluster | – |
+| **Skyhook Radar** | ✅ tested | dashboard, issues and read-only MCP tools show KWOI's simulated failures (image pulls, unreachable nodes, outages); Helm view; context switches; sweep through 1,000 contexts | `TestRadar`, `TestRadarFleetSweep` (below) |
+| **Headlamp** (backend) | ✅ tested | cluster list from a kubeconfig with 1,000 contexts, per-cluster proxy, Helm release list; the browser views were not driven | `TestHeadlamp` (below) |
 | Rancher Fleet | ❌ not a fit | needs the fleet-agent inside each downstream cluster | – |
-| MultiKueue | not tested | the worker clusters' Kueue must admit workloads; that would have to be simulated | – |
-| Cluster UIs (Skyhook Radar, Headlamp, Lens, k9s) | not tested | read-only clients of the API; whether they handle thousands of contexts was not evaluated | – |
+| MultiKueue | ❌ not a fit (default), hybrid not tested | each worker must run its own Kueue ("acts like a standalone Kueue cluster"), and Kueue relies on admission webhooks, which KWOI never calls. A hybrid with one Kueue per worker in the management cluster (like OCM hosted mode) was not tried | – |
+| Lens, k9s | not tested | interactive desktop/terminal clients of the same APIs Radar and Headlamp use | – |
 
 ## Kratix (measured 2026-12-30)
 
@@ -87,14 +92,135 @@ provider-kubernetes v1.5.0, provider-helm v1.6.0, namespaced managed resources
 | 100 | 4 s | 102 MiB / 0.06 cores |
 | 1,000 | 61 s | 645 MiB / 0.47 cores |
 
+## Karmada (measured 2026-12-30)
+
+**Setup** (`scripts/e2e.sh setup && scripts/e2e.sh karmada`): one Karmada v1.19.2 control plane
+from the release Helm chart (its own kube-apiserver and etcd in `karmada-system`; the harness
+reaches it through a port-forward). Each simulated cluster joins in **Push** mode: a `Cluster`
+object with the cluster's in-cluster endpoint and a Secret with its token and CA, as
+`karmadactl join` would create them (without the member-side ServiceAccount it also creates).
+`helm --wait` is not used: the chart's `karmada-static-resource` Job deletes itself 10 s after it
+finished and Helm 4 then waits for it forever.
+
+**`TestKarmada`** (3 simulated clusters, 6/6 passed):
+
+1. Members become `Ready`; `status.nodeSummary` reports 3 of 3 ready nodes, `kubernetesVersion`
+   is set (Karmada's cluster-status controller reads them from the simulated clusters).
+2. A Deployment with a PropagationPolicy (label selector `env=prod`) runs 2/2 in both prod
+   clusters and not in the dev cluster; Karmada aggregates 4 ready replicas.
+3. `Divided` / `Weighted` replica scheduling (weights 1:2) puts 2 and 4 of 6 replicas into two
+   clusters.
+4. An OverridePolicy replaces the image tag in one member only.
+5. A simulated outage turns the member `Ready=False` (after 36 s), recovery `Ready` again (40 s).
+6. Deleting the Deployment removes it from the members.
+
+**`TestKarmadaScale`** (N members, one Deployment propagated to all):
+
+| Members | All `Ready` after | Deployment ready in every member after | karmada-apiserver | karmada-controller-manager | etcd |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 21 s | 21 s | 335 MiB / 0.20 cores | 103 MiB / 0.13 cores | 66 MiB |
+| 1,000 | 202 s | 204 s | 1,394 MiB / 0.33 cores | 704 MiB / 0.29 cores | 188 MiB |
+
+The 1,000 run was made twice (202/204 s and 201/204 s); the first run failed only in its cleanup
+(timeout 5 min). Karmada removes members at about 3 per second (5 min 28 s for 1,000), so the
+cleanup timeout now grows with the member count. Memory is one sample after the stage.
+
+## Open Cluster Management, hosted mode (measured 2026-12-30)
+
+**Setup** (`scripts/e2e.sh setup && scripts/e2e.sh ocm`): OCM v1.4.0. `clusteradm init` installs
+the hub into the management cluster; the klusterlet operator (Helm chart `ocm/klusterlet`, without
+a Klusterlet) runs in the same cluster, which is therefore also the hosting cluster. Each
+simulated cluster gets a Klusterlet in `SingletonHosted` mode, as the chart's Hosted mode creates
+it: namespace `klusterlet-<cluster>` with the hub bootstrap kubeconfig and the simulated cluster's
+kubeconfig. Its agent (registration and work in one pod) runs in that namespace and talks to the
+simulated cluster through its API. This is a **hybrid**: one real agent pod per managed cluster,
+which is how OCM's hosted mode works. `clusteradm join --mode hosted` is not used: with hub and
+hosting cluster in one cluster it waits for a klusterlet operator it does not install. The test
+accepts clusters as `clusteradm accept` does (approves the CSRs, sets `hubAcceptsClient`).
+
+This integration found a KWOI defect: the klusterlet operator installs its CRDs into the managed
+cluster with protobuf request bodies, which KWOI rejected (fixed, [ADR 0008 amendment](adr/0008-custom-resources.md)).
+
+**`TestOCMHosted`** (3 simulated clusters, 5/5 passed):
+
+1. Clusters register, are accepted, become `Joined` and `Available`; the hub shows Kubernetes
+   v1.37.0 and the CPU capacity of the simulated nodes. The agent's namespace exists in the
+   simulated cluster.
+2. A ManifestWork (Namespace, ConfigMap, Deployment with 2 replicas) is `Applied` and `Available`
+   in every cluster, with status feedback `readyReplicas=2` from the simulated Deployment.
+3. A Placement with a label predicate (`env=prod`) decides for exactly the two prod clusters.
+4. A simulated outage: the agent reports `Available=False` with reason
+   `ManagedClusterKubeAPIServerUnavailable` (503 from the simulated API server, after 57 s);
+   recovery `Available=True` (33 s).
+5. Deleting the ManifestWork removes its resources from the simulated cluster.
+
+**`TestOCMHostedScale`** (one ManifestWork per cluster):
+
+| Clusters | Registered and available after | ManifestWorks available with feedback after | Agents (all) | Per cluster | Hub and operators |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 25 s | 60 s | 236 MiB / 0.03 cores | 23.6 MiB | 322 MiB |
+| 50 | 330 s | 95 s | 1,365 MiB / 0.11 cores | 27.3 MiB | 345 MiB |
+
+Registration time includes the test's sequential CSR approval per cluster. The agents' memory
+grows linearly with the cluster count (one pod each), unlike the push-based tools above; 50
+clusters was the largest run.
+
+## Skyhook Radar (measured 2026-12-30)
+
+**Setup** (`scripts/radar-e2e.sh`): Radar v1.25.1 (release binary, checksum verified) runs
+locally against a local `kwoi serve`, with a kubeconfig that has one context per simulated
+cluster; no management cluster. The test drives Radar's HTTP API and its read-only MCP endpoint
+(`/mcp-readonly`), which back the dashboard and AI agents.
+
+**`TestRadar`** (3 simulated clusters, 7/7 passed):
+
+1. The dashboard shows the simulated cluster (version, 3 ready nodes, pod counts).
+2. A Deployment whose image pull fails (KWOI workload fault `failingImages`) is a critical
+   `image_pull_failed` issue; the healthy Deployment is not.
+3. An unreachable node (`notReadyNodes: 1`) appears as `node_not_ready` and in the node counts,
+   and disappears after recovery.
+4. A simulated outage sets Radar's `apiUnreachableSince` (Radar probes `/version` every 15 s,
+   5 s while failing); recovery clears it.
+5. The Helm view lists a podinfo 7.1.0 release installed with the Helm CLI as deployed and healthy.
+6. MCP: `tools/list` has `issues`, `diagnose`, `list_resources`; `issues` reports the failing
+   Deployment and `diagnose` carries the pod's simulated pull error.
+7. Switching the context to another cluster shows that cluster only (no issue of the first), and
+   switching back shows the issue again.
+
+**`TestRadarFleetSweep`**: Radar switches through every context and must find exactly the
+clusters with a failing image (random, seed 1).
+
+| Contexts | Faulty | Found | Radar ready after start | Sweep | Switch call p50 / p95 / max | Radar RSS |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 5 | 5, no false positive | 0.5 s | 14 s | 125 / 127 / 131 ms | 124 MiB |
+| 1,000 | 20 | 20, no false positive | 0.5 s | 217 s | 187 / 191 / 215 ms | 148 MiB |
+
+Radar shows one cluster at a time; the sweep is what a person or an agent does to check a fleet
+with it.
+
+## Headlamp (measured 2026-12-30)
+
+**Setup**: the Headlamp v0.47.0 container (`ghcr.io/headlamp-k8s/headlamp`) runs as a Deployment
+in the management cluster with one kubeconfig for all simulated clusters (a shared CA file keeps
+1,000 contexts inside one Secret) and `-enable-helm`. Headlamp's views run in the browser; the
+test checks the backend through the management cluster's service proxy.
+
+**`TestHeadlamp`** (4/4 passed with 3 and with 1,000 contexts, `KWOI_HEADLAMP_CLUSTERS`):
+`/config` lists every context; the proxy answers each cluster with its own objects and reaches
+all 1,000 clusters (one request each, 3.0 s in sequence); the Helm release list shows podinfo
+7.1.0 in one cluster and nothing in another. Backend memory: 16 MiB with 3, 29 MiB with 1,000
+contexts.
+
 ## Not tested
 
 - Kratix with a Git state store (it accepts basic auth only over HTTPS; the e2e Git server is
   plain HTTP), Kratix compound Promises, health checks.
 - Crossplane Compositions (XRDs with functions) that fan out to many clusters, and drift
   correction without a triggered reconcile.
-- More than 1,000 clusters for Kratix and Crossplane, and the tools in the matrix marked
-  "not tested".
+- Karmada Pull mode, failover/eviction and the scheduler estimator; OCM add-ons and
+  ManifestWorkReplicaSet; Radar's write tools and AI investigations; Headlamp's browser views.
+- More than 1,000 clusters for Kratix, Crossplane, Karmada, Radar and Headlamp, more than 50 for
+  OCM hosted mode, and the tools in the matrix marked "not tested".
 
 ## Reproduction
 
@@ -104,7 +230,21 @@ scripts/e2e.sh test -run '^TestKratix$'
 scripts/e2e.sh test -run '^TestCrossplane$'
 KWOI_KRATIX_CLUSTERS=1000 scripts/e2e.sh test -run '^TestKratixScale$' -timeout 120m
 KWOI_CROSSPLANE_CLUSTERS=1000 scripts/e2e.sh test -run '^TestCrossplaneScale$' -timeout 120m
+
+scripts/e2e.sh karmada
+scripts/e2e.sh test -run '^TestKarmada$'
+KWOI_KARMADA_CLUSTERS=1000 scripts/e2e.sh test -run '^TestKarmadaScale$' -timeout 120m
+
+scripts/e2e.sh ocm
+scripts/e2e.sh test -run '^TestOCMHosted$'
+KWOI_OCM_CLUSTERS=25 scripts/e2e.sh test -run '^TestOCMHostedScale$' -timeout 120m
+
+KWOI_HEADLAMP_CLUSTERS=1000 scripts/e2e.sh test -run '^TestHeadlamp$'
+
+scripts/radar-e2e.sh                     # TestRadar + TestRadarFleetSweep (100 contexts)
+RADAR_CONTEXTS=1000 RADAR_FAULTY=20 scripts/radar-e2e.sh -run TestRadarFleetSweep -timeout 2h
 ```
 
 Versions: `CERT_MANAGER_VERSION`, `KRATIX_MANIFEST`, `CROSSPLANE_VERSION`,
-`PROVIDER_KUBERNETES_VERSION`, `PROVIDER_HELM_VERSION` (see `scripts/e2e.sh`).
+`PROVIDER_KUBERNETES_VERSION`, `PROVIDER_HELM_VERSION`, `KARMADA_VERSION`, `OCM_VERSION` (see
+`scripts/e2e.sh`), `HEADLAMP_IMAGE`, `RADAR_VERSION` (see `scripts/radar-e2e.sh`).
