@@ -136,6 +136,7 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 | Fit | Use case |
 |---|---|
 | ✅ Great | GitOps hubs: Argo CD, Flux, Sveltos in centralized agent mode |
+| ✅ Great | Platform stacks: kubara with a real hub and simulated spokes (onboarding, credential rotation, platform apps) |
 | ✅ Great | Platform orchestrators: Kratix (simulated clusters as Destinations), Crossplane with provider-kubernetes and provider-helm |
 | ✅ Great | Multi-cluster schedulers: Karmada in Push mode |
 | ✅ Great | Cluster UIs and AI agents: Skyhook Radar (dashboard, issues, MCP), Headlamp (backend), Freelens (its own UI tests) |

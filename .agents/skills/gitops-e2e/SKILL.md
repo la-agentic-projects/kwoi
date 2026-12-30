@@ -98,6 +98,14 @@ tables with `scripts/gitops-compare.py`, chart with `scripts/kwok-chart.py`
 - After a test check `kwoi get stats` with zero clusters: retained heap means a leak (the
   OpenAPI cache leak was found this way).
 
+- kubara (`scripts/kubara-e2e.sh`, separate kind hub, KWOI and Git server as containers on the
+  kind network: needs routable container IPs). `kubara cluster add` leaves placeholders (fixed
+  with yq); external-dns is disabled on spokes; cloud-provider-kind runs without sudo
+  (`--enable-lb-port-mapping=false`). Size the hub: 25 spokes need about 16Gi for the Argo CD
+  controller, 4Gi repo-server, more than 128Mi redis. Argo CD's cluster `connectionState` stays
+  `Successful` during an outage (watch apps instead); resource trees live only in redis and are
+  rewritten only on change, so after a redis restart static apps return "cache: key is missing".
+
 ## Diagnose
 
 ```bash

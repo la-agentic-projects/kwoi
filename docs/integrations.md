@@ -29,6 +29,7 @@ APIs. Entries without a test say so.
 | Rancher Fleet | ❌ not a fit | needs the fleet-agent inside each downstream cluster | – |
 | MultiKueue | ❌ not a fit (default), hybrid not tested | each worker must run its own Kueue ("acts like a standalone Kueue cluster"), and Kueue relies on admission webhooks, which KWOI never calls. A hybrid with one Kueue per worker in the management cluster (like OCM hosted mode) was not tried | – |
 | **Freelens** | ✅ tested | Freelens' own Playwright UI tests (`cluster-pages`, unmodified) against a simulated cluster: catalog, sidebar, every common cluster page, namespace and pod created in the editor and deleted from the context menu; also with 1,000 contexts in the catalog. Found two missing API types in KWOI (fixed) | `scripts/freelens-e2e.sh` (below) |
+| **kubara** | ✅ tested | kubara's own local flow (`init`, `cluster add`, `generate`, `bootstrap`) with a real kind hub and simulated spokes: 9 platform apps per spoke synced by the hub's Argo CD, kubara's credential rotator minting tokens in the spokes, self-heal, outage; 3 and 25 spokes. Platform services in the spokes are deployed but do not run | `scripts/kubara-e2e.sh` (below) |
 | ConfigHub | not tested yet | candidate: the `cub kubara` plugin ([confighub/kubara-confighub](https://github.com/confighub/kubara-confighub)) hands a kubara hub to ConfigHub, whose Argo CD then delivers approved releases per cluster; would run on the kubara hub with simulated spokes. Needs a ConfigHub organization | – |
 | k9s | not tested | interactive terminal client of the same APIs Radar, Headlamp and Freelens use | – |
 
@@ -232,6 +233,65 @@ failed on the "Validating Admission Policies" page, which Freelens hides when th
 serve `validatingadmissionpolicies`; the next on "Certificate Signing Requests". KWOI now serves
 the four admission policy types and CertificateSigningRequests (with `/approval`).
 
+## kubara (measured 2026-12-30)
+
+![kubara: a real kind hub manages simulated spokes](diagrams/kubara-setup.png)
+
+**Setup** (`scripts/kubara-e2e.sh setup`, then `spokes N`): kubara v0.19.0 (release binary,
+checksum verified). `kubara init --local` and `bootstrap --local` create the hub as kubara does
+it: a kind cluster with Argo CD, OpenBao, External Secrets, Traefik and kubara's
+`cluster-credential-rotator` (CronJob every 3 minutes). KWOI and a Git server run as containers
+on the kind network. Each spoke is a simulated cluster added with `kubara cluster add`,
+`generate` and `bootstrap <spoke>`, so the hub's ApplicationSets deploy kubara's platform
+services (cert-manager, External Secrets, kyverno and its policies, Traefik, Loki, kube-prometheus-stack,
+oauth2-proxy, …) into it, and the rotator replaces the onboarding token with its own
+ServiceAccount token. Adaptations, all outside kubara's code: `cluster add` leaves placeholders
+(DNS name, SSO, Terraform) that the script fills with `yq`; external-dns is disabled on spokes
+(its webhook provider needs an image); cloud-provider-kind runs without sudo
+(`--enable-lb-port-mapping=false`). The container IPs must be routable from the host (Linux,
+OrbStack).
+
+**`TestKubara`** (7 subtests; 7/7 with 3 spokes; with 25 spokes 6/7 in the full run, and check 3 passed when re-run alone after the fix below):
+
+1. The rotator's credentials: rotation status `ready`, Argo CD's cluster secret points at KWOI
+   with a token that is not the onboarding token, the agent ServiceAccount and binding exist in
+   the spoke, and the token works.
+2. All platform apps are `Synced` (27 with 3 spokes, 225 with 25). The cert-manager sync waits
+   on every spoke for a ClusterIssuer to become Healthy, which needs cert-manager running inside
+   the spoke; the test counts these waits (3 and 22) and reports them, it does not hide them.
+3. Resource health in Argo CD for up to 10 spokes: Deployments, StatefulSets, DaemonSets, Jobs,
+   Pods, Services and PVCs are Healthy; only resources reconciled by a controller inside the
+   spoke (Certificate, ExternalSecret, ValidatingPolicy, Prometheus, Ingress, …) and LoadBalancer
+   Services may stay Progressing.
+4. Self-heal: a Deployment deleted in the spoke is back and available after 5 s.
+5. Token rotation: with the expiry moved forward, the rotator issues a new token (lifetime
+   10,800 s) and Argo CD's connection stays `Successful`.
+6. Outage: with the spoke unavailable, its apps report `Unknown` or a ComparisonError after 5 s;
+   after recovery all are reconciled and `Synced` again after 5 s. Argo CD's cluster
+   `connectionState` stays `Successful` during the outage (it is served from its cache), so the
+   test watches the apps.
+7. Hub footprint from the metrics API, plus restarts of Argo CD's pods.
+
+| Spokes | Onboarded (8 in parallel) | Apps `Synced` | Argo CD controller | KWOI |
+|---:|---:|---:|---:|---:|
+| 3 | 100 s | 27 | 1.3 GiB | – |
+| 25 | +22 in 440 s | 225 | 5.6 GiB (limit 16Gi, no restart) | 535 MiB, 1 % CPU |
+
+**Hub sizing, not KWOI**: kubara's local profile (controller 1000Mi, repo-server 512Mi, redis
+128Mi) is too small for platform services on several spokes. With 3 spokes the controller
+needs 2Gi; an earlier 25-spoke run OOMKilled the controller at 8Gi and the repo-server at 512Mi
+(peak sample 11 GiB and 10 cores at a 16Gi limit, while it diffs about 225 apps). The measured run
+used 16Gi / 4Gi (`KUBARA_CONTROLLER_MEMORY`, `KUBARA_REPO_SERVER_MEMORY`); its redis was
+OOMKilled 3 times at 128Mi while the 25 spokes synced. The script now also sets redis
+(`KUBARA_REDIS_MEMORY`, default 256Mi; applied to the running hub, not yet through a full setup).
+
+**Found on the way (Argo CD, not KWOI)**: the first 25-spoke run failed check 3 for 19
+`kyverno-policies` apps: Argo CD 3 keeps resource trees only in redis and writes a tree only when
+it changes, so after redis lost its cache, apps whose resources never change (only policies)
+stayed without a tree. Changing one policy in a spoke brought that app's tree back. The test now
+lists such apps as "not checked" instead of failing or passing them; the re-run checked 10 spokes
+and listed their 10 `kyverno-policies` apps as not checked.
+
 ## Not tested
 
 - Kratix with a Git state store (it accepts basic auth only over HTTPS; the e2e Git server is
@@ -265,6 +325,11 @@ KWOI_HEADLAMP_CLUSTERS=1000 scripts/e2e.sh test -run '^TestHeadlamp$'
 scripts/freelens-e2e.sh                  # Freelens cluster-pages UI tests (first build ~10 min)
 FREELENS_CONTEXTS=1000 scripts/freelens-e2e.sh
 
+scripts/kubara-e2e.sh setup && scripts/kubara-e2e.sh spokes 3 && scripts/kubara-e2e.sh test
+KUBARA_CONTROLLER_MEMORY=16Gi KUBARA_REPO_SERVER_MEMORY=4Gi KUBARA_REDIS_MEMORY=512Mi \
+  scripts/kubara-e2e.sh setup && scripts/kubara-e2e.sh spokes 25 && scripts/kubara-e2e.sh test
+scripts/kubara-e2e.sh down
+
 scripts/radar-e2e.sh                     # TestRadar + TestRadarFleetSweep (100 contexts)
 RADAR_CONTEXTS=1000 RADAR_FAULTY=20 scripts/radar-e2e.sh -run TestRadarFleetSweep -timeout 2h
 ```
@@ -272,4 +337,4 @@ RADAR_CONTEXTS=1000 RADAR_FAULTY=20 scripts/radar-e2e.sh -run TestRadarFleetSwee
 Versions: `CERT_MANAGER_VERSION`, `KRATIX_MANIFEST`, `CROSSPLANE_VERSION`,
 `PROVIDER_KUBERNETES_VERSION`, `PROVIDER_HELM_VERSION`, `KARMADA_VERSION`, `OCM_VERSION` (see
 `scripts/e2e.sh`), `HEADLAMP_IMAGE`, `RADAR_VERSION` (see `scripts/radar-e2e.sh`), `FREELENS_VERSION`, `NODE_VERSION`
-(see `scripts/freelens-e2e.sh`).
+(see `scripts/freelens-e2e.sh`), `KUBARA_VERSION` (see `scripts/kubara-e2e.sh`).
