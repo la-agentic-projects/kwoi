@@ -1,0 +1,110 @@
+# Kratix state store for the e2e environment (scripts/e2e.sh kratix): a single-node SeaweedFS with
+# its S3 gateway (http://kratix-s3.kratix-e2e.svc:8333, bucket "kratix"), as in Kratix' docs.
+# Kratix writes the documents for every Destination into the bucket; Flux in the management
+# cluster reads them (Bucket source) and applies them to the simulated clusters. Data lives in an
+# emptyDir and is lost when the pod restarts. Test-only credentials.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kratix-e2e
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kratix-s3-config
+  namespace: kratix-e2e
+stringData:
+  s3.json: |
+    {"identities": [{"name": "kratix", "credentials": [{"accessKey": "kratix", "secretKey": "kratix-e2e-secret"}],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kratix-s3
+  namespace: kratix-e2e
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: kratix-s3}
+  template:
+    metadata:
+      labels: {app: kratix-s3}
+    spec:
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.59
+          # start the server, create bucket "kratix" once it answers, keep running
+          command:
+            - sh
+            - -c
+            - |
+              weed server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -volume.max=5 &
+              until echo "s3.bucket.create -name kratix" | weed shell -master=localhost:9333 2>&1 | grep -qv -i error; do sleep 2; done
+              wait
+          ports: [{containerPort: 8333, name: s3}]
+          readinessProbe:
+            tcpSocket: {port: 8333}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /etc/seaweedfs}
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: config
+          secret: {secretName: kratix-s3-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kratix-s3
+  namespace: kratix-e2e
+spec:
+  selector: {app: kratix-s3}
+  ports: [{name: s3, port: 8333, targetPort: 8333}]
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kratix-s3-credentials
+  namespace: kratix-platform-system
+stringData:
+  accessKeyID: kratix
+  secretAccessKey: kratix-e2e-secret
+---
+# The same credentials for Flux' Bucket source (keys accesskey/secretkey).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kratix-s3-credentials
+  namespace: flux-system
+stringData:
+  accesskey: kratix
+  secretkey: kratix-e2e-secret
+---
+apiVersion: platform.kratix.io/v1alpha1
+kind: BucketStateStore
+metadata:
+  name: kwoi-s3
+spec:
+  endpoint: kratix-s3.kratix-e2e.svc:8333
+  insecure: true
+  bucketName: kratix
+  path: destinations
+  secretRef:
+    name: kratix-s3-credentials
+    namespace: kratix-platform-system
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: Bucket
+metadata:
+  name: kratix
+  namespace: flux-system
+spec:
+  interval: 10s
+  provider: generic
+  bucketName: kratix
+  endpoint: kratix-s3.kratix-e2e.svc:8333
+  insecure: true
+  secretRef:
+    name: kratix-s3-credentials

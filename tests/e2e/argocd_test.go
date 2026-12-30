@@ -906,7 +906,7 @@ func containerUsage(t *testing.T) map[string]Usage {
 	out := map[string]Usage{}
 	for _, p := range sum.Pods {
 		switch p.PodRef.Namespace {
-		case "argocd", "kwoi-system", "projectsveltos", "flux-system", "kwoi-pull": // kwoi-pull: Sveltos pull-mode appliers
+		case "argocd", "kwoi-system", "projectsveltos", "flux-system", "kwoi-pull", "kratix-platform-system", "crossplane-system": // kwoi-pull: Sveltos pull-mode appliers
 		default:
 			continue
 		}

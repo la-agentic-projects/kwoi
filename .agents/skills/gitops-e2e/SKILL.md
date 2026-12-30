@@ -15,6 +15,8 @@ scripts/e2e.sh setup      # kind "kwoi-mgmt", KWOI in-cluster, Argo CD (pinned),
 scripts/e2e.sh sveltos    # Sveltos Addon Controller, centralized agent mode
 scripts/e2e.sh sveltos-pull  # 2 pull-mode clusters, real sveltos-applier in kwoi-pull (hybrid)
 scripts/e2e.sh flux       # Flux CD (upstream install.yaml); FLUX_CONCURRENT=N for more workers
+scripts/e2e.sh kratix     # after flux: cert-manager, Kratix, S3 state store (SeaweedFS) + Flux Bucket
+scripts/e2e.sh crossplane # Crossplane + provider-kubernetes + provider-helm
 ```
 
 - KWOI runs in `kwoi-system` (`deploy/kwoi.yaml`); Argo CD/Sveltos reach clusters at
@@ -34,6 +36,8 @@ ARGOCD_VERSION=v3.6.4 scripts/e2e.sh test -run TestArgoCDScenarios     # functio
 scripts/e2e.sh test -run TestSveltos
 scripts/e2e.sh test -run 'TestFlux$'; KWOI_E2E_STAGE=3 scripts/e2e.sh test -run 'TestFluxScale$'
 for s in 1 2 3; do KWOI_E2E_STAGE=$s scripts/e2e.sh test -run TestArgoCDScale; done
+scripts/e2e.sh test -run '^TestKratix$'; scripts/e2e.sh test -run '^TestCrossplane$'   # docs/integrations.md
+KWOI_KRATIX_CLUSTERS=1000 scripts/e2e.sh test -run TestKratixScale -timeout 120m      # also KWOI_CROSSPLANE_CLUSTERS
 scripts/e2e.sh tune && KWOI_E2E_STAGE=4 scripts/e2e.sh test -run TestArgoCDScale   # ~25 min
 ```
 
@@ -100,3 +104,9 @@ kubectl --context kind-kwoi-mgmt -n projectsveltos logs deploy/addon-controller 
 KWOI_DATA_DIR=.e2e/data bin/kwoi kubeconfig <cluster> > c.kubeconfig
 kubectl --kubeconfig c.kubeconfig --server https://127.0.0.1:16444/clusters/<cluster> get all -A
 ```
+- Kratix: GitStateStore with basic auth needs HTTPS, so the e2e setup uses a BucketStateStore
+  (SeaweedFS). Flux in the management cluster replaces the per-worker Flux: two Kustomizations
+  per Destination (`destinations/<cluster>/dependencies` and `/resources`) from one Bucket source.
+- Crossplane: `kubectl wait provider/...` resolves to Flux's Provider kind when Flux is installed;
+  use `providers.pkg.crossplane.io/...`. provider-helm names the Helm release after the managed
+  resource.

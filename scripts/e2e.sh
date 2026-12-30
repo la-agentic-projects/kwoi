@@ -10,6 +10,8 @@
 #   scripts/e2e.sh sveltos   # install Sveltos Addon Controller (then: test -run TestSveltos)
 #   scripts/e2e.sh sveltos-pull  # 2 simulated clusters in Sveltos pull mode (then: test -run TestSveltosPullMode)
 #   scripts/e2e.sh flux      # install Flux CD (then: test -run TestFlux)
+#   scripts/e2e.sh kratix    # cert-manager, Kratix and an S3 state store; needs flux (then: test -run TestKratix)
+#   scripts/e2e.sh crossplane  # Crossplane with provider-kubernetes and provider-helm (then: test -run TestCrossplane)
 #
 # Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444),
 #      KIND_CONFIG (kind config file for a new cluster), KWOI_E2E_ARGOCD (1; 0 skips Argo CD and the git server)
@@ -152,6 +154,47 @@ flux() {
   done
 }
 
+kratix() {
+  # Kratix (docs/integrations.md): cert-manager for its webhook, the Kratix platform (upstream
+  # release manifest), an S3 bucket (SeaweedFS) as BucketStateStore and a Flux Bucket source
+  # (examples/kratix/state-store.yaml). Destinations are simulated clusters; Flux (scripts/e2e.sh
+  # flux) applies each Destination's paths to its simulated cluster. KRATIX_MANIFEST pins the
+  # manifest (default: the rolling "latest" release; docs/integrations.md records the tested digest).
+  local cm=${CERT_MANAGER_VERSION:-v1.22.0}
+  local manifest=${KRATIX_MANIFEST:-https://github.com/syntasso/kratix/releases/download/latest/kratix.yaml}
+  $K apply -f "https://github.com/cert-manager/cert-manager/releases/download/${cm}/cert-manager.yaml" >/dev/null
+  for d in cert-manager cert-manager-webhook cert-manager-cainjector; do
+    $K -n cert-manager rollout status "deployment/$d" --timeout=300s
+  done
+  $K apply --server-side --force-conflicts -f "$manifest" >/dev/null
+  $K -n kratix-platform-system rollout status deployment/kratix-platform-controller-manager --timeout=300s
+  for _ in $(seq 1 30); do $K apply -f examples/kratix/state-store.yaml >/dev/null 2>&1 && break; sleep 5; done   # webhook may need a moment
+  $K apply -f examples/kratix/state-store.yaml >/dev/null
+  $K -n kratix-e2e rollout status deployment/kratix-s3 --timeout=300s
+}
+
+crossplane() {
+  # Crossplane with provider-kubernetes and provider-helm (docs/integrations.md). Each simulated
+  # cluster gets its own ProviderConfig with a kubeconfig Secret; the test creates them.
+  local ver=${CROSSPLANE_VERSION:-2.5.0}
+  helm repo add crossplane-stable https://charts.crossplane.io/stable >/dev/null 2>&1 || true
+  helm repo update crossplane-stable >/dev/null
+  helm --kube-context "$CTX" upgrade --install crossplane crossplane-stable/crossplane --version "$ver" \
+    -n crossplane-system --create-namespace --wait --timeout 8m
+  $K apply -f - <<YAML
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata: {name: provider-kubernetes}
+spec: {package: "xpkg.crossplane.io/crossplane-contrib/provider-kubernetes:${PROVIDER_KUBERNETES_VERSION:-v1.5.0}"}
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata: {name: provider-helm}
+spec: {package: "xpkg.crossplane.io/crossplane-contrib/provider-helm:${PROVIDER_HELM_VERSION:-v1.6.0}"}
+YAML
+  $K wait --for=condition=Healthy providers.pkg.crossplane.io/provider-kubernetes providers.pkg.crossplane.io/provider-helm --timeout=600s
+}
+
 sveltos_pull() {
   # Sveltos pull mode, hybrid (task 13): sveltosctl registers SVELTOS_PULL_CLUSTERS (2, the free
   # tier limit) simulated clusters in pull mode; the registration objects go into the simulated
@@ -190,9 +233,11 @@ case "${1:-all}" in
   sveltos) sveltos ;;
   sveltos-pull) sveltos_pull ;;
   flux) flux ;;
+  kratix) kratix ;;
+  crossplane) crossplane ;;
   setup) setup ;;
   tune) tune ;;
   test) shift; run_tests "$@" ;;
   all) setup; shift || true; run_tests "$@" ;;
-  *) echo "usage: $0 [setup|test|all|tune|sveltos|sveltos-pull|flux]"; exit 2 ;;
+  *) echo "usage: $0 [setup|test|all|tune|sveltos|sveltos-pull|flux|kratix|crossplane]"; exit 2 ;;
 esac
