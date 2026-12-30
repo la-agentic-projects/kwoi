@@ -2,9 +2,9 @@
 
 How many simulated clusters can Flux manage on one machine when it installs a Helm chart into every
 cluster and corrects drift? The test was run with one helm-controller and with three
-helm-controller shards. Measured on 2026-12-30. Everything below was measured unless it is marked
-*computed*. Same method as for [Argo CD](argocd-max.md) and [Sveltos](sveltos-max.md); the
-comparison of the three tools is in [gitops-max.md](gitops-max.md).
+helm-controller shards. **Series 2026-12-30** (later series get their own date). Everything
+below was measured unless it is marked *computed*. Same method as for [Argo CD](argocd-max.md) and
+[Sveltos](sveltos-max.md); the comparison of the three tools is in [gitops-max.md](gitops-max.md).
 
 ## Result
 

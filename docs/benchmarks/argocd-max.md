@@ -2,7 +2,8 @@
 
 How many simulated clusters can Argo CD manage on one machine when it installs a Helm chart into
 every cluster and corrects drift? The test was run with one application controller, with three
-controller shards, and with three shards plus scale tuning. Measured on 2026-12-29/30. Everything
+controller shards, and with three shards plus scale tuning. **Series 2026-12-30** (the first result
+files are named 2026-12-29 because file names are in UTC; later series get their own date). Everything
 below was measured unless it is marked *computed*. Same method as for [Flux](flux-max.md) and
 [Sveltos](sveltos-max.md); the comparison of the three tools is in [gitops-max.md](gitops-max.md).
 
