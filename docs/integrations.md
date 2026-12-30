@@ -7,7 +7,7 @@ running inside each managed cluster**.
 
 Every "tested" entry below has an end-to-end test that runs the unmodified tool, in the kind
 management cluster of `scripts/e2e.sh` ([tests/e2e](../tests/e2e/)) or, for Radar, next to a local
-`kwoi serve` ([tests/radar](../tests/radar/)), and checks the result in the simulated clusters'
+`kwoi serve` ([tests/radar](../tests/radar/); Freelens runs its own UI tests), and checks the result in the simulated clusters'
 APIs. Entries without a test say so.
 
 ## Matrix
@@ -28,7 +28,8 @@ APIs. Entries without a test say so.
 | **Headlamp** (backend) | ✅ tested | cluster list from a kubeconfig with 1,000 contexts, per-cluster proxy, Helm release list; the browser views were not driven | `TestHeadlamp` (below) |
 | Rancher Fleet | ❌ not a fit | needs the fleet-agent inside each downstream cluster | – |
 | MultiKueue | ❌ not a fit (default), hybrid not tested | each worker must run its own Kueue ("acts like a standalone Kueue cluster"), and Kueue relies on admission webhooks, which KWOI never calls. A hybrid with one Kueue per worker in the management cluster (like OCM hosted mode) was not tried | – |
-| Lens, k9s | not tested | interactive desktop/terminal clients of the same APIs Radar and Headlamp use | – |
+| **Freelens** | ✅ tested | Freelens' own Playwright UI tests (`cluster-pages`, unmodified) against a simulated cluster: catalog, sidebar, every common cluster page, namespace and pod created in the editor and deleted from the context menu; also with 1,000 contexts in the catalog. Found two missing API types in KWOI (fixed) | `scripts/freelens-e2e.sh` (below) |
+| Lens, k9s | not tested | interactive desktop/terminal clients of the same APIs Radar, Headlamp and Freelens use | – |
 
 ## Kratix (measured 2026-12-30)
 
@@ -211,6 +212,25 @@ all 1,000 clusters (one request each, 3.0 s in sequence); the Helm release list 
 7.1.0 in one cluster and nothing in another. Backend memory: 16 MiB with 3, 29 MiB with 1,000
 contexts.
 
+## Freelens (measured 2026-12-30)
+
+**Setup**: Freelens v2.2.0 built from source (Node v24.24.0 and pnpm in `.e2e-tools/`), its
+Playwright tests `integration/__tests__/cluster-pages.tests.ts` run unchanged against a local
+`kwoi serve`. Two harness adaptations, both outside the tests: the tests read the kubeconfig
+directory from the OS user database (`os.userInfo().homedir`) and would use the real
+`~/.kube/config`, so the local build reads it from `FREELENS_KUBE_DIR` (one line in
+`setup-user-directory-paths.injectable.ts`); and the tests gate on `kind get kubeconfig`, so a
+`kind` shim prints the context `kind-freelens`, which points at KWOI.
+
+**Result**: 4/4 passed (1 skipped upstream with `it.skip`), no retries, 22 s; with 1,000
+contexts in the catalog (one kubeconfig, the other 999 sorted after the test context, since the
+catalog table is virtualized and the test clicks the row) 4/4 in 23 s, KWOI 175 MiB.
+
+**Found in KWOI** (fixed, reference-tested, see [compatibility](compatibility.md)): the first run
+failed on the "Validating Admission Policies" page, which Freelens hides when the cluster does not
+serve `validatingadmissionpolicies`; the next on "Certificate Signing Requests". KWOI now serves
+the four admission policy types and CertificateSigningRequests (with `/approval`).
+
 ## Not tested
 
 - Kratix with a Git state store (it accepts basic auth only over HTTPS; the e2e Git server is
@@ -241,10 +261,14 @@ KWOI_OCM_CLUSTERS=25 scripts/e2e.sh test -run '^TestOCMHostedScale$' -timeout 12
 
 KWOI_HEADLAMP_CLUSTERS=1000 scripts/e2e.sh test -run '^TestHeadlamp$'
 
+scripts/freelens-e2e.sh                  # Freelens cluster-pages UI tests (first build ~10 min)
+FREELENS_CONTEXTS=1000 scripts/freelens-e2e.sh
+
 scripts/radar-e2e.sh                     # TestRadar + TestRadarFleetSweep (100 contexts)
 RADAR_CONTEXTS=1000 RADAR_FAULTY=20 scripts/radar-e2e.sh -run TestRadarFleetSweep -timeout 2h
 ```
 
 Versions: `CERT_MANAGER_VERSION`, `KRATIX_MANIFEST`, `CROSSPLANE_VERSION`,
 `PROVIDER_KUBERNETES_VERSION`, `PROVIDER_HELM_VERSION`, `KARMADA_VERSION`, `OCM_VERSION` (see
-`scripts/e2e.sh`), `HEADLAMP_IMAGE`, `RADAR_VERSION` (see `scripts/radar-e2e.sh`).
+`scripts/e2e.sh`), `HEADLAMP_IMAGE`, `RADAR_VERSION` (see `scripts/radar-e2e.sh`), `FREELENS_VERSION`, `NODE_VERSION`
+(see `scripts/freelens-e2e.sh`).

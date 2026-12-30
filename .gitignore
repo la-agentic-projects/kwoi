@@ -12,3 +12,5 @@ bin/
 .e2e-baseline/
 .e2e-tools/
 .e2e-radar/
+.e2e-kubara/
+.e2e-freelens/

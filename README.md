@@ -138,7 +138,7 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 | ✅ Great | GitOps hubs: Argo CD, Flux, Sveltos in centralized agent mode |
 | ✅ Great | Platform orchestrators: Kratix (simulated clusters as Destinations), Crossplane with provider-kubernetes and provider-helm |
 | ✅ Great | Multi-cluster schedulers: Karmada in Push mode |
-| ✅ Great | Cluster UIs and AI agents: Skyhook Radar (dashboard, issues, MCP), Headlamp (backend) |
+| ✅ Great | Cluster UIs and AI agents: Skyhook Radar (dashboard, issues, MCP), Headlamp (backend), Freelens (its own UI tests) |
 | ✅ Great | Testing your own multi-cluster operators, locally or in CI |
 | ✅ Great | Comparing versions, sharding and settings under the same load |
 | 🟡 Partial | Capacity planning: calibrate against real control planes first |
@@ -149,8 +149,9 @@ KWOI fits when one controller manages many clusters through the Kubernetes API.
 | ❌ Not a fit | Real network, storage or runtime performance |
 | ❌ Not a fit | Single-cluster tests: use kind or KWOK |
 
-Every ✅ has an end-to-end test with the unmodified tool; the tool matrix with test names and
-measurements (Kratix, Crossplane, Karmada, Radar and Headlamp with 1,000 clusters) is in
+Every ✅ has an end-to-end test with the unmodified tool (Freelens: a local build that reads its
+test kubeconfig from a separate directory); the tool matrix with test names and measurements
+(Kratix, Crossplane, Karmada, Radar, Headlamp and Freelens with 1,000 clusters) is in
 [docs/integrations.md](docs/integrations.md).
 
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-gitops.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-gitops.png#gh-dark-mode-only" width="32" align="top" alt=""> GitOps integrations
