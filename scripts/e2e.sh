@@ -12,6 +12,7 @@
 #   scripts/e2e.sh flux      # install Flux CD (then: test -run TestFlux)
 #   scripts/e2e.sh kratix    # cert-manager, Kratix and an S3 state store; needs flux (then: test -run TestKratix)
 #   scripts/e2e.sh crossplane  # Crossplane with provider-kubernetes and provider-helm (then: test -run TestCrossplane)
+#   scripts/e2e.sh karmada   # Karmada control plane (Helm chart), port-forward (then: test -run TestKarmada)
 #
 # Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444),
 #      KIND_CONFIG (kind config file for a new cluster), KWOI_E2E_ARGOCD (1; 0 skips Argo CD and the git server)
@@ -106,7 +107,7 @@ PY
 }
 
 run_tests() {
-  KWOI_E2E=1 KWOI_DATA_DIR="$DIR/data" KWOI_E2E_CONTEXT="$CTX" \
+  KWOI_E2E=1 KWOI_DATA_DIR="$DIR/data" KWOI_E2E_CONTEXT="$CTX" KARMADA_KUBECONFIG="$DIR/karmada.kubeconfig" \
     go test -count=1 -timeout 120m -v ./tests/e2e/ "$@"
 }
 
@@ -195,6 +196,42 @@ YAML
   $K wait --for=condition=Healthy providers.pkg.crossplane.io/provider-kubernetes providers.pkg.crossplane.io/provider-helm --timeout=600s
 }
 
+karmada() {
+  # Karmada (docs/integrations.md): one control plane (its own kube-apiserver and etcd) from the
+  # release's Helm chart in namespace karmada-system. Simulated clusters join in Push mode: the
+  # test creates their Cluster objects; karmada-controller-manager talks to them directly.
+  # The harness reaches the Karmada API server through a port-forward ($DIR/karmada.kubeconfig).
+  local ver=${KARMADA_VERSION:-v1.19.2} kport=${KARMADA_PORT:-16445}
+  local chart="$DIR/bin/karmada-chart-$ver.tgz"
+  if [ ! -f "$chart" ]; then
+    mkdir -p "$DIR/bin"
+    curl -fsSL -o "$chart" "https://github.com/karmada-io/karmada/releases/download/$ver/karmada-chart-$ver.tgz"
+    curl -fsSL "https://github.com/karmada-io/karmada/releases/download/$ver/karmada-chart-$ver.tgz.sha256" |
+      awk -v f="$chart" '{print $1"  "f}' | shasum -a 256 -c - >/dev/null
+  fi
+  # No --wait: the chart's karmada-static-resource Job deletes itself 10 s after it finished
+  # (ttlSecondsAfterFinished) and Helm 4 then waits for it forever.
+  helm --kube-context "$CTX" upgrade --install karmada "$chart" -n karmada-system --create-namespace --timeout 15m
+  $K -n karmada-system rollout status deploy --timeout=15m
+  $K -n karmada-system get secret karmada-kubeconfig -o jsonpath='{.data.kubeconfig}' | base64 -d |
+    sed -E "s#server: https://[^ ]+#server: https://127.0.0.1:$kport#" > "$DIR/karmada.kubeconfig"
+  pkill -f "port-forward.*svc/karmada-apiserver $kport:5443" 2>/dev/null || true
+  nohup $K -n karmada-system port-forward svc/karmada-apiserver "$kport:5443" >"$DIR/karmada-port-forward.log" 2>&1 &
+  for _ in $(seq 1 30); do
+    kubectl --kubeconfig "$DIR/karmada.kubeconfig" get --raw /readyz >/dev/null 2>&1 && break
+    sleep 1
+  done
+  kubectl --kubeconfig "$DIR/karmada.kubeconfig" get --raw /readyz >/dev/null
+  # The static-resource Job installs Karmada's CRDs into the Karmada API server; the Cluster API
+  # comes from karmada-aggregated-apiserver (an APIService, not a CRD).
+  for _ in $(seq 1 60); do
+    kubectl --kubeconfig "$DIR/karmada.kubeconfig" get crd propagationpolicies.policy.karmada.io >/dev/null 2>&1 &&
+      kubectl --kubeconfig "$DIR/karmada.kubeconfig" get clusters.cluster.karmada.io >/dev/null 2>&1 && break
+    sleep 5
+  done
+  kubectl --kubeconfig "$DIR/karmada.kubeconfig" get clusters.cluster.karmada.io >/dev/null
+}
+
 sveltos_pull() {
   # Sveltos pull mode, hybrid (task 13): sveltosctl registers SVELTOS_PULL_CLUSTERS (2, the free
   # tier limit) simulated clusters in pull mode; the registration objects go into the simulated
@@ -234,10 +271,11 @@ case "${1:-all}" in
   sveltos-pull) sveltos_pull ;;
   flux) flux ;;
   kratix) kratix ;;
+  karmada) karmada ;;
   crossplane) crossplane ;;
   setup) setup ;;
   tune) tune ;;
   test) shift; run_tests "$@" ;;
   all) setup; shift || true; run_tests "$@" ;;
-  *) echo "usage: $0 [setup|test|all|tune|sveltos|sveltos-pull|flux|kratix|crossplane]"; exit 2 ;;
+  *) echo "usage: $0 [setup|test|all|tune|sveltos|sveltos-pull|flux|kratix|crossplane|karmada]"; exit 2 ;;
 esac

@@ -905,8 +905,12 @@ func containerUsage(t *testing.T) map[string]Usage {
 	_ = json.Unmarshal(raw, &sum)
 	out := map[string]Usage{}
 	for _, p := range sum.Pods {
-		switch p.PodRef.Namespace {
-		case "argocd", "kwoi-system", "projectsveltos", "flux-system", "kwoi-pull", "kratix-platform-system", "crossplane-system": // kwoi-pull: Sveltos pull-mode appliers
+		switch ns := p.PodRef.Namespace; {
+		case ns == "argocd", ns == "kwoi-system", ns == "projectsveltos", ns == "flux-system",
+			ns == "kwoi-pull", // Sveltos pull-mode appliers
+			ns == "kratix-platform-system", ns == "crossplane-system", ns == "karmada-system",
+			ns == "open-cluster-management", ns == "open-cluster-management-hub",
+			ns == "headlamp-e2e", strings.HasPrefix(ns, "klusterlet-"): // OCM hosted-mode agents, one namespace per cluster
 		default:
 			continue
 		}
