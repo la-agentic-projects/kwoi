@@ -13,6 +13,7 @@
 #   scripts/e2e.sh kratix    # cert-manager, Kratix and an S3 state store; needs flux (then: test -run TestKratix)
 #   scripts/e2e.sh crossplane  # Crossplane with provider-kubernetes and provider-helm (then: test -run TestCrossplane)
 #   scripts/e2e.sh karmada   # Karmada control plane (Helm chart), port-forward (then: test -run TestKarmada)
+#   scripts/e2e.sh ocm       # OCM hub + klusterlet operator, hosted mode (then: test -run TestOCMHosted)
 #
 # Env: KIND_CLUSTER (kwoi-mgmt), ARGOCD_VERSION (v3.6.4), KWOI_E2E_DIR (.e2e), KWOI_E2E_PORT (16444),
 #      KIND_CONFIG (kind config file for a new cluster), KWOI_E2E_ARGOCD (1; 0 skips Argo CD and the git server)
@@ -108,6 +109,7 @@ PY
 
 run_tests() {
   KWOI_E2E=1 KWOI_DATA_DIR="$DIR/data" KWOI_E2E_CONTEXT="$CTX" KARMADA_KUBECONFIG="$DIR/karmada.kubeconfig" \
+    OCM_BOOTSTRAP_KUBECONFIG="$DIR/ocm-bootstrap.kubeconfig" \
     go test -count=1 -timeout 120m -v ./tests/e2e/ "$@"
 }
 
@@ -232,6 +234,50 @@ karmada() {
   kubectl --kubeconfig "$DIR/karmada.kubeconfig" get clusters.cluster.karmada.io >/dev/null
 }
 
+ocm() {
+  # Open Cluster Management in hosted mode (docs/integrations.md): clusteradm installs the hub
+  # (cluster manager); the klusterlet operator (Helm chart, without a Klusterlet) runs in the same
+  # cluster, which is therefore also the hosting cluster. The test creates one SingletonHosted
+  # Klusterlet per simulated cluster. clusteradm join is not used: with hub and hosting cluster in
+  # one cluster it waits for a klusterlet operator it does not install. The hub bootstrap
+  # kubeconfig (internal API address, bootstrap token) goes to $DIR/ocm-bootstrap.kubeconfig.
+  local ver=${OCM_VERSION:-v1.4.0} bin os arch token ca
+  bin="$DIR/bin/clusteradm-$ver"
+  if [ ! -x "$bin" ]; then
+    mkdir -p "$DIR/bin"
+    os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
+    case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+    # The release publishes no checksums.
+    curl -fsSL "https://github.com/open-cluster-management-io/clusteradm/releases/download/$ver/clusteradm_${os}_${arch}.tar.gz" |
+      tar -xzO clusteradm > "$bin"
+    chmod +x "$bin"
+  fi
+  $K get clustermanager cluster-manager >/dev/null 2>&1 ||
+    "$bin" init --wait --context "$CTX" --use-bootstrap-token --bundle-version "${ver#v}" >/dev/null
+  $K wait --for=condition=HubRegistrationDegraded=false clustermanager cluster-manager --timeout=300s
+  helm repo add ocm https://open-cluster-management.io/helm-charts >/dev/null 2>&1 || true
+  helm repo update ocm >/dev/null
+  helm --kube-context "$CTX" upgrade --install klusterlet-operator ocm/klusterlet --version "${ver#v}" \
+    -n open-cluster-management --set klusterlet.create=false --wait --timeout 5m
+  token=$("$bin" get token --use-bootstrap-token --context "$CTX" | grep -oE 'hub-token [^ ]+' | awk '{print $2}')
+  ca=$(kubectl config view --raw -o jsonpath="{.clusters[?(@.name==\"$CTX\")].cluster.certificate-authority-data}")
+  (umask 077; cat > "$DIR/ocm-bootstrap.kubeconfig" <<YAML
+apiVersion: v1
+kind: Config
+clusters:
+- name: hub
+  cluster: {server: "https://$KIND_CLUSTER-control-plane:6443", certificate-authority-data: "$ca"}
+users:
+- name: bootstrap
+  user: {token: "$token"}
+contexts:
+- name: bootstrap
+  context: {cluster: hub, user: bootstrap}
+current-context: bootstrap
+YAML
+  )
+}
+
 sveltos_pull() {
   # Sveltos pull mode, hybrid (task 13): sveltosctl registers SVELTOS_PULL_CLUSTERS (2, the free
   # tier limit) simulated clusters in pull mode; the registration objects go into the simulated
@@ -272,10 +318,11 @@ case "${1:-all}" in
   flux) flux ;;
   kratix) kratix ;;
   karmada) karmada ;;
+  ocm) ocm ;;
   crossplane) crossplane ;;
   setup) setup ;;
   tune) tune ;;
   test) shift; run_tests "$@" ;;
   all) setup; shift || true; run_tests "$@" ;;
-  *) echo "usage: $0 [setup|test|all|tune|sveltos|sveltos-pull|flux|kratix|crossplane|karmada]"; exit 2 ;;
+  *) echo "usage: $0 [setup|test|all|tune|sveltos|sveltos-pull|flux|kratix|crossplane|karmada|ocm]"; exit 2 ;;
 esac

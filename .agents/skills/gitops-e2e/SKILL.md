@@ -17,6 +17,9 @@ scripts/e2e.sh sveltos-pull  # 2 pull-mode clusters, real sveltos-applier in kwo
 scripts/e2e.sh flux       # Flux CD (upstream install.yaml); FLUX_CONCURRENT=N for more workers
 scripts/e2e.sh kratix     # after flux: cert-manager, Kratix, S3 state store (SeaweedFS) + Flux Bucket
 scripts/e2e.sh crossplane # Crossplane + provider-kubernetes + provider-helm
+scripts/e2e.sh karmada    # Karmada control plane (Helm chart) + port-forward (.e2e/karmada.kubeconfig)
+scripts/e2e.sh ocm        # OCM hub + klusterlet operator; hosted Klusterlets are created by the test
+scripts/radar-e2e.sh      # Skyhook Radar against a local kwoi serve (no kind needed)
 ```
 
 - KWOI runs in `kwoi-system` (`deploy/kwoi.yaml`); Argo CD/Sveltos reach clusters at
@@ -110,3 +113,12 @@ kubectl --kubeconfig c.kubeconfig --server https://127.0.0.1:16444/clusters/<clu
 - Crossplane: `kubectl wait provider/...` resolves to Flux's Provider kind when Flux is installed;
   use `providers.pkg.crossplane.io/...`. provider-helm names the Helm release after the managed
   resource.
+- Karmada: install the chart without `helm --wait` (its static-resource Job deletes itself and
+  Helm 4 waits forever); the Cluster API is an APIService (karmada-aggregated-apiserver), not a
+  CRD. Members are removed at ~3/s, so cleanup of 1,000 members takes ~5.5 min.
+- OCM hosted mode with hub = hosting cluster: `clusteradm join` waits for a klusterlet operator it
+  never installs; use the klusterlet chart (`klusterlet.create=false`) plus one SingletonHosted
+  Klusterlet per cluster. During an outage the agent reports Available=False
+  (ManagedClusterKubeAPIServerUnavailable), not Unknown. A Klusterlet's finalizer needs its
+  managed cluster reachable: restore availability before deleting.
+- Don't edit scripts/e2e.sh while a run uses it: bash reads scripts incrementally.
