@@ -4,22 +4,41 @@ How many simulated clusters can Sveltos manage on one machine when it installs a
 every cluster and corrects drift? Same harness, stages and pass criteria as for
 [Argo CD](argocd-max.md) and [Flux](flux-max.md); the comparison of the three tools is in
 [gitops-max.md](gitops-max.md). Sveltos runs in more modes than the other tools, so this page has
-six runs: centralized agent mode (with and without `sveltos-agent`, with agent grouping, 1:1,
-sharded), the default local mode, and pull mode.
+six runs: centralized agent mode (with agent grouping or 1:1, with or without the optional
+`sveltos-agent`, sharded), the default local mode, and pull mode.
 
 **Series 2026-12-30.** All runs below were measured on 2026-12-30 (result files are named in UTC);
 later series get their own date. Everything below was measured unless it is marked *computed*. An
 earlier study of agent grouping with a different harness (2026-12-24) is in
 [sveltos-agent-grouping.md](sveltos-agent-grouping.md).
 
+## Two agents, three setups
+
+Sveltos has **two agents**, and the setups below differ in which of them run:
+
+| Agent | Job | S1 / S2 (10,000 / 7,500) | S3 (1,000) | S4 (500) |
+|---|---|---|---|---|
+| `drift-detection-manager` | notices manual changes in a managed cluster, so that Sveltos reverts them | on, grouped | on, grouped | on, 1 per cluster |
+| `sveltos-agent` | evaluates Classifier, HealthCheck and EventTrigger (not needed to deploy or revert drift) | **off** | on, grouped | on, 1 per cluster |
+
+"Grouped" (agent grouping, an enterprise feature that needs a license) means one agent instance
+serves 100 clusters instead of each cluster getting its own. So S1's 10,000 clusters are Sveltos
+with drift correction (7 s) but **without** Classifier, HealthCheck and EventTrigger; with both
+agents the limit was 1,000 clusters grouped and 500 without grouping.
+
+![Two Sveltos agents, three setups in the max test](../diagrams/sveltos-agents.png)
+
+Where the agents run (centralized, local, pull mode) is explained with a diagram in
+[sveltos.md](../sveltos.md#agent-modes-at-a-glance).
+
 ## Result
 
 | Run | Sveltos setup | Largest passing stage | Next stage | Limited by |
 |---|---|---:|---|---|
-| S1 | centralized, agent grouping 100, without `sveltos-agent` | **10,000 clusters / 10,000 apps** | 12,500: stopped by the guard | memory: 102 drift-detection instances + management kube-apiserver |
+| S1 | centralized, agent grouping 100; drift-detection on, `sveltos-agent` off | **10,000 clusters / 10,000 apps** | 12,500: stopped by the guard | memory: 102 drift-detection instances + management kube-apiserver |
 | S2 | as S1, clusters spread over 3 shards | **7,500 / 7,500** | 10,000: stopped by the guard | memory during the faster deployment |
-| S3 | centralized, agent grouping 100, with `sveltos-agent` | **1,000 / 1,000** | 2,000: stopped by the guard | grouped `sveltos-agent`s (1.3 GiB per 100 clusters) |
-| S4 | centralized, 1:1 (`sveltos-agent` + drift-detection pod per cluster) | **500 / 500** | 750: stopped by the guard | 2 pods per cluster, 37 MiB per cluster |
+| S3 | centralized, agent grouping 100; both agents on | **1,000 / 1,000** | 2,000: stopped by the guard | grouped `sveltos-agent`s (1.3 GiB per 100 clusters) |
+| S4 | centralized, no grouping: both agents, one pod each per cluster | **500 / 500** | 750: stopped by the guard | 2 pods per cluster, 37 MiB per cluster |
 | S5 | **local (Sveltos' default)**, agents in the managed clusters; drift not checked | **2,000 / 2,000** | 3,000: `classifier-manager` OOMKilled at its 512Mi chart limit | classifier-manager limit |
 | S6 | **pull mode**, one real `sveltos-applier` per cluster in the management cluster | none: drift not reverted (0/12) at 100 | – | simulator limit: drift-detection runs inside the simulated cluster |
 | S6b | as S6, drift not checked | **750 / 750** | 1,000: stopped by the guard | one applier process per cluster, 33 MiB per cluster |
@@ -231,7 +250,7 @@ investigated (the appliers request only 5m CPU each).
 ```bash
 export SVELTOS_LICENSE_FILE=/path/to/sveltos-license.yaml   # never committed
 s() { scripts/gitops-max.sh sveltos "$@"; }
-# S1 / S2: centralized, grouping 100, without sveltos-agent; 1 or 3 shards
+# S1 / S2: centralized, grouping 100, sveltos-agent off (drift-detection on); 1 or 3 shards
 GM_SHARDS=1 s setup && GM_SHARDS=1 s stage 100 1000 2000 3000 5000 7500 10000 12500 15000; scripts/gitops-max.sh down
 GM_SHARDS=3 s setup && GM_SHARDS=3 s stage 100 1000 2000 3000 5000 7500 10000 12500 15000; scripts/gitops-max.sh down
 ST="100 250 500 750 1000 2000 3000 5000 7500 10000 12500 15000"

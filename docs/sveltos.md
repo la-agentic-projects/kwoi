@@ -23,6 +23,25 @@ Automated: `scripts/e2e.sh sveltos && scripts/e2e.sh test -run TestSveltos`
 (`tests/e2e/sveltos_test.go`): registration, ConfigMap resources + Helm chart, drift detection,
 classifier, update propagation, stop-matching cleanup: **6/6 pass**.
 
+## Agent modes at a glance
+
+![Sveltos: where the agents run, and what works with simulated clusters](diagrams/sveltos-modes.png)
+
+Sveltos deploys with its addon-controller in the management cluster; that always works. Two
+agents add the rest: `drift-detection-manager` (reverts manual changes) and `sveltos-agent`
+(Classifier, HealthCheck, EventTrigger). Where they run decides what works with KWOI, because a
+simulated pod runs no process:
+
+- **Centralized agent mode** (used in KWOI's tests): both agents run in the management cluster and
+  reach the simulated cluster through its API. Everything works.
+- **Local mode** (Sveltos' default): both agents are deployed into the managed cluster and never
+  start there. Deployment works, drift correction, Classifier and health checks do not.
+- **Pull mode**: the managed cluster's `sveltos-applier` pulls and applies (in the tests it runs
+  in the management cluster with the simulated cluster's kubeconfig); drift detection would run
+  inside the managed cluster and does not.
+
+How many clusters each setup managed: [benchmarks/sveltos-max.md](benchmarks/sveltos-max.md).
+
 ## KWOI features Sveltos relies on
 
 - Server-side apply (ADR 0007): Sveltos deploys resources with SSA (field manager

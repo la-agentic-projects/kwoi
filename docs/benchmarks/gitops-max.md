@@ -7,7 +7,7 @@ and findings per tool are in:
 - [argocd-max.md](argocd-max.md): Argo CD 3.6.4, 1 controller, 3 shards, 3 shards + scale tuning
 - [flux-max.md](flux-max.md): Flux 2.10.2, 1 helm-controller, 3 helm-controller shards
 - [sveltos-max.md](sveltos-max.md): Sveltos 1.19.1 in centralized, local and pull mode; agent
-  grouping, 1:1, with and without `sveltos-agent`, 3 shards
+  grouping, 1:1, with and without the optional `sveltos-agent`, 3 shards
 
 **Series 2026-12-30.** All runs on this page were measured on 2026-12-30 with the same test
 (`tests/e2e/gitops_max_test.go`); later series get their own date. Everything below was measured
@@ -20,12 +20,12 @@ in [sveltos-agent-grouping.md](sveltos-agent-grouping.md) and not part of this c
 |---|---|---:|---:|---:|---|---|
 | Flux | F1: 1 helm-controller | **15,000** (target, no limit reached) | 1.4 GiB | 0.1 MiB | 205 / 301 s | not reached (node 8.9 of 47 GiB) |
 | Flux | F2: 3 helm-controller shards | **15,000** (no limit reached) | 1.9 GiB | 0.1 MiB | 162 / 288 s | not reached (node 9.7 of 47 GiB) |
-| Sveltos | S1: centralized, agent grouping 100, without `sveltos-agent` | 10,000 | 18.6 GiB | 1.9 MiB | 7.0 / 7.0 s | memory: drift-detection instances + management kube-apiserver |
+| Sveltos | S1: centralized, agent grouping 100; drift-detection on, `sveltos-agent` off | 10,000 | 18.6 GiB | 1.9 MiB | 7.0 / 7.0 s | memory: drift-detection instances + management kube-apiserver |
 | Sveltos | S2: as S1, 3 shards | 7,500 | 15.5 GiB | 2.1 MiB | 9.1 / 12.1 s | memory during deployment |
 | Argo CD | A3: 3 shards + scale tuning | 4,000 | 31.4 GiB | 8.0 MiB | 1.0 / 7.1 s | application controller shards |
 | Argo CD | A1 / A2: 1 controller or 3 shards, defaults | 3,000 | 27.3 / 26.4 GiB | 9.3 / 9.0 MiB | 1.0 / 1.0 s | application controller |
-| Sveltos | S3: centralized, agent grouping 100, with `sveltos-agent` | 1,000 | 14.7 GiB | 15.0 MiB | 11.1 / 11.1 s | grouped `sveltos-agent`s |
-| Sveltos | S4: centralized, 1:1 | 500 | 18.2 GiB | 37.2 MiB | 6.1 / 6.1 s | 2 agent pods per cluster |
+| Sveltos | S3: centralized, agent grouping 100; both agents on | 1,000 | 14.7 GiB | 15.0 MiB | 11.1 / 11.1 s | grouped `sveltos-agent`s |
+| Sveltos | S4: centralized, both agents, one pod each per cluster | 500 | 18.2 GiB | 37.2 MiB | 6.1 / 6.1 s | 2 agent pods per cluster |
 
 Sveltos in local mode (S5) and pull mode (S6) runs drift detection inside the managed clusters,
 where simulated pods run no process, so criterion 3 cannot pass in KWOI. Without it, local mode
@@ -33,8 +33,11 @@ deployed 2,000 clusters (stopped at 3,000 by an OOMKilled `classifier-manager` a
 limit) and pull mode 750 (stopped at 1,000 by the guard, one applier process per cluster); see [sveltos-max.md](sveltos-max.md).
 
 - **Flux needs the least memory per cluster by far** and was the only tool to reach the
-  15,000-cluster target on this machine. Sveltos comes second with agent grouping and without
-  `sveltos-agent` (10,000); with every Sveltos feature on it ends at 1,000 (grouped) or 500 (1:1).
+  15,000-cluster target on this machine. Sveltos comes second with 10,000, but only with agent
+  grouping (license) and with its optional `sveltos-agent` off, i.e. without Classifier,
+  HealthCheck and EventTrigger (drift correction stays on). With every Sveltos feature on it ends
+  at 1,000 (grouped) or 500 (one agent pair per cluster). The two agents are explained in
+  [sveltos-max.md](sveltos-max.md#two-agents-three-setups).
 - **The tools trade memory for drift latency.** Argo CD watches every resource type in every
   cluster and reverts drift in about 1 s, which costs about 9 GiB per 1,000 clusters. Sveltos'
   drift-detection watches only the deployed resources and reverts in 3–13 s. Flux watches nothing
