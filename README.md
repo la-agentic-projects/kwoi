@@ -111,7 +111,9 @@ Measured on one MacBook (47 GiB container VM), Argo CD without limits deploying 
 | Clusters reached, 4 apps | emergency stop at 34 | 100, all 400 Applications Synced |
 | First limit | spoke API servers | the Argo CD controller (26 GiB at 3,000 clusters with 1 app) |
 
-![Most clusters on one MacBook by applications per cluster, KWOK vs KWOI](docs/benchmarks/kwok-vs-kwoi.svg)
+
+
+<img src="docs/benchmarks/kwok-vs-kwoi-light.svg#gh-light-mode-only" align="top" alt=""><img src="docs/benchmarks/kwok-vs-kwoi-dark.svg#gh-dark-mode-only" align="top" alt="">
 
 Details, Argo CD sizing (OOMKilled points, sharding) and deviations: [docs/benchmarks/kwok-comparison.md](docs/benchmarks/kwok-comparison.md). The same clusters managed by Argo CD, Flux and Sveltos, with resources per 10 clusters: [docs/benchmarks/gitops-comparison.md](docs/benchmarks/gitops-comparison.md).
 
