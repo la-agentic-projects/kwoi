@@ -182,7 +182,7 @@ KWOI is a test simulator, not a Kubernetes distribution:
 
 See [docs/compatibility.md](docs/compatibility.md) for details.
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-cli.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-cli.png#gh-dark-mode-only" width="32" align="top" alt=""> Learn more
+## <img src="docs/brand/classic/emoji-128/kwoi-classic-graduation.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-graduation.png#gh-dark-mode-only" width="32" align="top" alt=""> Learn more
 
 | Topic | |
 |---|---|
