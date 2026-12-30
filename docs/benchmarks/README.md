@@ -39,6 +39,10 @@ workloads): [max-scale.md](max-scale.md).
 Maximal Sveltos test (podinfo via Helm with drift detection; 1:1 vs. agent grouping, up to
 10,000 managed clusters): [sveltos-max.md](sveltos-max.md).
 
+Maximal Argo CD and Flux tests with the same method (podinfo via Helm, drift correction,
+sharding; Argo CD up to 4,000, Flux 15,000 managed clusters) and the comparison of all three
+tools: [gitops-max.md](gitops-max.md).
+
 ## Reproduction
 
 ```bash

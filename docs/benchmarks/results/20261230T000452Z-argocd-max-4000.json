@@ -1,0 +1,93 @@
+{
+  "tool": "argocd",
+  "version": "quay.io/argoproj/argocd:v3.6.4",
+  "clusters": 4000,
+  "newClusters": 1000,
+  "shards": 1,
+  "config": {
+    "controller.operation.processors": "",
+    "controller.sharding.algorithm": "round-robin",
+    "controller.status.processors": "",
+    "resource.inclusions": "false",
+    "timeout.reconciliation": ""
+  },
+  "podinfoChart": "7.1.0",
+  "started": "2026-12-30T00:04:52.166421Z",
+  "registerSeconds": 3.3060255,
+  "allDeployedSeconds": 0,
+  "deployed": 3059,
+  "failed": 0,
+  "podinfoAvailableInSimulatedClusters": 3089,
+  "verifySeconds": 0.382799167,
+  "drift": null,
+  "driftReverted": 0,
+  "driftRevertP50Seconds": 0,
+  "driftRevertMaxSeconds": 0,
+  "toolPods": {
+    "total": 7,
+    "notReady": 0,
+    "restarts": 0,
+    "controllerPods": 1
+  },
+  "toolTotalWorkingSetMiB": 33797.09375,
+  "toolCPUCores": 9.510915152,
+  "topContainers": [
+    "argocd/argocd-application-controller-0/argocd-application-controller 32952 MiB 9.00 cores",
+    "argocd/argocd-notifications-controller-67868999-rlsdj/argocd-notifications-controller 285 MiB 0.01 cores",
+    "argocd/argocd-applicationset-controller-84955b6657-scqwj/argocd-applicationset-controller 244 MiB 0.01 cores",
+    "argocd/argocd-server-854cd5596c-47lp6/argocd-server 166 MiB 0.01 cores",
+    "argocd/argocd-repo-server-68555546d6-qjb77/argocd-repo-server 76 MiB 0.46 cores",
+    "argocd/argocd-dex-server-867b98c584-ztbsz/dex 41 MiB 0.00 cores",
+    "argocd/argocd-redis-7b9f7b78dd-5r52c/redis 33 MiB 0.01 cores"
+  ],
+  "kwoiWorkingSetMiB": 4330.1328125,
+  "kwoiCPUCores": 0.320086285,
+  "nodeMemory": {
+    "workingSetMiB": 40164.71875,
+    "availableMiB": 8186.84765625
+  },
+  "simulatorStats": {
+    "pid": 1,
+    "startedAt": "2026-12-29T23:46:26.278624124Z",
+    "clusters": 4000,
+    "objects": 89105,
+    "goroutines": 161471,
+    "heapAllocBytes": 2022910152,
+    "heapInuseBytes": 2965004288,
+    "sysBytes": 5169444856,
+    "heapIdleBytes": 728735744,
+    "heapReleasedBytes": 422445056,
+    "stackSysBytes": 1347813376,
+    "nextGCBytes": 4525612426,
+    "totalAllocBytes": 18114996584,
+    "numGC": 56,
+    "gcPauseTotalNs": 38427509,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 150634,
+    "tcpConnections": 5385
+  },
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 96010,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 232675,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 8809,
+    "kwoi_api_requests_total{code=\"200\",verb=\"watch\"}": 82000,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 9400,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 10564,
+    "kwoi_watch_connections": 150662,
+    "kwoi_watch_events_total": 70734
+  },
+  "timeline": [
+    "registered 1000 new clusters (total 4000, shards 1) in 3.3s",
+    "4s apps=3000 deployed=3000 failed=0/4000 pods=7 notReady=0 restarts=0 oom=0 node=35390MiB",
+    "20s apps=3412 deployed=3030 failed=0/4000 pods=7 notReady=0 restarts=0 oom=0 node=33942MiB",
+    "36s apps=4000 deployed=3044 failed=0/4000 pods=7 notReady=0 restarts=0 oom=0 node=32454MiB",
+    "52s apps=4000 deployed=3056 failed=0/4000 pods=7 notReady=0 restarts=0 oom=0 node=33638MiB",
+    "1m8s apps=4000 deployed=3059 failed=0/4000 pods=7 notReady=0 restarts=0 oom=0 node=40165MiB",
+    "stopped by the machine guard: kind node memory 40165 MiB",
+    "podinfo available with 2 replicas in 3089/4000 simulated clusters (checked in 0.4s) [acm-03089(spec=0 avail=0 err=deployments.apps \"podinfo\" not found) acm-03105(spec=0 avail=0 err=deployments.apps \"podinfo\" not found) acm-03101(spec=0 avail=0 err=deployments.apps \"podinfo\" not found) acm-03110(spec=0 avail=0 err=deployments.apps \"podinfo\" not found) acm-03112(spec=0 avail=0 err=deployments.apps \"podinfo\" not found)]",
+    "result: success=false deployed=3059/4000 in 0s, podinfo 3089/4000, drift 0/0, argocd 7 pods 33797 MiB 9.51 cores, kwoi 4330 MiB 0.32 cores, node 40165 MiB (available 8187)"
+  ],
+  "success": false,
+  "notes": "stopped by the machine guard: kind node memory 40165 MiB"
+}

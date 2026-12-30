@@ -3,7 +3,8 @@
 How many simulated clusters can Sveltos manage on one machine when it installs an application with
 Helm into every cluster and corrects drift? The test was run with and without agent grouping
 (Sveltos Enterprise) and with and without `sveltos-agent`. Measured on 2026-12-24. Everything below
-was measured unless it is marked *computed*.
+was measured unless it is marked *computed*. Argo CD and Flux with the same method:
+[gitops-max.md](gitops-max.md).
 
 ## Result
 

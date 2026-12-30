@@ -1,0 +1,167 @@
+{
+  "tool": "flux",
+  "version": "ghcr.io/fluxcd/helm-controller:v1.7.3",
+  "clusters": 7500,
+  "newClusters": 2500,
+  "shards": 1,
+  "config": {
+    "driftDetection": "enabled",
+    "helmControllerArgs": "--events-addr=http://notification-controller.flux-system.svc.cluster.local./ --watch-all-namespaces --log-level=info --log-encoding=json --enable-leader-election",
+    "helmReleaseInterval": "5m",
+    "installDisableWait": "true"
+  },
+  "podinfoChart": "7.1.0",
+  "started": "2026-12-30T01:03:36.371041Z",
+  "registerSeconds": 23.210893208,
+  "allDeployedSeconds": 121.048630708,
+  "deployed": 7500,
+  "failed": 0,
+  "podinfoAvailableInSimulatedClusters": 7500,
+  "verifySeconds": 0.620666958,
+  "drift": [
+    {
+      "cluster": "flm-00000",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 230.786870334
+    },
+    {
+      "cluster": "flm-00626",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 256.865976
+    },
+    {
+      "cluster": "flm-01252",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 269.898256167
+    },
+    {
+      "cluster": "flm-01875",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 28.128038083
+    },
+    {
+      "cluster": "flm-02501",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 34.155437667
+    },
+    {
+      "cluster": "flm-03127",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 66.261587375
+    },
+    {
+      "cluster": "flm-03750",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 99.372353666
+    },
+    {
+      "cluster": "flm-04376",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 153.551532292
+    },
+    {
+      "cluster": "flm-05002",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 164.58459325
+    },
+    {
+      "cluster": "flm-05625",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 194.673005458
+    },
+    {
+      "cluster": "flm-06251",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 232.791563458
+    },
+    {
+      "cluster": "flm-06877",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 245.82861725
+    }
+  ],
+  "driftReverted": 12,
+  "driftRevertP50Seconds": 194.673005458,
+  "driftRevertMaxSeconds": 269.898256167,
+  "toolPods": {
+    "total": 7,
+    "notReady": 0,
+    "restarts": 0,
+    "controllerPods": 1
+  },
+  "toolTotalWorkingSetMiB": 841.85546875,
+  "toolCPUCores": 0.569419694,
+  "topContainers": [
+    "flux-system/helm-controller-96854f549-vdhls/manager 422 MiB 0.52 cores",
+    "flux-system/source-controller-644b974d79-d8nzj/manager 236 MiB 0.05 cores",
+    "flux-system/source-watcher-b876f6569-6vm8f/manager 64 MiB 0.00 cores",
+    "flux-system/notification-controller-656fc8558f-jdmmj/manager 44 MiB 0.00 cores",
+    "flux-system/kustomize-controller-778ccc75cb-42n4t/manager 34 MiB 0.00 cores",
+    "flux-system/image-automation-controller-76bc487665-f2tj8/manager 23 MiB 0.00 cores",
+    "flux-system/image-reflector-controller-577df75d4f-k8gtx/manager 19 MiB 0.00 cores"
+  ],
+  "kwoiWorkingSetMiB": 1804.6796875,
+  "kwoiCPUCores": 0.119114195,
+  "nodeMemory": {
+    "workingSetMiB": 5657.52734375,
+    "availableMiB": 42694.0390625
+  },
+  "simulatorStats": {
+    "pid": 1,
+    "startedAt": "2026-12-30T00:33:39.901017653Z",
+    "clusters": 7500,
+    "objects": 187500,
+    "goroutines": 54,
+    "heapAllocBytes": 822357776,
+    "heapInuseBytes": 1078280192,
+    "sysBytes": 2160233464,
+    "heapIdleBytes": 1023426560,
+    "heapReleasedBytes": 257253376,
+    "stackSysBytes": 3833856,
+    "nextGCBytes": 1642706410,
+    "totalAllocBytes": 67345949328,
+    "numGC": 239,
+    "gcPauseTotalNs": 110618753,
+    "queueDepth": 0,
+    "inFlightTransitions": 2,
+    "watchConnections": 0,
+    "tcpConnections": 15
+  },
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 193139,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 41898,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 53940,
+    "kwoi_api_requests_total{code=\"200\",verb=\"update\"}": 7500,
+    "kwoi_api_requests_total{code=\"201\",verb=\"create\"}": 7500,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 22500,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 15000,
+    "kwoi_watch_connections": 0,
+    "kwoi_watch_events_total": 0
+  },
+  "timeline": [
+    "registered 2500 new clusters (total 7500, shards 1) in 23.2s",
+    "24s apps=7500 deployed=5303 failed=0/7500 pods=7 notReady=0 restarts=0 oom=0 node=4468MiB",
+    "40s apps=7500 deployed=5552 failed=0/7500 pods=7 notReady=0 restarts=0 oom=0 node=4637MiB",
+    "56s apps=7500 deployed=5846 failed=0/7500 pods=7 notReady=0 restarts=0 oom=0 node=5024MiB",
+    "1m12s apps=7500 deployed=6200 failed=0/7500 pods=7 notReady=0 restarts=0 oom=0 node=5317MiB",
+    "1m29s apps=7500 deployed=6577 failed=0/7500 pods=7 notReady=0 restarts=0 oom=0 node=5479MiB",
+    "1m45s apps=7500 deployed=7068 failed=0/7500 pods=7 notReady=0 restarts=0 oom=0 node=5742MiB",
+    "2m1s apps=7500 deployed=7500 failed=0/7500 pods=7 notReady=0 restarts=0 oom=0 node=5863MiB",
+    "podinfo available with 2 replicas in 7500/7500 simulated clusters (checked in 0.6s) []",
+    "drift reverted in 12/12 clusters, p50 194.7s, max 269.9s",
+    "result: success=true deployed=7500/7500 in 121s, podinfo 7500/7500, drift 12/12, flux 7 pods 842 MiB 0.57 cores, kwoi 1805 MiB 0.12 cores, node 5658 MiB (available 42694)"
+  ],
+  "success": true
+}
