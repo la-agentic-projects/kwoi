@@ -10,3 +10,5 @@ bin/
 .e2e-mt/
 .e2e-max/
 .e2e-baseline/
+.e2e-tools/
+.e2e-radar/
