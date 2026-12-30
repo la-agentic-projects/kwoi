@@ -35,6 +35,8 @@ APIs. Entries without a test say so.
 
 ## Kratix (measured 2026-12-30)
 
+![Kratix: simulated clusters as Destinations](diagrams/kratix-setup.png)
+
 **Setup** (`scripts/e2e.sh setup && scripts/e2e.sh flux && scripts/e2e.sh kratix`): cert-manager
 v1.22.0, Kratix from the release manifest (rolling `latest` release of 2026-12-30, image
 `syntasso/kratix-platform@sha256:f3ec6c0a…`), Flux v2.10.2, and an S3 bucket as
@@ -71,6 +73,8 @@ Kratix namespace in the sampler).
 
 ## Crossplane (measured 2026-12-30)
 
+![Crossplane: providers manage simulated clusters](diagrams/crossplane-setup.png)
+
 **Setup** (`scripts/e2e.sh setup && scripts/e2e.sh crossplane`): Crossplane 2.5.0 (Helm chart),
 provider-kubernetes v1.5.0, provider-helm v1.6.0, namespaced managed resources
 (`kubernetes.m.crossplane.io`, `helm.m.crossplane.io`). Each simulated cluster is one
@@ -96,6 +100,8 @@ provider-kubernetes v1.5.0, provider-helm v1.6.0, namespaced managed resources
 | 1,000 | 61 s | 645 MiB / 0.47 cores |
 
 ## Karmada (measured 2026-12-30)
+
+![Karmada: simulated clusters join in Push mode](diagrams/karmada-setup.png)
 
 **Setup** (`scripts/e2e.sh setup && scripts/e2e.sh karmada`): one Karmada v1.19.2 control plane
 from the release Helm chart (its own kube-apiserver and etcd in `karmada-system`; the harness
@@ -129,6 +135,8 @@ The 1,000 run was made twice (202/204 s and 201/204 s); the first run failed onl
 cleanup timeout now grows with the member count. Memory is one sample after the stage.
 
 ## Open Cluster Management, hosted mode (measured 2026-12-30)
+
+![Open Cluster Management in hosted mode](diagrams/ocm-setup.png)
 
 **Setup** (`scripts/e2e.sh setup && scripts/e2e.sh ocm`): OCM v1.4.0. `clusteradm init` installs
 the hub into the management cluster; the klusterlet operator (Helm chart `ocm/klusterlet`, without
@@ -170,6 +178,8 @@ clusters was the largest run.
 
 ## Skyhook Radar (measured 2026-12-30)
 
+![Skyhook Radar against simulated clusters](diagrams/radar-setup.png)
+
 **Setup** (`scripts/radar-e2e.sh`): Radar v1.25.1 (release binary, checksum verified) runs
 locally against a local `kwoi serve`, with a kubeconfig that has one context per simulated
 cluster; no management cluster. The test drives Radar's HTTP API and its read-only MCP endpoint
@@ -203,6 +213,8 @@ with it.
 
 ## Headlamp (measured 2026-12-30)
 
+![Headlamp backend in the management cluster](diagrams/headlamp-setup.png)
+
 **Setup**: the Headlamp v0.47.0 container (`ghcr.io/headlamp-k8s/headlamp`) runs as a Deployment
 in the management cluster with one kubeconfig for all simulated clusters (a shared CA file keeps
 1,000 contexts inside one Secret) and `-enable-helm`. Headlamp's views run in the browser; the
@@ -215,6 +227,8 @@ all 1,000 clusters (one request each, 3.0 s in sequence); the Helm release list 
 contexts.
 
 ## Freelens (measured 2026-12-30)
+
+![Freelens runs its own UI tests against a simulated cluster](diagrams/freelens-setup.png)
 
 **Setup**: Freelens v2.2.0 built from source (Node v24.24.0 and pnpm in `.e2e-tools/`), its
 Playwright tests `integration/__tests__/cluster-pages.tests.ts` run unchanged against a local
