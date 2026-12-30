@@ -14,6 +14,8 @@ and findings per tool are in:
 unless it is marked *computed*. The older Sveltos grouping study (2026-12-24, different harness) is
 in [sveltos-agent-grouping.md](sveltos-agent-grouping.md) and not part of this comparison.
 
+![Max test: one GitOps tool installs podinfo into N simulated clusters](../diagrams/gitops-max-harness.png)
+
 ## Result
 
 | Tool | Setup | Largest passing stage | Tool memory there | per cluster (*computed*) | Drift reverted (p50 / max, largest stage) | Limited by |

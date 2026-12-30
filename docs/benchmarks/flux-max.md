@@ -37,6 +37,8 @@ below was measured unless it is marked *computed*. Same method as for [Argo CD](
 
 ## Method
 
+![Max test: one GitOps tool installs podinfo into N simulated clusters](../diagrams/gitops-max-harness.png)
+
 `scripts/gitops-max.sh flux stage N...` runs `TestFluxMax` (`tests/e2e/gitops_max_test.go`) once
 per stage. Stages grow the fleet cumulatively: a stage creates the missing clusters `flm-*` in KWOI,
 creates their kubeconfig Secrets and HelmReleases and times only the new clusters. A stage passes

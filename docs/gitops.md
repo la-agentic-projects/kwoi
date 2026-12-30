@@ -17,6 +17,8 @@ kwoi create clusters --replicas 3        # cluster-00000 … cluster-00002
 
 ## [Argo CD](https://github.com/argoproj/argo-cd)
 
+![Argo CD manages simulated clusters](diagrams/argocd-setup.png)
+
 A real [Argo CD](https://argo-cd.readthedocs.io/) installation manages simulated clusters through standard declarative cluster
 Secrets. Validated end to end: sync, health, self-heal, drift, scaling, rollout, pruning,
 deletion and outage recovery. See [examples/argocd/](../examples/argocd/).

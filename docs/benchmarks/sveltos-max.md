@@ -73,6 +73,8 @@ Where the agents run (centralized, local, pull mode) is explained with a diagram
 
 ## Method
 
+![Max test: one GitOps tool installs podinfo into N simulated clusters](../diagrams/gitops-max-harness.png)
+
 `scripts/gitops-max.sh sveltos stage N...` runs `TestSveltosGitOpsMax`
 (`tests/e2e/gitops_max_test.go`) once per stage, the same test as `TestArgoCDMax` and
 `TestFluxMax` with a Sveltos backend. Stages grow the fleet cumulatively: a stage creates the
