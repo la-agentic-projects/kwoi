@@ -175,7 +175,8 @@ Results (2 clusters, the free-tier limit):
 Limitations:
 - One real applier process per pull-mode cluster. This contradicts KWOI's shared-engine model
   and is acceptable only because pull mode is limited to 2 clusters without an enterprise
-  license.
+  license. With a license the maximal test ran one applier per cluster (about 33 MiB per cluster, 750 clusters on one node; see
+  [benchmarks/sveltos-max.md](benchmarks/sveltos-max.md), S6).
 - Version skew: the applier image pinned by sveltosctl v1.19.0 rejects the generated
   `--watch-namespaces=` flag (crash loop "unknown flag"). The script drops the flag when it is
   empty.
@@ -325,26 +326,31 @@ with and without shards (as grouping behavior; see below for RBAC).
 Agent pods are drawn inside the namespace they serve; they run in `projectsveltos`. Namespace
 `grouping` from the first run is set up the same way and left out of the diagram.
 
-## Maximal test: podinfo via Helm, drift detection, grouping and sharding (measured, 2026-12-24)
+## Maximal test: podinfo via Helm in every agent mode (measured, series 2026-12-30)
 
 How many clusters Sveltos manages on one machine (kind node in a 47 GiB VM), each with podinfo
-installed by Helm and drift detection on: [benchmarks/sveltos-max.md](benchmarks/sveltos-max.md).
+installed by Helm and drift detection on, with the same test as Argo CD and Flux:
+[benchmarks/sveltos-max.md](benchmarks/sveltos-max.md); comparison in
+[benchmarks/gitops-max.md](benchmarks/gitops-max.md).
 
 | Sveltos setup | Largest passing stage |
 |---|---:|
-| 1:1 (agent and drift-detection pod per cluster) | 750 clusters |
-| agent grouping, 100 clusters per instance | 2,000 clusters |
-| agent grouping, 500 clusters per instance | 1,000 clusters |
-| agent grouping, 100 per instance, without `sveltos-agent` | 10,000 clusters |
+| centralized, agent grouping 100, without `sveltos-agent` | 10,000 clusters |
+| as above, 3 shards | 7,500 clusters |
+| centralized, agent grouping 100, with `sveltos-agent` | 1,000 clusters |
+| centralized, 1:1 (agent and drift-detection pod per cluster) | 500 clusters |
+| local mode (default), drift not checked | 2,000 clusters |
+| pull mode, drift not checked | 750 clusters |
 
-The management plane (Sveltos agents, the management kube-apiserver) runs out of memory first;
-KWOI used 3.1 GiB and 0.10 cores at 10,000 clusters.
+The management plane (Sveltos agents and appliers, the management kube-apiserver) runs out of
+memory first; KWOI used 3.0 GiB and 0.11 cores at 10,000 clusters. In local and pull mode drift
+detection runs inside the managed cluster and cannot work in KWOI (see the mode table above). The
+earlier agent-grouping study (1:1, grouping 100 and 500): [benchmarks/sveltos-agent-grouping.md](benchmarks/sveltos-agent-grouping.md).
 
 ## Limitations relevant to Sveltos users
 
 - Features that require code running *inside* managed clusters need centralized agent mode
   (push) or the hybrid applier setup (pull mode).
 - Custom resources are not schema-validated (ADR 0008); Sveltos' report CRs are stored as sent.
-- Sveltos Enterprise features beyond the free tiers (more than 2 pull-mode clusters or
-  ClusterPromotions) were not evaluated. Agent grouping was (sections above and
-  [maximal test](benchmarks/sveltos-max.md)).
+- ClusterPromotions (Sveltos Enterprise) were not evaluated. Agent grouping and pull mode with
+  more than 2 clusters were (sections above and [maximal test](benchmarks/sveltos-max.md)).

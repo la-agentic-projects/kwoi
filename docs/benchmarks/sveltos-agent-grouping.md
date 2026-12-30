@@ -1,11 +1,12 @@
-# Maximal Sveltos test: podinfo via Helm with drift detection, agent grouping and sharding
+# Sveltos agent-grouping study: 1:1 compared with grouped agents, with and without `sveltos-agent`
 
-How many simulated clusters can Sveltos manage on one machine when it installs an application with
-Helm into every cluster and corrects drift? The test was run with and without agent grouping
-(Sveltos Enterprise) and with and without `sveltos-agent`. Measured on 2026-12-24. Everything below
-was measured unless it is marked *computed*. Argo CD and Flux with the same method:
-[argocd-max.md](argocd-max.md), [flux-max.md](flux-max.md); comparison of the three:
-[gitops-max.md](gitops-max.md).
+How far does agent grouping (Sveltos Enterprise) push Sveltos on one machine, compared with one
+agent per cluster? Measured on 2026-12-24 with the older harness (`TestSveltosMax`,
+`scripts/sveltos-max.sh stage`) and different stages and limits per run, so the runs are compared
+with each other but not with Argo CD and Flux. The comparable Sveltos runs (same harness, stages
+and pass criteria as Argo CD and Flux, all modes) are in [sveltos-max.md](sveltos-max.md) (series
+2026-12-30); the tool comparison is in [gitops-max.md](gitops-max.md). Everything below was
+measured unless it is marked *computed*.
 
 ## Result
 

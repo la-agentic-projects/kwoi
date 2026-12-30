@@ -36,12 +36,11 @@ Profiles and before/after optimization results: [profiling.md](profiling.md).
 Largest scale on one machine (350,000 empty clusters; 125,000 clusters with 625,000
 workloads): [max-scale.md](max-scale.md).
 
-Maximal Sveltos test (podinfo via Helm with drift detection; 1:1 vs. agent grouping, up to
-10,000 managed clusters): [sveltos-max.md](sveltos-max.md).
-
-Maximal Argo CD and Flux tests with the same method (podinfo via Helm, drift correction,
-sharding): [argocd-max.md](argocd-max.md) (up to 4,000 managed clusters),
-[flux-max.md](flux-max.md) (15,000). Comparison of the three tools: [gitops-max.md](gitops-max.md).
+Maximal GitOps tests, series 2026-12-30 (podinfo via Helm in every managed cluster, drift
+correction, sharding; same test for all tools): [argocd-max.md](argocd-max.md) (up to 4,000
+managed clusters), [flux-max.md](flux-max.md) (15,000), [sveltos-max.md](sveltos-max.md) (10,000;
+centralized, local and pull mode). Comparison of the three tools: [gitops-max.md](gitops-max.md).
+Earlier Sveltos agent-grouping study (2026-12-24): [sveltos-agent-grouping.md](sveltos-agent-grouping.md).
 
 ## Reproduction
 
