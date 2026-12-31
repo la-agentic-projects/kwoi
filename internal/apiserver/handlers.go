@@ -397,26 +397,34 @@ func (x *reqCtx) decodeBody(res *resources.Resource, data []byte) (runtime.Objec
 	if err != nil {
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("the object provided is unrecognized: %v", err))
 	}
-	if len(strictErrs) > 0 {
-		switch mode {
-		case "Strict":
-			msgs := make([]string, len(strictErrs))
-			for i, e := range strictErrs {
-				msgs[i] = e.Error()
-			}
-			return nil, apierrors.NewBadRequest("strict decoding error: " + strings.Join(msgs, ", "))
-		case "Warn":
-			for _, e := range strictErrs {
-				x.w.Header().Add("Warning", fmt.Sprintf("299 - %q", e.Error()))
-			}
-		}
-	}
 	gvk := obj.GetObjectKind().GroupVersionKind()
 	if gvk.Kind != "" && gvk.Kind != res.GVK.Kind {
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("the kind in the data (%s) does not match the expected kind (%s)", gvk.Kind, res.GVK.Kind))
 	}
 	if gvk.Version != "" && gvk.GroupVersion() != res.GVK.GroupVersion() {
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("the API version in the data (%s) does not match the expected API version (%s)", gvk.GroupVersion(), res.GVK.GroupVersion()))
+	}
+	var unknown []string
+	for _, e := range strictErrs {
+		unknown = append(unknown, e.Error())
+	}
+	if u, ok := obj.(*unstructured.Unstructured); ok && res.Custom {
+		// Custom resources: fields the CRD schema does not declare are pruned (and defaults
+		// applied) like kube-apiserver's decoder does.
+		for _, p := range x.s.Registry.PruneUnknown(x.store(), res, u) {
+			unknown = append(unknown, fmt.Sprintf("unknown field %q", p))
+		}
+	}
+	if len(unknown) > 0 {
+		switch mode {
+		case "Strict":
+			return nil, apierrors.NewBadRequest(fmt.Sprintf("%s in version %q cannot be handled as a %s: strict decoding error: %s",
+				res.GVK.Kind, res.GVK.Version, res.GVK.Kind, strings.Join(unknown, ", ")))
+		case "Warn":
+			for _, msg := range unknown {
+				x.w.Header().Add("Warning", fmt.Sprintf("299 - %q", msg))
+			}
+		}
 	}
 	return obj, nil
 }
@@ -598,6 +606,11 @@ func (x *reqCtx) apply(body []byte) error {
 	}
 	if u.GetName() != x.ri.Name {
 		return apierrors.NewBadRequest("the name of the object does not match the name on the URL")
+	}
+	if x.res.Custom {
+		if err := x.s.Registry.UnknownApplyFields(x.store(), x.res, u); err != nil {
+			return err
+		}
 	}
 	if x.res.Namespaced {
 		if u.GetNamespace() == "" {

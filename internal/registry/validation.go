@@ -32,7 +32,7 @@ func Validate(res *resources.Resource, obj, old runtime.Object) field.ErrorList 
 	name := m.GetName()
 	if name == "" {
 		errs = append(errs, field.Required(namePath, "name or generateName is required"))
-	} else {
+	} else if !isCRD(res) { // CRD validation checks the name
 		var msgs []string
 		switch {
 		case res.GVR.Resource == "namespaces":

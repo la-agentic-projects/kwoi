@@ -29,7 +29,8 @@ clusters without CRDs must not pay for the feature.
 - Per-cluster copies of the full catalog: memory per cluster even without CRDs.
 
 ## Consequences / limitations
-No OpenAPI publication, schema validation, pruning or defaulting for custom resources; no
+No OpenAPI publication, schema validation, pruning or defaulting for custom resources (OpenAPI
+publication added later; schema validation, pruning and defaulting: ADR 0026); no
 conversion webhooks; no `scale` subresource for custom resources; SSA treats custom-resource
 lists as atomic.
 

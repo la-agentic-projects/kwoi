@@ -42,9 +42,29 @@ type target struct {
 }
 
 type result struct {
-	Code   int
-	Reason string
-	Fields map[string]any
+	Code     int
+	Reason   string
+	Fields   map[string]any
+	Warnings []string
+}
+
+// norm replaces the target's namespace (part of per-target CRD groups) in string fields and
+// adds the response warnings as field "warnings".
+func (r result) norm(tg *target) result {
+	if r.Fields == nil {
+		r.Fields = map[string]any{}
+	}
+	for k, v := range r.Fields {
+		if s, ok := v.(string); ok {
+			r.Fields[k] = strings.ReplaceAll(s, tg.ns, "NS")
+		}
+	}
+	var w []string
+	for _, x := range r.Warnings {
+		w = append(w, strings.ReplaceAll(x, tg.ns, "NS"))
+	}
+	r.Fields["warnings"] = w
+	return r
 }
 
 func (t *target) do(method, path, contentType, body string) result {
@@ -61,7 +81,7 @@ func (t *target) do(method, path, contentType, body string) result {
 	b, _ := io.ReadAll(resp.Body)
 	var m map[string]any
 	_ = json.Unmarshal(b, &m)
-	r := result{Code: resp.StatusCode, Fields: m}
+	r := result{Code: resp.StatusCode, Fields: m, Warnings: resp.Header.Values("Warning")}
 	if m != nil && m["kind"] == "Status" {
 		r.Reason, _ = m["reason"].(string)
 	}
@@ -271,6 +291,118 @@ func TestCompatibility(t *testing.T) {
 			r.Fields = map[string]any{"listAfter": g.Code}
 			return r
 		}, []string{"listAfter"}},
+		// CRD schema validation (pruning, defaulting, validation, ratcheting).
+		{"create CRD without schema", func(tg *target) result {
+			return tg.do("POST", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions", jsonCT, crdJSON(tg, "noschemas", "NoSchema", "")).norm(tg)
+		}, []string{"message"}},
+		{"create CRD with non-structural schema", func(tg *target) result {
+			return tg.do("POST", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions", jsonCT,
+				crdJSON(tg, "nonstructurals", "NonStructural", `,"schema":{"openAPIV3Schema":{"type":"object","properties":{"spec":{"properties":{"a":{"type":"string"}}}}}}`)).norm(tg)
+		}, []string{"message"}},
+		{"create CRD without root type", func(tg *target) result {
+			return tg.do("POST", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions", jsonCT,
+				crdJSON(tg, "roottypes", "RootType", `,"schema":{"openAPIV3Schema":{"properties":{"spec":{"type":"object"}}}}`)).norm(tg)
+		}, []string{"message"}},
+		{"create CRD with invalid default", func(tg *target) result {
+			return tg.do("POST", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions", jsonCT,
+				crdJSON(tg, "baddefaults", "BadDefault", `,"schema":{"openAPIV3Schema":{"type":"object","properties":{"spec":{"type":"object","properties":{"a":{"type":"integer","default":"x"}}}}}}`)).norm(tg)
+		}, []string{"message"}},
+		{"create CRD with preserveUnknownFields", func(tg *target) result {
+			crd := strings.Replace(crdJSON(tg, "preserves", "Preserve", `,"schema":{"openAPIV3Schema":{"type":"object"}}`), `"scope"`, `"preserveUnknownFields":true,"scope"`, 1)
+			return tg.do("POST", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions", jsonCT, crd).norm(tg)
+		}, []string{"message"}},
+		{"create CRD with schema", func(tg *target) result {
+			r := tg.do("POST", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions", jsonCT, crdJSON(tg, "gadgets", "Gadget", gadgetSchema))
+			time.Sleep(3 * time.Second) // establishment is asynchronous on both servers
+			return r
+		}, nil},
+		{"custom resource unknown fields", func(tg *target) result {
+			return tg.do("POST", gadgets(tg, ""), jsonCT,
+				gadget(tg, "g1", `"bogusmeta":1`, `"spec":{"size":3,"extra":1,"free":{"a":{"b":1}}},"bogus":2,"status":{"phase":"Ready"}`)).norm(tg)
+		}, []string{"warnings", "spec", "status", "bogus", "metadata.bogusmeta"}},
+		{"custom resource unknown fields strict", func(tg *target) result {
+			return tg.do("POST", gadgets(tg, "?fieldValidation=Strict"), jsonCT,
+				gadget(tg, "g2", `"bogusmeta":1`, `"spec":{"size":3,"extra":1},"bogus":2`)).norm(tg)
+		}, []string{"message"}},
+		{"custom resource unknown fields ignored", func(tg *target) result {
+			return tg.do("POST", gadgets(tg, "?fieldValidation=Ignore"), jsonCT, gadget(tg, "g3", "", `"spec":{"size":3,"extra":1}`)).norm(tg)
+		}, []string{"warnings", "spec"}},
+		{"custom resource invalid values", func(tg *target) result {
+			r := tg.do("POST", gadgets(tg, ""), jsonCT,
+				gadget(tg, "g4", "", `"spec":{"size":"x","color":"green","tags":["a","a"],"labels":{"k":1},"name":"ABCDEFG"}`)).norm(tg)
+			// The order of schema errors is not deterministic, not even in kube-apiserver.
+			var causes []string
+			cs, _ := field(r.Fields, "details", "causes").([]any)
+			for _, c := range cs {
+				cm, _ := c.(map[string]any)
+				causes = append(causes, fmt.Sprint(cm["reason"], " ", cm["field"], ": ", cm["message"]))
+			}
+			sort.Strings(causes)
+			r.Fields["causes"] = causes
+			return r
+		}, []string{"causes"}},
+		{"custom resource missing required field", func(tg *target) result {
+			return tg.do("POST", gadgets(tg, ""), jsonCT, gadget(tg, "g5", "", `"spec":{}`)).norm(tg)
+		}, []string{"message"}},
+		{"custom resource above maximum", func(tg *target) result {
+			return tg.do("POST", gadgets(tg, ""), jsonCT, gadget(tg, "g6", "", `"spec":{"size":11}`)).norm(tg)
+		}, []string{"message"}},
+		{"custom resource null defaulted", func(tg *target) result {
+			return tg.do("POST", gadgets(tg, ""), jsonCT, gadget(tg, "g7", "", `"spec":{"size":1,"color":null}`)).norm(tg)
+		}, []string{"spec"}},
+		{"custom resource merge patch unknown field", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g1"), mergeCT, `{"spec":{"y":1,"size":4}}`).norm(tg)
+		}, []string{"warnings", "spec", "metadata.generation"}},
+		{"custom resource merge patch invalid", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g1"), mergeCT, `{"spec":{"size":0}}`).norm(tg)
+		}, []string{"message"}},
+		{"custom resource put invalid", func(tg *target) result {
+			g := tg.do("GET", gadgets(tg, "/g1"), "", "")
+			rv, _ := field(g.Fields, "metadata", "resourceVersion").(string)
+			return tg.do("PUT", gadgets(tg, "/g1"), jsonCT, gadget(tg, "g1", `"resourceVersion":"`+rv+`"`, `"spec":{"color":"pink","size":2}`)).norm(tg)
+		}, []string{"message"}},
+		{"custom resource status invalid", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g1/status"), mergeCT, `{"status":{"phase":"Bad","x":1}}`).norm(tg)
+		}, []string{"message", "warnings"}},
+		{"custom resource status valid", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g1/status"), mergeCT, `{"spec":{"size":9},"status":{"phase":"Pending","x":1}}`).norm(tg)
+		}, []string{"warnings", "spec", "status"}},
+		{"custom resource apply unknown field", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g8?fieldManager=t"), "application/apply-patch+yaml", gadget(tg, "g8", "", `"spec":{"size":2,"extra":1}`)).norm(tg)
+		}, []string{"message"}},
+		{"custom resource apply unknown fields", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g8?fieldManager=t&fieldValidation=Ignore"), "application/apply-patch+yaml",
+				gadget(tg, "g8", `"namespace":"`+tg.ns+`","bogusmeta":1`, `"spec":{"size":2,"aa":2},"top":1`)).norm(tg)
+		}, []string{"message"}},
+		{"custom resource apply invalid", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g9?fieldManager=t"), "application/apply-patch+yaml", gadget(tg, "g9", "", `"spec":{"size":20}`)).norm(tg)
+		}, []string{"message"}},
+		{"custom resource apply defaults", func(tg *target) result {
+			return tg.do("PATCH", gadgets(tg, "/g10?fieldManager=t"), "application/apply-patch+yaml", gadget(tg, "g10", "", `"spec":{"size":2,"free":{"x":1}}`)).norm(tg)
+		}, []string{"spec"}},
+		{"custom resource validation ratcheting", func(tg *target) result {
+			if r := tg.do("POST", gadgets(tg, ""), jsonCT, gadget(tg, "g20", "", `"spec":{"size":5}`)); r.Code != http.StatusCreated {
+				return r
+			}
+			r := tg.do("PATCH", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/gadgets."+tg.ns+".example.com", jsonPatchCT,
+				`[{"op":"replace","path":"/spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/size/maximum","value":4}]`)
+			if r.Code != http.StatusOK {
+				return r
+			}
+			time.Sleep(3 * time.Second) // the new schema is served asynchronously
+			unrelated := tg.do("PATCH", gadgets(tg, "/g20"), mergeCT, `{"spec":{"color":"blue"}}`)
+			changed := tg.do("PATCH", gadgets(tg, "/g20"), mergeCT, `{"spec":{"size":6}}`).norm(tg)
+			r.Fields = map[string]any{"unrelated": unrelated.Code, "changed": changed.Code, "changedMessage": changed.Fields["message"]}
+			return r
+		}, []string{"unrelated", "changed", "changedMessage"}},
+		{"CRD update with invalid default", func(tg *target) result {
+			// A changed schema is validated again (unchanged versions are not).
+			return tg.do("PATCH", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/gadgets."+tg.ns+".example.com", jsonPatchCT,
+				`[{"op":"add","path":"/spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/n","value":{"type":"integer","default":"x"}}]`).norm(tg)
+		}, []string{"message"}},
+		{"delete CRD with schema", func(tg *target) result {
+			return tg.do("DELETE", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/gadgets."+tg.ns+".example.com", "", "")
+		}, nil},
 		{"create validating webhook configuration", func(tg *target) result {
 			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations", jsonCT,
 				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"ValidatingWebhookConfiguration","metadata":{"name":"`+tg.ns+`"},"webhooks":[{"name":"v.kwoi.dev","admissionReviewVersions":["v1"],"sideEffects":"None","clientConfig":{"url":"https://example.invalid/v"},"rules":[{"operations":["CREATE"],"apiGroups":[""],"apiVersions":["v1"],"resources":["configmaps"]}],"namespaceSelector":{"matchLabels":{"never":"match"}}}]}`)
@@ -827,4 +959,34 @@ var csrPEM = func() []byte {
 func csrJSON(name string, req []byte, usages string) string {
 	return `{"apiVersion":"certificates.k8s.io/v1","kind":"CertificateSigningRequest","metadata":{"name":"` + name +
 		`"},"spec":{"request":"` + base64.StdEncoding.EncodeToString(req) + `","signerName":"example.com/kwoi",` + usages + `}}`
+}
+
+const gadgetSchema = `,"subresources":{"status":{}},"schema":{"openAPIV3Schema":{"type":"object","properties":{
+"spec":{"type":"object","required":["size"],"properties":{
+"size":{"type":"integer","minimum":1,"maximum":10},
+"color":{"type":"string","enum":["red","blue"],"default":"red"},
+"tags":{"type":"array","x-kubernetes-list-type":"set","items":{"type":"string"}},
+"free":{"type":"object","x-kubernetes-preserve-unknown-fields":true},
+"labels":{"type":"object","additionalProperties":{"type":"string"}},
+"name":{"type":"string","pattern":"^[a-z]+$","maxLength":5}}},
+"status":{"type":"object","properties":{"phase":{"type":"string","enum":["Pending","Ready"]}}}}}}`
+
+// crdJSON returns a namespaced CRD <plural>.<ns>.example.com with one version v1; version is
+// appended to the version object (schema, subresources).
+func crdJSON(tg *target, plural, kind, version string) string {
+	return fmt.Sprintf(`{"apiVersion":"apiextensions.k8s.io/v1","kind":"CustomResourceDefinition","metadata":{"name":"%s.%s.example.com"},
+"spec":{"group":"%s.example.com","scope":"Namespaced","names":{"plural":%q,"kind":%q},
+"versions":[{"name":"v1","served":true,"storage":true%s}]}}`, plural, tg.ns, tg.ns, plural, kind, version)
+}
+
+func gadgets(tg *target, suffix string) string {
+	return "/apis/" + tg.ns + ".example.com/v1/namespaces/" + tg.ns + "/gadgets" + suffix
+}
+
+// gadget returns a Gadget; meta is appended to metadata, rest to the object.
+func gadget(tg *target, name, meta, rest string) string {
+	if meta != "" {
+		meta = "," + meta
+	}
+	return fmt.Sprintf(`{"apiVersion":"%s.example.com/v1","kind":"Gadget","metadata":{"name":%q%s},%s}`, tg.ns, name, meta, rest)
 }

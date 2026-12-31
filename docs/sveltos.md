@@ -370,6 +370,6 @@ earlier agent-grouping study (1:1, grouping 100 and 500): [benchmarks/sveltos-ag
 
 - Features that require code running *inside* managed clusters need centralized agent mode
   (push) or the hybrid applier setup (pull mode).
-- Custom resources are not schema-validated (ADR 0008); Sveltos' report CRs are stored as sent.
+- Custom resources are validated against their CRD schema since 2026-12-31 (ADR 0026; CEL rules are not evaluated).
 - ClusterPromotions (Sveltos Enterprise) were not evaluated. Agent grouping and pull mode with
   more than 2 clusters were (sections above and [maximal test](benchmarks/sveltos-max.md)).

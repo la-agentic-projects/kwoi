@@ -7,11 +7,11 @@ Supported Kubernetes API operations and known deviations. Reference version: v1.
 
 `KWOI_REFERENCE_KUBECONFIG=<kind kubeconfig> go test ./tests/compatibility/` runs identical
 raw HTTP operations against kind v1.37.0 and KWOI, comparing status code, Status reason and
-selected fields. Last run (2026-12-17): **32/32 scenarios match** (get/create/duplicate,
+selected fields. Last run (2026-12-31): **95/95 scenarios match** (get/create/duplicate,
 stale update, name/namespace mismatch, missing namespace, invalid name, strict unknown field,
 dry-run, merge/JSON patch, failing JSON patch test, patch missing object, unsupported patch type,
 list shape, Deployment defaulting/generation, scale subresource, delete/delete missing,
-invalid propagationPolicy, unknown resource, server-side apply create/conflict/force/missing fieldManager, CRD create/finalizer/status, custom resource create, other version, SMP 415, merge patch generation, status patch, CRD deletion).
+invalid propagationPolicy, unknown resource, server-side apply create/conflict/force/missing fieldManager, CRD create/finalizer/status, custom resource create, other version, SMP 415, merge patch generation, status patch, CRD deletion, CRD schema validation, custom resource pruning/defaulting/validation with `fieldValidation`, status, server-side apply and ratcheting; plus the workload, scheduler, TokenRequest, CSR and admission policy scenarios listed in their sections).
 
 ## Endpoints
 
@@ -93,7 +93,8 @@ HPA).
 
 | Feature | Status |
 |---|---|
-| CRD create/update/delete, per-cluster isolation | Supported, tested (integration + 7 reference scenarios vs kind) |
+| CRD create/update/delete, per-cluster isolation | Supported, tested (integration + reference scenarios vs kind) |
+| CRD validation | Names, versions (exactly one storage version), group immutability; every version needs a structural `openAPIV3Schema` with valid defaults, `preserveUnknownFields: true` is rejected (messages and paths as kube-apiserver, incl. `spec.validation.openAPIV3Schema` when all versions share a schema); unchanged schemas are not revalidated on update. Not checked: CEL rule compilation, printer column and selectable field details, conversion settings (ADR 0026) |
 | Status: `acceptedNames`, `NamesAccepted`, `Established`, `storedVersions` | Set asynchronously (ms) like kube-apiserver; `kubectl wait --for condition=established` works |
 | Namespaced and cluster-scoped custom resources, all verbs incl. watch, selectors, pagination | Supported, tested |
 | Multiple served versions | Supported with conversion strategy None (same stored object, `apiVersion` rewritten). Conversion webhooks not supported. |
@@ -101,9 +102,10 @@ HPA).
 | `scale` subresource for custom resources | **Not supported** (not advertised) |
 | additionalPrinterColumns (Table) | Supported (JSONPath; `date` shown as age) |
 | Patch: JSON / merge / apply | Supported; strategic merge → 415 (as kube-apiserver) |
-| Server-side apply | Supported with a deduced type converter (lists atomic, no schema) |
+| Server-side apply | Supported with a deduced type converter (lists atomic in merges). Undeclared fields in the apply configuration fail with 500 `failed to create typed patch object ... field not declared in schema`, as kube-apiserver; wrong types give 422 (kube-apiserver: 500) |
 | Publishing `openAPIV3Schema` in /openapi | Supported: definitions in `/openapi/v2` (v2 form: nullable, oneOf/anyOf/not and CEL rules dropped) and one `/openapi/v3/apis/<group>/<version>` document per custom group version (schemas, ObjectMeta, item GET path). Argo CD's server-side diff and `kubectl explain` resolve custom types. Documents are built per CRD set and shared by clusters with identical CRDs. Tested (`TestCustomResourceOpenAPI`, kube-prometheus-stack/ESO/cert-manager CRDs). |
-| Validation, pruning, defaulting from `openAPIV3Schema` | **Not supported**: custom resources are stored as sent. |
+| Pruning and defaulting from `openAPIV3Schema` | Supported (ADR 0026): unknown fields are dropped (also unknown `metadata` fields; `x-kubernetes-preserve-unknown-fields` respected), nulls without default dropped, defaults applied on write. `fieldValidation`: Warn (default) → `Warning: unknown field "spec.x"`, Strict → 400 `<Kind> in version "v1" cannot be handled as a <Kind>: strict decoding error: ...`, Ignore. Defaults are not applied on read |
+| Validation from `openAPIV3Schema` | Supported (ADR 0026) with apiextensions-apiserver's validator: types, enums, ranges, patterns, lengths, required, `x-kubernetes-list-type` set/map, embedded resources → 422 with causes; status writes validate only the status; updates ratchet (unchanged invalid values pass). Compiled schemas are shared by all clusters with the same schema. **Not supported:** `x-kubernetes-validations` (CEL rules are not evaluated) |
 | CRD deletion | Adds `customresourcecleanup` finalizer, deletes all instances, then the CRD; tested |
 | Garbage collection and namespace deletion with custom resources | Supported, tested |
 | Real Argo CD syncing an app with a CRD + custom resource, incl. self-heal | Tested (tests/e2e `custom-resources`) |
@@ -123,7 +125,7 @@ HPA).
 | Job | Simulated (task 25, below): pods from the template, completion after `jobPodDuration`, status and conditions as kube-controller-manager v1.37. |
 | DaemonSet | Simulated (task 26, below): one pod per eligible node, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
 | StatefulSet | Simulated (task 27, below): ordered pods `<set>-<ordinal>`, claims from volumeClaimTemplates, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
-| PersistentVolumeClaim | Pending claims are bound at once as if provisioned (`volumeName` `pvc-<uid>`, capacity, bind annotations, provisioner annotations when the named StorageClass exists); no PersistentVolume object is created. Simulated clusters have no default StorageClass, so `storageClassName` stays as given (kind sets `standard`). |
+| PersistentVolumeClaim | Pending claims are bound at once as if provisioned (`volumeName` `pvc-<uid>`, capacity, bind annotations, provisioner annotations when the named StorageClass exists). Simulated clusters have no default StorageClass, so `storageClassName` stays as given (kind sets `standard`).; no PersistentVolume object is created. |
 | CronJob, HPA, PDB, Ingress, PV | Stored only (no controller): their status is not populated. |
 | ReplicationController, CSI and DRA types | Stored only, so a real kube-scheduler can run against a simulated cluster (task 28): no pods are created for ReplicationControllers (`/scale` works), nothing attaches volumes or allocates claims. Field selectors as kube-apiserver: replicationcontrollers `status.replicas`, resourceslices `spec.nodeName`, `spec.driver`, `spec.pool.name`. Reference-tested (scale, field selectors). |
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
@@ -251,7 +253,8 @@ A subset of defaulting is applied (pod spec/container defaults, Deployment/Repli
 StatefulSet/DaemonSet/Job/CronJob, Service, Secret type, Namespace label, PVC/PV).
 Validation covers object names, label syntax, pod containers, workload selectors vs template
 labels, immutable Deployment selector, immutable ConfigMaps and Service ClusterIP. Full
-kube-apiserver validation is not reproduced.
+kube-apiserver validation is not reproduced. Custom resources are pruned, defaulted and
+validated against their CRD schema like kube-apiserver does (ADR 0026).
 
 ## Fault injection (tasks 14, 15)
 

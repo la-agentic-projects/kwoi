@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/uuid"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	"kwoi.dev/kwoi/internal/resources"
 	"kwoi.dev/kwoi/internal/storage"
@@ -176,7 +177,11 @@ func (r *Registry) Create(cs *memory.ClusterStore, res *resources.Resource, obj 
 		setTemplateGeneration(ds, 1)
 	}
 	resources.Default(obj)
-	if errs := Validate(res, obj, nil); len(errs) > 0 {
+	errs := Validate(res, obj, nil)
+	if u, ok := obj.(*unstructured.Unstructured); ok && res.Custom {
+		errs = append(errs, r.admitCustom(cs, res, u, nil, false)...)
+	}
+	if len(errs) > 0 {
 		return nil, apierrors.NewInvalid(res.GVK.GroupKind(), m.GetName(), errs)
 	}
 	pending, err := encode(cs, res, obj)
@@ -289,6 +294,11 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 		newObj = curObj.DeepCopyObject()
 		setStatusField(newObj, st)
 		nm, _ = meta.Accessor(newObj)
+		if u, ok := newObj.(*unstructured.Unstructured); ok && res.Custom {
+			if errs := r.admitCustom(cs, res, u, curObj.(*unstructured.Unstructured), true); len(errs) > 0 {
+				return nil, apierrors.NewInvalid(res.GVK.GroupKind(), om.GetName(), errs)
+			}
+		}
 	} else {
 		// System-managed metadata is preserved from the current object.
 		nm.SetNamespace(om.GetNamespace())
@@ -312,6 +322,11 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 			ns.Spec.Finalizers = curObj.(*corev1.Namespace).Spec.Finalizers
 		}
 		resources.Default(newObj)
+		var customErrs field.ErrorList
+		if u, ok := newObj.(*unstructured.Unstructured); ok && res.Custom {
+			// Prune and default before managedFields and generation are computed.
+			customErrs = r.admitCustom(cs, res, u, curObj.(*unstructured.Unstructured), false)
+		}
 		if !opts.KeepManagedFields {
 			newObj = r.trackUpdate(res, curObj, newObj, opts.FieldManager)
 			nm, _ = meta.Accessor(newObj)
@@ -327,7 +342,7 @@ func (r *Registry) updateFrom(cs *memory.ClusterStore, res *resources.Resource, 
 			}
 			setTemplateGeneration(ds, gen)
 		}
-		if errs := Validate(res, newObj, curObj); len(errs) > 0 {
+		if errs := append(Validate(res, newObj, curObj), customErrs...); len(errs) > 0 {
 			return nil, apierrors.NewInvalid(res.GVK.GroupKind(), om.GetName(), errs)
 		}
 	}

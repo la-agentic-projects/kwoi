@@ -3,8 +3,6 @@ package simulation
 import (
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
-	"encoding/json"
 	"sort"
 	"strings"
 	"sync"
@@ -107,12 +105,7 @@ func schemaHash(u *unstructured.Unstructured, version string, vm map[string]any)
 	if hit {
 		return h
 	}
-	b, err := json.Marshal(sch) // map keys are sorted: deterministic
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(b)
-	h = hex.EncodeToString(sum[:16])
+	h = registry.SchemaHash(sch)
 	schemaHashMu.Lock()
 	if len(schemaHashes) >= maxSchemaHashes {
 		schemaHashes = map[string]string{}
