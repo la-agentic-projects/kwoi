@@ -189,9 +189,12 @@ almost nothing: resource use follows objects, watches and activity, not the numb
 KWOI is a test simulator, not a Kubernetes distribution:
 
 - no RBAC (any valid token of a cluster, including ServiceAccount tokens, is admin)
-- no admission webhooks
+- no admission webhooks; ValidatingAdmissionPolicies and MutatingAdmissionPolicies are stored
+  but not evaluated
 - custom resources are validated against their CRD schema, but `x-kubernetes-validations`
-  (CEL) rules are not evaluated
+  (CEL) rules are not evaluated; no conversion webhooks, no `scale` subresource
+- CronJobs never create Jobs; HorizontalPodAutoscaler, PodDisruptionBudget and Ingress are
+  stored without status
 - no container execution, logs and exec are not real
 - Jobs complete (or fail, with `--pod-failure-rate` or the `pod-failure` scenario) after
   `--job-pod-duration`, so Argo CD hooks and Helm hook Jobs finish, but their commands do not run.
