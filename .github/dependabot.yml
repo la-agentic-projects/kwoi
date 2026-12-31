@@ -1,8 +1,10 @@
 # Nightly dependency update pull requests. Each PR runs ci.yaml (and packaging.yaml for the
 # Dockerfile), so an update is merged only when the normal CI passes.
 # KWOI-specific rules (see .agents/skills/dep-updates/SKILL.md):
-# - k8s.io/api, apimachinery and client-go move in lockstep: one grouped PR, patch bumps only.
-#   A minor bump changes the emulated Kubernetes version and needs the k8s-version-bump skill.
+# - k8s.io/api, apimachinery, client-go, apiextensions-apiserver, apiserver and component-base
+#   move in lockstep: one grouped PR, patch bumps only. A minor bump changes the emulated
+#   Kubernetes version and needs the k8s-version-bump skill (a minor of apiextensions-apiserver
+#   alone pulls all of them up, e.g. PR #5).
 # - kube-openapi, structured-merge-diff, sigs.k8s.io/json, gnostic-models and json-patch.v4
 #   follow what client-go/apimachinery require: no own updates (security fixes come through
 #   Dependabot security updates and are reviewed by hand).
@@ -20,10 +22,10 @@ updates:
       prefix: deps
     groups:
       k8s-io:
-        patterns: ["k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go"]
+        patterns: ["k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go", "k8s.io/apiextensions-apiserver", "k8s.io/apiserver", "k8s.io/component-base"]
       go-modules:
         patterns: ["*"]
-        exclude-patterns: ["k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go"]
+        exclude-patterns: ["k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go", "k8s.io/apiextensions-apiserver", "k8s.io/apiserver", "k8s.io/component-base"]
         update-types: [minor, patch]
     ignore:
       - dependency-name: k8s.io/api
@@ -31,6 +33,12 @@ updates:
       - dependency-name: k8s.io/apimachinery
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: k8s.io/client-go
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: k8s.io/apiextensions-apiserver
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: k8s.io/apiserver
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: k8s.io/component-base
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: k8s.io/kube-openapi
       - dependency-name: sigs.k8s.io/structured-merge-diff/*

@@ -38,7 +38,8 @@ the `golang:` base image in `Dockerfile` together).
   core grouped, patch only; modules that follow client-go ignored; no golang minor). Review them like a manual bump: supply-chain review
   and the validation below; a k8s.io minor stays a `k8s-version-bump` task.
 
-- **k8s.io lockstep.** `k8s.io/api`, `k8s.io/apimachinery`, `k8s.io/client-go` must have the
+- **k8s.io lockstep.** `k8s.io/api`, `k8s.io/apimachinery`, `k8s.io/client-go`,
+  `k8s.io/apiextensions-apiserver`, `k8s.io/apiserver` and `k8s.io/component-base` must have the
   same version (`v0.<minor>.<patch>`). Patch bumps within the current minor are routine.
   A **minor** bump changes the emulated Kubernetes API surface: use the `k8s-version-bump`
   skill instead (reference data must be recaptured).
