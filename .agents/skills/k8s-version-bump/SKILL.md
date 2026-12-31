@@ -17,7 +17,10 @@ only changes `/version` and node `kubeletVersion`, not schemas.
 2. Reference cluster:
 
 ```bash
+export KUBECONFIG=$PWD/.kwoi-ref.kubeconfig   # never change the user's ~/.kube/config
 kind delete cluster --name kwoi-ref     # only the reference cluster; never kwoi-mgmt unless asked
+# If kind has not published kindest/node:vX.Y.Z yet, build it from the release binaries:
+#   kind build node-image --type release vX.Y.Z --image kindest/node:vX.Y.Z
 kind create cluster --name kwoi-ref --image kindest/node:vX.Y.Z --wait 120s
 KUBECONTEXT=kind-kwoi-ref scripts/capture-reference.sh
 git diff --stat internal/resources/reference/
@@ -37,7 +40,8 @@ go mod tidy && go build ./...
    - generation semantics of new/changed types (compare `metadata.generation` on create
      against the reference cluster);
    - defaulting changes visible in `tests/compatibility` (`internal/resources/defaults.go`).
-5. Update pins: `.github/workflows/ci.yaml` (`node_image`, kind `version`), README/doc
+5. Update pins: `.github/workflows/ci.yaml` (node image, kind `version`, etcd image),
+   `Makefile` (`REF_K8S`), `scripts/benchmark-etcd.sh`, the `Dockerfile` Go image, README/doc
    mentions of the reference version (`docs/compatibility.md` header, `PROGRESS.md`).
 6. Validate:
 
@@ -52,6 +56,8 @@ make test-compatibility     # all scenarios must match the new reference cluster
 ## Pitfalls
 
 - Do not hand-edit files in `internal/resources/reference/`; always recapture.
+- DaemonSet/StatefulSet revision hashes depend on k8s.io/api's types: re-observe the fixtures in
+  `internal/simulation/{daemonset,statefulset}_test.go` on the new kind version.
 - The OpenAPI documents are filtered/pruned at startup; new groups only appear if their
   resources are added to `supported`.
 - kubectl newer than the reference server is fine; much older kubectl may lack features

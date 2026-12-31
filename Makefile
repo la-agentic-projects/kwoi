@@ -42,8 +42,15 @@ test-integration:
 	$(GO) test -count=1 -v ./tests/integration/
 
 # Compares KWOI with a real cluster. Creates kind cluster "kwoi-ref" if needed.
+# Reference Kubernetes version (no kindest/node v1.38 image is published yet: built locally from
+# the official release binaries). The cluster gets its own kubeconfig, the current context of
+# ~/.kube/config is not changed.
+REF_K8S ?= v1.38.0
 test-compatibility:
-	@kind get clusters | grep -qx kwoi-ref || kind create cluster --name kwoi-ref --wait 120s
+	@docker image inspect kindest/node:$(REF_K8S) >/dev/null 2>&1 || \
+		kind build node-image --type release $(REF_K8S) --image kindest/node:$(REF_K8S)
+	@kind get clusters | grep -qx kwoi-ref || KUBECONFIG=$(CURDIR)/.kwoi-ref.kubeconfig \
+		kind create cluster --name kwoi-ref --image kindest/node:$(REF_K8S) --wait 120s
 	kind get kubeconfig --name kwoi-ref > .kwoi-ref.kubeconfig
 	KWOI_REFERENCE_KUBECONFIG=$(CURDIR)/.kwoi-ref.kubeconfig $(GO) test -count=1 -v ./tests/compatibility/
 

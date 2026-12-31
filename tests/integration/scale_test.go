@@ -36,7 +36,7 @@ func TestClusterChurnNoLeak(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipped in -short mode")
 	}
-	// One client transport for all clusters. client-go (v0.37) caches transports only weakly:
+	// One client transport for all clusters. client-go (v0.38) caches transports only weakly:
 	// a GC between two clientsets drops the cached transport without closing its idle
 	// connections, so a new connection per cluster would linger until the 90 s idle timeout
 	// and count as goroutines here, although the server released everything.

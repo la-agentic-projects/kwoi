@@ -9,20 +9,20 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// The template of a DaemonSet created on kind v1.37 and the controller-revision-hash
+// The template of a DaemonSet created on kind v1.38 and the controller-revision-hash
 // kube-controller-manager gave it.
-const kindTemplate = `{"metadata": {"labels": {"app": "agent"}}, "spec": {"containers": [{"image": "nginx:latest", "imagePullPolicy": "IfNotPresent", "name": "c", "resources": {}, "terminationMessagePath": "/dev/termination-log", "terminationMessagePolicy": "File"}], "dnsPolicy": "ClusterFirst", "restartPolicy": "Always", "schedulerName": "default-scheduler", "securityContext": {}, "terminationGracePeriodSeconds": 30}}`
+const kindTemplate = `{"metadata":{"labels":{"app":"agent"}},"spec":{"containers":[{"image":"nginx:latest","imagePullPolicy":"Always","name":"c","resources":{},"terminationMessagePath":"/dev/termination-log","terminationMessagePolicy":"File"}],"dnsPolicy":"ClusterFirst","restartPolicy":"Always","schedulerName":"default-scheduler","securityContext":{},"terminationGracePeriodSeconds":30}}`
 
 func TestComputeHashMatchesControllerManager(t *testing.T) {
 	var tmpl corev1.PodTemplateSpec
 	if err := json.Unmarshal([]byte(kindTemplate), &tmpl); err != nil {
 		t.Fatal(err)
 	}
-	if h := computeHash(&tmpl, nil); h != "58865d69ff" {
-		t.Fatalf("hash %s, kube-controller-manager: 58865d69ff", h)
+	if h := computeHash(&tmpl, nil); h != "5cd6b5c875" {
+		t.Fatalf("hash %s, kube-controller-manager: 5cd6b5c875", h)
 	}
 	one := int32(1)
-	if computeHash(&tmpl, &one) == "58865d69ff" {
+	if computeHash(&tmpl, &one) == "5cd6b5c875" {
 		t.Fatal("collision count must change the hash")
 	}
 }

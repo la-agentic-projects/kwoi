@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Runs simulator benchmark scenarios on the etcd storage profile (task 23, ADR 0017): a fresh
-# etcd container (the version kind/Kubernetes v1.37 uses), a KWOI binary built with
+# etcd container (the version kind/Kubernetes v1.38 uses), a KWOI binary built with
 # -tags etcd writing every change to it, `kwoi bench`, and etcd metrics sampled every 5 s
 # (DB size, keys, latencies). After the run it compacts and defragments etcd and records the
 # sizes. Only the container and server started here are stopped.
 #
 # Usage: scripts/benchmark-etcd.sh <scenario>... (see `kwoi bench --help`)
-# Env:   KWOI_BENCH_OUT (docs/benchmarks/results), ETCD_IMAGE (registry.k8s.io/etcd:3.7.0-0),
+# Env:   KWOI_BENCH_OUT (docs/benchmarks/results), ETCD_IMAGE (registry.k8s.io/etcd:3.7.3-0),
 #        ETCD_QUOTA (8589934592), KWOI_ETCD_PORT (23791), KWOI_BENCH_PORT (16447),
 #        KWOI_SERVE_ARGS, KWOI_BENCH_ARGS
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=${KWOI_BENCH_OUT:-docs/benchmarks/results}
-IMAGE=${ETCD_IMAGE:-registry.k8s.io/etcd:3.7.0-0}
+IMAGE=${ETCD_IMAGE:-registry.k8s.io/etcd:3.7.3-0}
 QUOTA=${ETCD_QUOTA:-8589934592}
 EPORT=${KWOI_ETCD_PORT:-23791}
 PORT=${KWOI_BENCH_PORT:-16447}

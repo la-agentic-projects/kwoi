@@ -85,7 +85,7 @@ func (r *Resource) ObjectPrefix() []byte { return r.objectPrefix }
 
 // supported lists the served resources in discovery order. Resources not listed are not
 // served (404). generation: whether metadata.generation is maintained (verified against a
-// v1.37 reference cluster for the common types).
+// v1.38 reference cluster for the common types).
 var supported = []struct {
 	gvr        schema.GroupVersionResource
 	generation bool

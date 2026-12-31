@@ -1,13 +1,13 @@
 # Kubernetes API Compatibility
 
-Supported Kubernetes API operations and known deviations. Reference version: v1.37.0 (kind).
+Supported Kubernetes API operations and known deviations. Reference version: v1.38.0 (kind node image built with `kind build node-image --type release v1.38.0`; no kindest/node v1.38 image is published yet).
 "Tested" means covered by an automated test in `tests/` or `internal/`.
 
 ## Reference comparison (tests/compatibility)
 
 `KWOI_REFERENCE_KUBECONFIG=<kind kubeconfig> go test ./tests/compatibility/` runs identical
-raw HTTP operations against kind v1.37.0 and KWOI, comparing status code, Status reason and
-selected fields. Last run (2026-12-31): **96/96 scenarios match** (get/create/duplicate,
+raw HTTP operations against kind v1.38.0 and KWOI, comparing status code, Status reason and
+selected fields. Last run (2026-12-31, kind v1.38.0): **96/96 scenarios match** (get/create/duplicate,
 stale update, name/namespace mismatch, missing namespace, invalid name, strict unknown field,
 dry-run, merge/JSON patch, failing JSON patch test, patch missing object, unsupported patch type,
 list shape, Deployment defaulting/generation, scale subresource, delete/delete missing,
@@ -29,7 +29,7 @@ works locally without setup). Tested with client-go, kubectl and Argo CD.
 | `/version`, `/healthz`, `/livez`, `/readyz` | Supported, tested. Version is configurable per cluster. |
 | `/api`, `/apis`, `/api/v1`, `/apis/<g>`, `/apis/<g>/<v>` | Supported, tested (client-go discovery). |
 | Aggregated discovery (`apidiscovery.k8s.io/v2`) | Supported (client-go default path). |
-| `/openapi/v2` JSON + protobuf | Supported, tested (`OpenAPISchema()`). Captured v1.37 spec filtered to served resources, plus CRD schemas per cluster. |
+| `/openapi/v2` JSON + protobuf | Supported, tested (`OpenAPISchema()`). Captured v1.38 spec filtered to served resources, plus CRD schemas per cluster. |
 | `/openapi/v3`, `/openapi/v3/<gv>` | Supported, tested through the path prefix and hostname routing. |
 | SelfSubjectAccessReview / SelfSubjectRulesReview | Always allowed (no RBAC). Not in discovery. |
 | `/metrics` (server-wide) | Prometheus, aggregate only. |

@@ -10,9 +10,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// The template of a StatefulSet created on kind v1.37; kube-controller-manager named its
-// ControllerRevision db-5595d6fd5.
-const kindStatefulSetTemplate = `{"metadata": {"labels": {"app": "db"}}, "spec": {"containers": [{"image": "nginx:latest", "imagePullPolicy": "IfNotPresent", "name": "c", "resources": {}, "terminationMessagePath": "/dev/termination-log", "terminationMessagePolicy": "File"}], "dnsPolicy": "ClusterFirst", "restartPolicy": "Always", "schedulerName": "default-scheduler", "securityContext": {}, "terminationGracePeriodSeconds": 30}}`
+// The template of a StatefulSet created on kind v1.38; kube-controller-manager named its
+// ControllerRevision db-788fd66cb7.
+const kindStatefulSetTemplate = `{"metadata":{"labels":{"app":"db"}},"spec":{"containers":[{"image":"nginx:latest","imagePullPolicy":"Always","name":"c","resources":{},"terminationMessagePath":"/dev/termination-log","terminationMessagePolicy":"File"}],"dnsPolicy":"ClusterFirst","restartPolicy":"Always","schedulerName":"default-scheduler","securityContext":{},"terminationGracePeriodSeconds":30}}`
 
 func TestStatefulSetRevisionHashMatchesControllerManager(t *testing.T) {
 	var tmpl corev1.PodTemplateSpec
@@ -23,10 +23,10 @@ func TestStatefulSetRevisionHashMatchesControllerManager(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h := hashControllerRevision(data, 0); h != "5595d6fd5" {
-		t.Fatalf("hash %s, kube-controller-manager: 5595d6fd5", h)
+	if h := hashControllerRevision(data, 0); h != "788fd66cb7" {
+		t.Fatalf("hash %s, kube-controller-manager: 788fd66cb7", h)
 	}
-	if hashControllerRevision(data, 1) == "5595d6fd5" {
+	if hashControllerRevision(data, 1) == "788fd66cb7" {
 		t.Fatal("collision count must change the hash")
 	}
 	// The stored data decodes back to the template.
