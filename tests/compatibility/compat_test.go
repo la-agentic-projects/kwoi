@@ -371,9 +371,24 @@ func TestCompatibility(t *testing.T) {
 			return tg.do("PATCH", gadgets(tg, "/g8?fieldManager=t"), "application/apply-patch+yaml", gadget(tg, "g8", "", `"spec":{"size":2,"extra":1}`)).norm(tg)
 		}, []string{"message"}},
 		{"custom resource apply unknown fields", func(tg *target) result {
-			return tg.do("PATCH", gadgets(tg, "/g8?fieldManager=t&fieldValidation=Ignore"), "application/apply-patch+yaml",
+			r := tg.do("PATCH", gadgets(tg, "/g8?fieldManager=t&fieldValidation=Ignore"), "application/apply-patch+yaml",
 				gadget(tg, "g8", `"namespace":"`+tg.ns+`","bogusmeta":1`, `"spec":{"size":2,"aa":2},"top":1`)).norm(tg)
-		}, []string{"message"}},
+			// kube-apiserver reports a varying subset of several undeclared fields (seen: 1 of 3,
+			// 3 of 3): compare the prefix and that every reported path is an undeclared field.
+			msg, _ := r.Fields["message"].(string)
+			prefix, rest, _ := strings.Cut(msg, "): ")
+			r.Fields["prefix"] = prefix
+			ok := rest != ""
+			for _, line := range strings.Split(strings.TrimPrefix(rest, "errors:"), "\n") {
+				if line = strings.TrimSpace(line); line == "" {
+					continue
+				}
+				path, what, _ := strings.Cut(line, ": ")
+				ok = ok && what == "field not declared in schema" && (path == ".metadata.bogusmeta" || path == ".spec.aa" || path == ".top")
+			}
+			r.Fields["onlyUndeclared"] = ok
+			return r
+		}, []string{"prefix", "onlyUndeclared"}},
 		{"custom resource apply invalid", func(tg *target) result {
 			return tg.do("PATCH", gadgets(tg, "/g9?fieldManager=t"), "application/apply-patch+yaml", gadget(tg, "g9", "", `"spec":{"size":20}`)).norm(tg)
 		}, []string{"message"}},
