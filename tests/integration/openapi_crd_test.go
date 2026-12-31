@@ -161,6 +161,14 @@ spec:
 		runtime.ReadMemStats(&ms)
 		return ms.HeapAlloc
 	}
+	// Warm up one-time lazy initialization (CRD schema validation's CEL environment and
+	// feature gates) so that only retained documents count.
+	wc, wrc := newCluster(t, 0)
+	_, wdc := clients(t, wrc)
+	installCRD(t, wdc, crd(99))
+	if err := sim.Clusters.Delete(wc.Name); err != nil {
+		t.Fatal(err)
+	}
 	base := heap()
 	for k := 0; k < 8; k++ {
 		c, rc := newCluster(t, 0)
@@ -186,7 +194,9 @@ spec:
 	}
 	after := heap()
 	t.Logf("heap: %.1f MiB before, %.1f MiB after 40 CRD sets on 8 deleted clusters", float64(base)/(1<<20), float64(after)/(1<<20))
-	if after > base+25<<20 {
+	// Retaining the documents would keep ~60 MB (40 sets × ~1.5 MB). Without retention the heap
+	// still grows by 11–14 MiB locally and up to ~26 MiB in CI's etcd profile (noise).
+	if after > base+40<<20 {
 		t.Fatalf("OpenAPI documents retained: heap grew by %d MiB", (after-base)>>20)
 	}
 }
