@@ -7,11 +7,11 @@ Output docs/demo/gitops.gif
 Require kwoi
 Require kubectl
 Require kind
+Set Height 680
 Source docs/demo/common.tape
-Set Height 600
 
 Hide
-Type "set +m; export KWOI_DATA_DIR=$PWD/.e2e/data KUBECONFIG=$(mktemp) && kind get kubeconfig --name kwoi-mgmt > $KUBECONFIG && cd $(mktemp -d) && clear"
+Type "set +m; export REPO=http://git-server.kwoi-e2e.svc:8080/cgi-bin/git/repo KWOI_DATA_DIR=$PWD/.e2e/data KUBECONFIG=$(mktemp) && kind get kubeconfig --name kwoi-mgmt > $KUBECONFIG && cd $(mktemp -d) && clear"
 Enter
 Sleep 2s
 Show
@@ -23,7 +23,7 @@ Type "# ... register them in Argo CD ..." Enter
 Type "kwoi argocd clusters | kubectl apply -f -" Enter
 Sleep 2s
 Type "# ... and deploy an app to each one" Enter
-Type "kwoi argocd apps --apps-per-cluster 1 --repo http://git-server.kwoi-e2e.svc:8080/cgi-bin/git/repo | kubectl apply -f -" Enter
+Type "kwoi argocd apps --apps-per-cluster 1 --repo $REPO | kubectl apply -f -" Enter
 Sleep 2s
 Type "kubectl -n argocd wait applications --all --for=jsonpath='{.status.health.status}'=Healthy" Enter
 Wait+Screen@3m /(condition met[\s\S]*){3}/

@@ -5,8 +5,8 @@
 Output docs/demo/quickstart.gif
 Require kwoi
 Require kubectl
+Set Height 680
 Source docs/demo/common.tape
-Set Height 600
 
 Hide
 Type "set +m; export HOME=$(mktemp -d) && cd $HOME && clear"

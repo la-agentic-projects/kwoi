@@ -1,7 +1,7 @@
 # Shared look of the demo recordings (sourced by the other tapes).
 Set Shell "bash"
 Set FontFamily "JetBrainsMono Nerd Font"
-Set FontSize 17
+Set FontSize 20
 Set Width 1400
 Set Padding 24
 Set Theme "Catppuccin Mocha"
