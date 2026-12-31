@@ -69,7 +69,7 @@ func Applications(cr apiserver.Credentials, o AppOptions) []Obj {
 			"apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
 			"metadata": Obj{"name": AppName(cr.Name, i), "namespace": o.Namespace,
 				"labels":     Obj{"kwoi.dev/cluster": cr.Name},
-				"finalizers": []any{"resources-finalizer.argocd.argoproj.io"}},
+				"finalizers": []any{"resources-finalizer.argocd.argoproj.io/foreground"}}, // cascade like the plain name; kube-apiserver 1.37+ warns about names without a path
 			"spec": Obj{
 				"project":     o.Project,
 				"source":      Obj{"repoURL": o.Repo, "targetRevision": o.Revision, "path": path},
