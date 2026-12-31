@@ -44,6 +44,8 @@ type Config struct {
 	DefaultTolerationSeconds int64
 	// JobPodDuration is how long a pod owned by a Job runs before it succeeds.
 	JobPodDuration time.Duration
+	// PersistentVolumes creates a PersistentVolume for every claim the simulation binds.
+	PersistentVolumes bool
 	// OrphanQuarantine is how long pods of a deleted node wait before the pod GC deletes
 	// them (kube-controller-manager: 40 s).
 	OrphanQuarantine time.Duration
@@ -54,7 +56,7 @@ func DefaultConfig() Config {
 	return Config{Seed: 1, Workers: 8, SchedulingDelay: 100 * time.Millisecond, PodStartupDelay: 500 * time.Millisecond,
 		ReadinessDelay: 200 * time.Millisecond, NodeCPU: "8", NodeMemory: "32Gi", NodePods: "110",
 		NodeNamePrefix: "kwoi-node", ContainerRuntime: "kwoi://simulated", DefaultTolerationSeconds: 300,
-		JobPodDuration: time.Second, OrphanQuarantine: 40 * time.Second}
+		JobPodDuration: time.Second, OrphanQuarantine: 40 * time.Second, PersistentVolumes: true}
 }
 
 type ctrl uint8
@@ -75,11 +77,12 @@ const (
 	ctrlPodGC         // pods bound to a deleted node (PodGC gcOrphaned)
 	ctrlStatefulSet   // apps/v1 StatefulSet (task 27)
 	ctrlPVC           // simulated volume provisioning (task 27)
+	ctrlPV            // PersistentVolume reclaim and protection
 	ctrlRule          // declarative lifecycle rules (task 20)
 	numCtrls
 )
 
-var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job", "daemonset", "podgc", "statefulset", "pvc", "rule"}
+var ctrlNames = [numCtrls]string{"pod", "replicaset", "deployment", "node", "nodepool", "namespace", "gc", "ownerfinalizer", "crd", "nodelifecycle", "job", "daemonset", "podgc", "statefulset", "pvc", "pv", "rule"}
 
 // key identifies a unit of work. Keys are de-duplicated by the queue.
 type key struct {
@@ -100,7 +103,7 @@ type Engine struct {
 	log   *slog.Logger
 
 	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds, jobs, daemonsets, revisions *resources.Resource
-	statefulsets, pvcs, storageclasses                                                                                          *resources.Resource
+	statefulsets, pvcs, pvs, storageclasses                                                                                     *resources.Resource
 
 	steps stepTracker
 	wg    sync.WaitGroup
@@ -131,6 +134,7 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 		revisions:      c.MustGVR("apps", "v1", "controllerrevisions"),
 		statefulsets:   c.MustGVR("apps", "v1", "statefulsets"),
 		pvcs:           c.MustGVR("", "v1", "persistentvolumeclaims"),
+		pvs:            c.MustGVR("", "v1", "persistentvolumes"),
 		storageclasses: c.MustGVR("storage.k8s.io", "v1", "storageclasses"),
 		steps:          stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
 	}
@@ -237,6 +241,12 @@ func (e *Engine) onEvent(cs *memory.ClusterStore, ev *storage.Event) {
 	case e.pvcs.ID:
 		if ev.Type != watch.Deleted {
 			e.add(key{c: c, kind: ctrlPVC, ns: o.Namespace, name: o.Name})
+		} else if e.cfg.PersistentVolumes {
+			e.add(key{c: c, kind: ctrlPV, name: "pvc-" + string(o.UID)}) // reclaim its volume
+		}
+	case e.pvs.ID:
+		if ev.Type != watch.Deleted && e.cfg.PersistentVolumes {
+			e.add(key{c: c, kind: ctrlPV, name: o.Name})
 		}
 	case e.namespaces.ID:
 		if ev.Type != watch.Deleted {
@@ -322,6 +332,8 @@ func (e *Engine) process(k key) error {
 		return e.syncStatefulSet(k)
 	case ctrlPVC:
 		return e.syncPVC(k)
+	case ctrlPV:
+		return e.syncPV(k)
 	case ctrlRule:
 		return e.syncRules(k)
 	}

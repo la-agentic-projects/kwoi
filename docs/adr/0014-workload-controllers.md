@@ -60,3 +60,11 @@ when nothing changes.
   back-off, hash collisions, Events. Measured cost on `kwoi bench --scenario baseline` (100
   clusters, 1,500 pods, isolated servers, 2026-12-23): heap in use 54.4/54.6 MiB vs.
   55.6/54.8 MiB before task 26, RSS 113 vs. 114 MiB, idle CPU 0 %; no measurable difference.
+
+## Amendment (2026-12-31): PersistentVolume objects
+Cluster UIs (Freelens, Headlamp) and backup tools list PersistentVolumes, and the reclaim
+policy is observable only on them. The simulation now creates the PV `pvc-<uid>` for every
+claim it binds, as a dynamic provisioner does (compared with kind's local-path provisioner),
+deletes or releases it when the claim goes, and keeps a bound PV with `kubernetes.io/pv-protection`
+until its claim is deleted. Cost: one stored object per claim. `--persistent-volumes=false`
+restores the previous behavior (claims bound without PV objects).

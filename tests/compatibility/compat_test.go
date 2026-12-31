@@ -403,6 +403,37 @@ func TestCompatibility(t *testing.T) {
 		{"delete CRD with schema", func(tg *target) result {
 			return tg.do("DELETE", "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/gadgets."+tg.ns+".example.com", "", "")
 		}, nil},
+		{"persistent volume of a bound claim", func(tg *target) result {
+			// kind provisions with local-path (WaitForFirstConsumer: the pod triggers binding);
+			// KWOI binds at once. Compared: the PersistentVolume and its reclaim.
+			r := tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/persistentvolumeclaims", jsonCT,
+				`{"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"name":"data"},"spec":{"storageClassName":"standard","accessModes":["ReadWriteOnce"],"resources":{"requests":{"storage":"1Gi"}}}}`)
+			if r.Code != http.StatusCreated {
+				return r
+			}
+			tg.do("POST", "/api/v1/namespaces/"+tg.ns+"/pods", jsonCT, fmt.Sprintf(`{"apiVersion":"v1","kind":"Pod","metadata":{"name":"pvuser","namespace":%q},"spec":{"terminationGracePeriodSeconds":0,"containers":[{"name":"c","image":"registry.k8s.io/pause:3.10","volumeMounts":[{"name":"d","mountPath":"/d"}]}],"volumes":[{"name":"d","persistentVolumeClaim":{"claimName":"data"}}]}}`, tg.ns))
+			var pvc result
+			for start := time.Now(); time.Since(start) < 90*time.Second; time.Sleep(time.Second) {
+				if pvc = tg.do("GET", "/api/v1/namespaces/"+tg.ns+"/persistentvolumeclaims/data", "", ""); field(pvc.Fields, "status", "phase") == "Bound" {
+					break
+				}
+			}
+			volume, _ := field(pvc.Fields, "spec", "volumeName").(string)
+			pv := tg.do("GET", "/api/v1/persistentvolumes/"+volume, "", "")
+			pv.Fields["claimUIDMatches"] = field(pv.Fields, "spec", "claimRef", "uid") == field(pvc.Fields, "metadata", "uid")
+			pv.Fields["nameIsPVCUID"] = volume == "pvc-"+fmt.Sprint(field(pvc.Fields, "metadata", "uid"))
+			tg.do("DELETE", "/api/v1/namespaces/"+tg.ns+"/pods/pvuser", "", "")
+			tg.do("DELETE", "/api/v1/namespaces/"+tg.ns+"/persistentvolumeclaims/data", "", "")
+			pv.Fields["gone"] = false
+			for start := time.Now(); time.Since(start) < 90*time.Second; time.Sleep(time.Second) {
+				if g := tg.do("GET", "/api/v1/persistentvolumes/"+volume, "", ""); g.Code == http.StatusNotFound {
+					pv.Fields["gone"] = true
+					break
+				}
+			}
+			return pv
+		}, []string{"kind", "metadata.finalizers", "spec.accessModes", "spec.capacity", "spec.persistentVolumeReclaimPolicy", "spec.storageClassName",
+			"spec.volumeMode", "spec.claimRef.kind", "spec.claimRef.apiVersion", "spec.claimRef.name", "status.phase", "claimUIDMatches", "nameIsPVCUID", "gone"}},
 		{"create validating webhook configuration", func(tg *target) result {
 			return tg.do("POST", "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations", jsonCT,
 				`{"apiVersion":"admissionregistration.k8s.io/v1","kind":"ValidatingWebhookConfiguration","metadata":{"name":"`+tg.ns+`"},"webhooks":[{"name":"v.kwoi.dev","admissionReviewVersions":["v1"],"sideEffects":"None","clientConfig":{"url":"https://example.invalid/v"},"rules":[{"operations":["CREATE"],"apiGroups":[""],"apiVersions":["v1"],"resources":["configmaps"]}],"namespaceSelector":{"matchLabels":{"never":"match"}}}]}`)

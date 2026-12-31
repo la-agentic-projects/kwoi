@@ -17,5 +17,6 @@ spec:
     podStartupDelay: 500ms
     readinessDelay: 200ms
     jobPodDuration: 1s       # a pod of a Job succeeds this long after it is Ready
+    persistentVolumes: true  # create a PersistentVolume for every claim the simulation binds
   metrics:
     enabled: true

@@ -86,6 +86,9 @@ func (c *Config) ApplySimulation(s *config.Simulation) {
 		c.Simulation.JobPodDuration = sim.JobPodDuration.Duration
 	}
 	c.Simulation.PodFailureRate = sim.PodFailureRate
+	if sim.PersistentVolumes != nil {
+		c.Simulation.PersistentVolumes = *sim.PersistentVolumes
+	}
 	if sim.DefaultTolerationSeconds != nil {
 		c.Simulation.DefaultTolerationSeconds = *sim.DefaultTolerationSeconds
 	}

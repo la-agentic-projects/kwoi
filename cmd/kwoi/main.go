@@ -223,6 +223,7 @@ func serveCmd() *cobra.Command {
 	f.DurationVar(&cfg.Simulation.TerminationDelay, "termination-delay", cfg.Simulation.TerminationDelay, "delay before a terminating pod is removed")
 	f.Float64Var(&cfg.Simulation.PodFailureRate, "pod-failure-rate", 0, "probability [0,1] that a container start fails")
 	f.DurationVar(&cfg.Simulation.JobPodDuration, "job-pod-duration", cfg.Simulation.JobPodDuration, "how long a pod of a Job runs before it succeeds")
+	f.BoolVar(&cfg.Simulation.PersistentVolumes, "persistent-volumes", cfg.Simulation.PersistentVolumes, "create a PersistentVolume for every PersistentVolumeClaim the simulation binds")
 	f.Int64Var(&cfg.Simulation.DefaultTolerationSeconds, "default-toleration-seconds", cfg.Simulation.DefaultTolerationSeconds,
 		"not-ready/unreachable NoExecute toleration added to new pods (how long pods stay on an unreachable node)")
 	f.IntVar(&cfg.Store.HistorySize, "watch-history-size", cfg.Store.HistorySize, "retained watch events per cluster")

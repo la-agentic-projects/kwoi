@@ -90,6 +90,8 @@ type SimulationSpec struct {
 	// JobPodDuration is how long a pod of a Job runs before it succeeds (default 1s).
 	JobPodDuration *Duration `json:"jobPodDuration,omitempty"`
 	PodFailureRate float64   `json:"podFailureRate,omitempty"`
+	// PersistentVolumes creates a PersistentVolume for every bound claim (default true).
+	PersistentVolumes *bool `json:"persistentVolumes,omitempty"`
 	// DefaultTolerationSeconds is added to new pods for the not-ready/unreachable NoExecute
 	// taints (kube-apiserver default 300): how long pods stay on an unreachable node.
 	DefaultTolerationSeconds *int64 `json:"defaultTolerationSeconds,omitempty"`

@@ -7,11 +7,11 @@ Supported Kubernetes API operations and known deviations. Reference version: v1.
 
 `KWOI_REFERENCE_KUBECONFIG=<kind kubeconfig> go test ./tests/compatibility/` runs identical
 raw HTTP operations against kind v1.37.0 and KWOI, comparing status code, Status reason and
-selected fields. Last run (2026-12-31): **95/95 scenarios match** (get/create/duplicate,
+selected fields. Last run (2026-12-31): **96/96 scenarios match** (get/create/duplicate,
 stale update, name/namespace mismatch, missing namespace, invalid name, strict unknown field,
 dry-run, merge/JSON patch, failing JSON patch test, patch missing object, unsupported patch type,
 list shape, Deployment defaulting/generation, scale subresource, delete/delete missing,
-invalid propagationPolicy, unknown resource, server-side apply create/conflict/force/missing fieldManager, CRD create/finalizer/status, custom resource create, other version, SMP 415, merge patch generation, status patch, CRD deletion, CRD schema validation, custom resource pruning/defaulting/validation with `fieldValidation`, status, server-side apply and ratcheting; plus the workload, scheduler, TokenRequest, CSR and admission policy scenarios listed in their sections).
+invalid propagationPolicy, unknown resource, server-side apply create/conflict/force/missing fieldManager, CRD create/finalizer/status, custom resource create, other version, SMP 415, merge patch generation, status patch, CRD deletion, CRD schema validation, custom resource pruning/defaulting/validation with `fieldValidation`, status, server-side apply and ratcheting, PersistentVolume provisioning and reclaim; plus the workload, scheduler, TokenRequest, CSR and admission policy scenarios listed in their sections).
 
 ## Endpoints
 
@@ -125,7 +125,8 @@ HPA).
 | Job | Simulated (task 25, below): pods from the template, completion after `jobPodDuration`, status and conditions as kube-controller-manager v1.37. |
 | DaemonSet | Simulated (task 26, below): one pod per eligible node, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
 | StatefulSet | Simulated (task 27, below): ordered pods `<set>-<ordinal>`, claims from volumeClaimTemplates, ControllerRevisions, RollingUpdate/OnDelete, status as kube-controller-manager v1.37. |
-| PersistentVolumeClaim | Pending claims are bound at once as if provisioned (`volumeName` `pvc-<uid>`, capacity, bind annotations, provisioner annotations when the named StorageClass exists). Simulated clusters have no default StorageClass, so `storageClassName` stays as given (kind sets `standard`).; no PersistentVolume object is created. |
+| PersistentVolumeClaim | Pending claims are bound at once as if provisioned (`volumeName` `pvc-<uid>`, capacity, bind annotations, provisioner annotations when the named StorageClass exists). Simulated clusters have no default StorageClass, so `storageClassName` stays as given (kind sets `standard`). Claims that name a `volumeName` themselves (static binding) stay Pending. |
+| PersistentVolume | For every claim it binds, the simulation first creates the PersistentVolume `pvc-<uid>` like a dynamic provisioner (compared with kind's local-path provisioner): `claimRef` (with the claim's UID and resourceVersion), capacity, access modes, volume mode, `storageClassName`, reclaim policy of the StorageClass (default Delete), finalizer `kubernetes.io/pv-protection`, annotation `pv.kubernetes.io/provisioned-by`, phase Bound. Source: CSI with the provisioner as driver (`kwoi.dev/simulated` without a known StorageClass), nothing is stored. When the claim is deleted (also with its namespace), the volume is deleted (Delete) or becomes Released (Retain); a bound volume that is deleted waits for its claim (pv-protection). `--persistent-volumes=false` (config `simulation.persistentVolumes`) restores binding without PV objects. Not simulated: node affinity, capacity, Recycle |
 | CronJob, HPA, PDB, Ingress, PV | Stored only (no controller): their status is not populated. |
 | ReplicationController, CSI and DRA types | Stored only, so a real kube-scheduler can run against a simulated cluster (task 28): no pods are created for ReplicationControllers (`/scale` works), nothing attaches volumes or allocates claims. Field selectors as kube-apiserver: replicationcontrollers `status.replicas`, resourceslices `spec.nodeName`, `spec.driver`, `spec.pool.name`. Reference-tested (scale, field selectors). |
 | Mutating/ValidatingWebhookConfiguration | Stored only: webhooks are never called (charts such as cert-manager, external-secrets and kube-prometheus-stack install them). |
@@ -195,7 +196,7 @@ template update and scale-down, all identical):
 | Updates | RollingUpdate replaces pods from the highest ordinal down to `partition`, at most `maxUnavailable` unavailable (Parallel: unavailable old pods first); OnDelete replaces pods only when they are deleted. `currentRevision` becomes the update revision when all replicas are updated and ready |
 | Status | `replicas` (created pods, including terminating), `readyReplicas`, `availableReplicas`, `currentReplicas`, `updatedReplicas` (not terminating), `currentRevision`, `updateRevision`, `observedGeneration`, `collisionCount` |
 
-Not simulated: PersistentVolume objects and storage capacity, the Recreate strategy (feature
+Not simulated: storage capacity, the Recreate strategy (feature
 gate), retention-policy updates of existing claims, Events, hash collisions.
 
 ### Lifecycle rules (task 20)
