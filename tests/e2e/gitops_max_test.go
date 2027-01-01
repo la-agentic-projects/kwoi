@@ -63,6 +63,7 @@ type GitOpsMaxResult struct {
 	NodeMemory        nodeMemory         `json:"nodeMemory"`
 	SimulatorStats    *apiserver.Stats   `json:"simulatorStats"`
 	SimulatorRequests map[string]float64 `json:"simulatorRequests"`
+	Load              *clusterLoad       `json:"load,omitempty"`
 	Timeline          []string           `json:"timeline"`
 	Success           bool               `json:"success"`
 	Notes             string             `json:"notes,omitempty"`
@@ -411,7 +412,7 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 	// (Sveltos' local agent mode: the drift-detection pods run inside simulated clusters).
 	checkDrift := os.Getenv("GM_DRIFT") != "0"
 	res := &GitOpsMaxResult{Tool: tool.name, Version: tool.version(t), Clusters: total, Shards: shards, Config: tool.config(),
-		Variant: os.Getenv("GM_VARIANT"), DriftChecked: checkDrift, PodinfoChart: maxChart, Started: time.Now().UTC()}
+		Variant: os.Getenv("GM_VARIANT"), DriftChecked: checkDrift, PodinfoChart: maxChart, Started: time.Now().UTC(), Load: loadFromEnv()}
 	defer writeGitOpsMax(t, res)
 	logf := func(format string, a ...any) {
 		line := fmt.Sprintf(format, a...)
@@ -440,6 +441,14 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 		t.Fatalf("credentials: %v, %d of %d", err, len(creds), total)
 	}
 	sort.Slice(creds, func(i, j int) bool { return creds[i].Name < creds[j].Name })
+	churnStop := func() {}
+	if res.Load != nil { // before registration, so the tool finds the clusters already loaded
+		res.Load.seed(t, creds[len(existing):])
+		var once sync.Once
+		stop := res.Load.startChurn(creds)
+		churnStop = func() { once.Do(stop) }
+		defer churnStop()
+	}
 	tool.prepare(t)
 	tool.register(t, creds[len(existing):], len(existing), shards)
 	res.RegisterSeconds = time.Since(start).Seconds()
@@ -541,6 +550,12 @@ func runGitOpsMax(t *testing.T, tool *maxTool) {
 		logf("drift reverted in %d/%d clusters, p50 %.1fs, max %.1fs", res.DriftReverted, len(results), res.DriftP50Seconds, res.DriftMaxSeconds)
 	}
 
+	// Steady state with the load (churn keeps running while sampling).
+	if res.Load != nil && depAt > 0 {
+		res.Load.soak(t, envInt("GM_LOAD_SOAK_MIN", 3), append([]string{tool.ns}, tool.extraNS...), logf)
+	}
+	churnStop()
+
 	// Resources.
 	res.Pods = toolPodState(append([]string{tool.ns}, tool.extraNS...), tool.controller)
 	type kv struct {
@@ -592,7 +607,11 @@ func writeGitOpsMax(t *testing.T, res *GitOpsMaxResult) {
 	}
 	_ = os.MkdirAll(dir, 0o755)
 	b, _ := json.MarshalIndent(res, "", "  ")
-	p := filepath.Join(dir, fmt.Sprintf("%s-%s-max-%d.json", res.Started.Format("20060102T150405Z"), res.Tool, res.Clusters))
+	kind := "max"
+	if res.Load != nil {
+		kind = "load"
+	}
+	p := filepath.Join(dir, fmt.Sprintf("%s-%s-%s-%d.json", res.Started.Format("20060102T150405Z"), res.Tool, kind, res.Clusters))
 	if err := os.WriteFile(p, b, 0o644); err != nil {
 		t.Logf("write result: %v", err)
 	}

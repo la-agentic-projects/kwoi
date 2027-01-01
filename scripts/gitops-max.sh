@@ -7,6 +7,7 @@
 #
 #   scripts/gitops-max.sh argocd setup | flux setup | sveltos setup
 #   scripts/gitops-max.sh argocd stage 100 500 1000 ...   # one go test per total cluster count, stops at the first failure
+#   scripts/gitops-max.sh argocd reset     # remove all acm-* clusters, Applications and cluster Secrets, restart the controller
 #   scripts/gitops-max.sh down
 #
 # sveltos setup uses scripts/sveltos-max.sh setup (needs SVELTOS_LICENSE_FILE for agent grouping;
@@ -23,7 +24,10 @@
 #      FLM_INTERVAL (5m): HelmRelease interval, Flux corrects drift at the next reconcile;
 #      FLUX_CONCURRENT (upstream 4): --concurrent of helm-controller;
 #      ARGOCD_VERSION (v3.6.4), FLUX_VERSION (v2.10.2);
-#      SVM_MAX_NODE_MIB (40000), SVM_MAX_SWAP_GROWTH_MIB (2048): machine guard, as in the Sveltos test
+#      SVM_MAX_NODE_MIB (40000), SVM_MAX_SWAP_GROWTH_MIB (2048): machine guard, as in the Sveltos test;
+#      GM_LOAD_* : load per simulated cluster (objects, CRDs, churn; tests/e2e/gitops_load_test.go,
+#      docs/benchmarks/argocd-load.md). Load is seeded only into the clusters a stage adds, so a new
+#      load profile needs "argocd reset" first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MGMT=kwoi-max
@@ -126,6 +130,21 @@ stage() {
   done
 }
 
+# reset_argocd starts the next measurement from an empty fleet and a fresh controller cache.
+reset_argocd() {
+  local apps
+  apps=$($K -n argocd get applications -l kwoi.dev/gitops-max=true -o name)
+  # Simulated clusters are deleted below: drop the resources finalizer instead of waiting for it.
+  [ -z "$apps" ] || echo "$apps" | xargs -n 500 $K -n argocd patch --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null
+  $K -n argocd delete applicationset podinfo-max --ignore-not-found
+  $K -n argocd delete applications -l kwoi.dev/gitops-max=true --ignore-not-found >/dev/null
+  $K -n argocd delete secrets -l kwoi.dev/gitops-max=true --ignore-not-found >/dev/null
+  KWOI_DATA_DIR="$DIR/data" bin/kwoi delete clusters --prefix acm-
+  $K -n argocd rollout restart statefulset/argocd-application-controller deployment/argocd-redis
+  $K -n argocd rollout status statefulset/argocd-application-controller --timeout=600s
+  $K -n argocd rollout status deployment/argocd-redis --timeout=300s
+}
+
 down() {
   [ -f "$DIR/port-forward.pid" ] && kill "$(cat "$DIR/port-forward.pid")" 2>/dev/null || true
   kind delete cluster --name "$MGMT" || true
@@ -135,6 +154,7 @@ case "${1:-}/${2:-}" in
   argocd/setup) setup_argocd ;;
   flux/setup) setup_flux ;;
   sveltos/setup) SVM_GROUP_SIZE=${SVM_GROUP_SIZE:-100} SVM_AGENT=${SVM_AGENT:-0} scripts/sveltos-max.sh setup ;;
+  argocd/reset) reset_argocd ;;
   argocd/stage | flux/stage | sveltos/stage) t=$1; shift 2; stage "$t" "$@" ;;
   down/*) down ;;
   *) echo "usage: $0 argocd|flux|sveltos setup | argocd|flux|sveltos stage N... | down"; exit 2 ;;

@@ -57,6 +57,12 @@ KWOI_STACK_MEMORY_LIMIT=6Gi KWOI_STACK_SHARDS=3 KWOI_STACK_SHARDING=round-robin 
 
 Results `results/*-argocd-stack-*.json`, write-up docs/benchmarks/kwok-comparison.md.
 
+Load per simulated cluster in the max tests (`GM_LOAD_OBJECTS`, `GM_LOAD_CRDS`,
+`GM_LOAD_CRD_KIB`, `GM_LOAD_CHURN`, `GM_LOAD_CHURN_KIND`, `GM_LOAD_SOAK_MIN`;
+`tests/e2e/gitops_load_test.go`): load goes only into the clusters a stage adds, so run
+`scripts/gitops-max.sh argocd reset` before each load profile. Results `*-argocd-load-N.json`,
+write-up docs/benchmarks/argocd-load.md.
+
 Tool comparison on the same charts (`KWOI_GITOPS_TOOL=argocd|flux|sveltos`, needs Flux and
 Sveltos addon-only installed; restart KWOI and controllers between runs for a clean baseline):
 `KWOI_GITOPS_TOOL=flux KWOI_STACK_LABEL=stack-10-100 scripts/e2e.sh test -run TestGitOpsStack -v -timeout 10h`,
