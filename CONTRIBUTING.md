@@ -5,6 +5,8 @@
 # Contributing to KWOI
 
 Thanks for your interest in KWOI! Before you start, please read this page completely.
+Everyone, and every agent they run, follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+Security issues are reported privately ([SECURITY.md](SECURITY.md)), never in public issues.
 
 ## 🤖 KWOI is a purely agentic project
 
