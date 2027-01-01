@@ -25,6 +25,9 @@ below was measured unless it is marked *computed*. Same method as for [Flux](flu
   memory by 26 % and gave one more stage (8.0 MiB per cluster, *computed*).
 - **Drift was reverted in about 1 s** (`selfHeal`) in every passing stage, 7.1 s at most.
 - **Not a KWOI limit.** KWOI used 4.8 GiB and 0.18 cores at 3,000 clusters with defaults.
+- **These are minimal clusters** (~24 objects, nothing changes after the sync), so 9.3 MiB per
+  cluster is a lower bound. Large CRDs, many objects and churn raise it; measured per factor with
+  a cost model for other environments in [argocd-load.md](argocd-load.md).
 
 ## Setup
 

@@ -85,6 +85,10 @@ limit) and pull mode 750 (stopped at 1,000 by the guard, one applier process per
 
 ## Not measured
 
+- Realistic clusters: every simulated cluster holds ~24 objects and nothing changes after the
+  sync, so the limits above are for minimal clusters. How Argo CD's cost grows with objects, CRDs
+  and change rate is measured in [argocd-load.md](argocd-load.md) (at 100 clusters; a cluster with
+  large operator CRDs can cost several times as much). Flux and Sveltos under load: not measured.
 - More than one node; all limits are for one kind node in a 47 GiB VM.
 - Flux beyond 15,000 clusters; drift correction with a shorter Flux interval.
 - Sveltos drift correction in local and pull mode (simulator limit: needs processes inside the

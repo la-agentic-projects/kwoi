@@ -41,6 +41,8 @@ Maximal GitOps tests, series 2026-12-30 (podinfo via Helm in every managed clust
 correction, sharding; same test for all tools): [argocd-max.md](argocd-max.md) (up to 4,000
 managed clusters), [flux-max.md](flux-max.md) (15,000), [sveltos-max.md](sveltos-max.md) (10,000;
 centralized, local and pull mode). Comparison of the three tools: [gitops-max.md](gitops-max.md).
+The max tests use minimal clusters; Argo CD's cost per cluster under load (objects, CRDs, change
+rate; cost model for other environments, 2027-01-01): [argocd-load.md](argocd-load.md).
 Earlier Sveltos agent-grouping study (2026-12-24): [sveltos-agent-grouping.md](sveltos-agent-grouping.md).
 
 ## Reproduction

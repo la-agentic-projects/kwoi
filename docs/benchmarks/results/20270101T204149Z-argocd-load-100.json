@@ -1,0 +1,200 @@
+{
+  "tool": "argocd",
+  "version": "quay.io/argoproj/argocd:v3.6.4",
+  "clusters": 100,
+  "newClusters": 100,
+  "shards": 1,
+  "config": {
+    "controller.operation.processors": "",
+    "controller.sharding.algorithm": "round-robin",
+    "controller.status.processors": "",
+    "resource.inclusions": "false",
+    "timeout.reconciliation": ""
+  },
+  "variant": "obj1000",
+  "driftChecked": true,
+  "podinfoChart": "7.1.0",
+  "started": "2027-01-01T20:41:49.47618Z",
+  "registerSeconds": 12.1497045,
+  "allDeployedSeconds": 42.401442,
+  "deployed": 100,
+  "failed": 0,
+  "podinfoAvailableInSimulatedClusters": 100,
+  "verifySeconds": 0.021010209,
+  "drift": [
+    {
+      "cluster": "acm-00000",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.026621583
+    },
+    {
+      "cluster": "acm-00009",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027501708
+    },
+    {
+      "cluster": "acm-00018",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027845042
+    },
+    {
+      "cluster": "acm-00025",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027608958
+    },
+    {
+      "cluster": "acm-00034",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.02605825
+    },
+    {
+      "cluster": "acm-00043",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.02791425
+    },
+    {
+      "cluster": "acm-00050",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027282625
+    },
+    {
+      "cluster": "acm-00059",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027501583
+    },
+    {
+      "cluster": "acm-00068",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027090708
+    },
+    {
+      "cluster": "acm-00075",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027068917
+    },
+    {
+      "cluster": "acm-00084",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.027023208
+    },
+    {
+      "cluster": "acm-00093",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 1.026350958
+    }
+  ],
+  "driftReverted": 12,
+  "driftRevertP50Seconds": 1.027282625,
+  "driftRevertMaxSeconds": 1.02791425,
+  "toolPods": {
+    "total": 7,
+    "notReady": 0,
+    "restarts": 0,
+    "controllerPods": 1
+  },
+  "toolTotalWorkingSetMiB": 1291.07421875,
+  "toolCPUCores": 0.054741263999999984,
+  "topContainers": [
+    "argocd/argocd-application-controller-0/argocd-application-controller 1114 MiB 0.04 cores",
+    "argocd/argocd-server-854cd5596c-7bjc4/argocd-server 43 MiB 0.00 cores",
+    "argocd/argocd-repo-server-67976d77d6-tc7ml/argocd-repo-server 37 MiB 0.00 cores",
+    "argocd/argocd-applicationset-controller-84955b6657-2nwzp/argocd-applicationset-controller 36 MiB 0.00 cores",
+    "argocd/argocd-notifications-controller-67868999-jjdd8/argocd-notifications-controller 31 MiB 0.00 cores",
+    "argocd/argocd-dex-server-867b98c584-7l8h4/dex 21 MiB 0.00 cores",
+    "argocd/argocd-redis-68764f7bc5-v9d87/redis 9 MiB 0.00 cores"
+  ],
+  "kwoiWorkingSetMiB": 344.015625,
+  "kwoiCPUCores": 0.003197708,
+  "nodeMemory": {
+    "workingSetMiB": 2865.9609375,
+    "availableMiB": 45485.60546875
+  },
+  "simulatorStats": {
+    "pid": 1,
+    "startedAt": "2027-01-01T20:27:16.787448184Z",
+    "clusters": 100,
+    "objects": 102700,
+    "goroutines": 5150,
+    "heapAllocBytes": 146801040,
+    "heapInuseBytes": 212623360,
+    "sysBytes": 560671112,
+    "heapIdleBytes": 281976832,
+    "heapReleasedBytes": 169967616,
+    "stackSysBytes": 46465024,
+    "nextGCBytes": 308069002,
+    "totalAllocBytes": 13760511640,
+    "numGC": 153,
+    "gcPauseTotalNs": 155597787,
+    "queueDepth": 0,
+    "inFlightTransitions": 0,
+    "watchConnections": 4500,
+    "tcpConnections": 313
+  },
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"delete\"}": 431,
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 9222,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 14170,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 2399,
+    "kwoi_api_requests_total{code=\"200\",verb=\"watch\"}": 9470,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 126395,
+    "kwoi_api_requests_total{code=\"404\",verb=\"delete\"}": 11,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 930,
+    "kwoi_watch_connections": 4500,
+    "kwoi_watch_events_total": 11676
+  },
+  "load": {
+    "objectsPerCluster": 1000,
+    "objectKiB": 1,
+    "crdsPerCluster": 0,
+    "crdSchemaKiB": 4,
+    "churnPerClusterPerSecond": 0,
+    "seedSeconds": 12.032872667,
+    "seedErrors": 0,
+    "soakSeconds": 180.391194208,
+    "churnUpdates": 0,
+    "churnErrors": 0,
+    "churnDropped": 0,
+    "churnAchievedPerSecond": 0,
+    "toolPeakWorkingSetMiB": 1463.97265625,
+    "toolMeanCPUCores": 0.055620020666666665,
+    "kwoiPeakWorkingSetMiB": 483.65625,
+    "kwoiMeanCPUCores": 0.006965950750000001,
+    "soakSamples": 12,
+    "soakWatchEvents": 29
+  },
+  "timeline": [
+    "registered 100 new clusters (total 100, shards 1) in 12.1s",
+    "12s apps=0 deployed=0 failed=0/100 pods=7 notReady=0 restarts=0 oom=0 node=1745MiB",
+    "27s apps=100 deployed=32 failed=0/100 pods=7 notReady=0 restarts=0 oom=0 node=3020MiB",
+    "42s apps=100 deployed=100 failed=0/100 pods=7 notReady=0 restarts=0 oom=0 node=3024MiB",
+    "podinfo available with 2 replicas in 100/100 simulated clusters (checked in 0.0s) []",
+    "drift reverted in 12/12 clusters, p50 1.0s, max 1.0s",
+    "soak 15s: tool 1392 MiB 0.15 cores, kwoi 481 MiB 0.03 cores, churn updates 0 errors 0 dropped 0",
+    "soak 30s: tool 1395 MiB 0.04 cores, kwoi 481 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 45s: tool 1396 MiB 0.03 cores, kwoi 481 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 1m0s: tool 1421 MiB 0.04 cores, kwoi 483 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 1m15s: tool 1421 MiB 0.05 cores, kwoi 484 MiB 0.01 cores, churn updates 0 errors 0 dropped 0",
+    "soak 1m30s: tool 1464 MiB 0.08 cores, kwoi 474 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 1m45s: tool 1461 MiB 0.06 cores, kwoi 473 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 2m0s: tool 1460 MiB 0.03 cores, kwoi 473 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 2m15s: tool 1256 MiB 0.07 cores, kwoi 344 MiB 0.01 cores, churn updates 0 errors 0 dropped 0",
+    "soak 2m30s: tool 1250 MiB 0.03 cores, kwoi 344 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 2m45s: tool 1249 MiB 0.03 cores, kwoi 344 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak 3m0s: tool 1291 MiB 0.05 cores, kwoi 344 MiB 0.00 cores, churn updates 0 errors 0 dropped 0",
+    "soak done: 180s, tool peak 1464 MiB mean 0.06 cores, kwoi peak 484 MiB mean 0.01 cores, churn 0.0/s achieved, 29 watch events delivered",
+    "result: success=true deployed=100/100 in 42s, podinfo 100/100, drift 12/12, argocd 7 pods 1291 MiB 0.05 cores, kwoi 344 MiB 0.00 cores, node 2866 MiB (available 45486)"
+  ],
+  "success": true
+}
