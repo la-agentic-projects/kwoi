@@ -29,6 +29,13 @@ in [sveltos-agent-grouping.md](sveltos-agent-grouping.md) and not part of this c
 | Sveltos | S3: centralized, agent grouping 100; both agents on | 1,000 | 14.7 GiB | 15.0 MiB | 11.1 / 11.1 s | grouped `sveltos-agent`s |
 | Sveltos | S4: centralized, both agents, one pod each per cluster | 500 | 18.2 GiB | 37.2 MiB | 6.1 / 6.1 s | 2 agent pods per cluster |
 
+"Tool memory there" is the last *passing* stage; the runs stopped at the next one, when the whole
+kind node crossed the guard: Sveltos S3 at 35.2 GiB (20 grouped `sveltos-agent`s for 2,000
+registered clusters, about 1.7 GiB each) and S4 at 27.4 GiB plus 13.1 GiB outside Sveltos. That
+part is ordinary cost per pod, measured at about 9 MiB per agent pod (containerd shim 5.2 MiB,
+management kube-apiserver 2.0 MiB, containerd, kubelet); see
+[sveltos-max.md](sveltos-max.md#where-the-nodes-memory-goes).
+
 Sveltos in local mode (S5) and pull mode (S6) runs drift detection inside the managed clusters,
 where simulated pods run no process, so criterion 3 cannot pass in KWOI. Without it, local mode
 deployed 2,000 clusters (stopped at 3,000 by an OOMKilled `classifier-manager` at its 512Mi chart

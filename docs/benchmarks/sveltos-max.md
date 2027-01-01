@@ -209,6 +209,59 @@ containers restarted 14 times at 750 and 130 times at 1,000, without OOMKills; a
 appliers were not ready when the guard stopped the stage. The cause of the restarts was not
 investigated (the appliers request only 5m CPU each).
 
+## Where the node's memory goes
+
+**Measured 2027-01-01** (S4 rerun at 250 clusters, same setup and machine; the stage passed:
+250/250 deployed, drift 12/12, node 14,673 MiB, as in the 2026-12-30 series at 14,704 MiB).
+
+The stage tables show Sveltos' own memory; the runs stop when the whole **node** crosses the
+guard. The *delta* is node working set minus Sveltos minus KWOI. It grows with two drivers
+(all max runs, *computed* from the result files):
+
+| Run | smallest stage | largest stage | delta grows with |
+|---|---|---|---|
+| Flux, 7 pods | 0.9 GiB (100 clusters) | 3.9 GiB (15,000) | ≈ 0.2 GiB per 1,000 clusters |
+| Argo CD, 9 pods | 1.0 GiB (100) | 2.8 GiB (5,000) | ≈ 0.4 GiB per 1,000 clusters |
+| S1, grouped, 107 pods | 0.9 GiB (100) | 13.0 GiB (12,500) | ≈ 1 GiB per 1,000 clusters |
+| S4, 1:1 | 2.7 GiB (210 pods) | 12.8 GiB (1,451 pods) | ≈ 9 MiB per pod |
+| S6b, one applier per cluster | 1.9 GiB (107 pods) | 10.1 GiB (1,007 pods) | ≈ 9 MiB per pod |
+| S5, local mode, 10 pods | 0.9 GiB (100) | 1.9 GiB (3,000) | ≈ 0.3 GiB per 1,000 clusters |
+
+- **Grouped runs (S1, S2):** the management kube-apiserver grows with the Sveltos objects per
+  managed cluster and the watches on them; the grouping study measured kube-apiserver 10.1 GiB
+  and etcd 1.4 GiB at 12,500 clusters, 11.5 of the 13.0 GiB delta.
+- **One pod per cluster (S4, S6b):** the delta grows with the number of pods. Its breakdown
+  was measured:
+
+S4 at 0 and 250 clusters (10 → 510 Sveltos pods), working set per program as PSS (shared
+pages split between processes) from `/proc/<pid>/smaps_rollup` on the kind node. The process
+total matches the node cgroup's memory exactly (anonymous 14,284 vs. 14,288 MiB); OrbStack
+accounts no kernel memory to the node, so nothing is hidden outside the processes.
+
+| | 0 clusters | 250 clusters | growth | per new pod (*computed*) |
+|---|---:|---:|---:|---:|
+| **node working set** | 1,183 MiB | 14,542 MiB | +13,359 MiB | |
+| Sveltos containers | 261 | 8,939 | +8,678 | 17.4 MiB |
+| KWOI | 23 | 202 | +179 | |
+| **delta** | **899** | **5,401** | **+4,502** | **9.0 MiB** |
+| thereof `containerd-shim-runc-v2` (20 → 520 processes, one per pod) | 114 | 2,701 | +2,587 | 5.2 MiB |
+| kube-apiserver (management cluster) | 454 | 1,440 | +985 | 2.0 MiB |
+| containerd | 81 | 457 | +375 | 0.8 MiB |
+| kubelet | 77 | 362 | +285 | 0.6 MiB |
+| kube-controller-manager, scheduler, etcd, kindnet, systemd, pause | | | +129 | 0.3 MiB |
+| active page cache | 114 | 224 | +110 | 0.2 MiB |
+
+So one agent pod costs about 17 MiB in its container and 9 MiB outside it. The largest share
+is the pod's containerd shim (a Go process per pod, 5.2 MiB), then the management
+kube-apiserver (pod objects, the agents' watches and the Sveltos objects per cluster, not
+separated further), containerd and the kubelet. The pause containers together use 23 MiB.
+This is ordinary Kubernetes cost per pod, paid in the management cluster because centralized
+mode runs the agents there; in local mode it is paid on the managed clusters instead.
+
+Raw data: `results/20270101T184719Z-sveltos-max-250.json` (stage),
+`results/20270101T184000Z-sveltos-s4-node-breakdown-0.json` and
+`…T185500Z-sveltos-s4-node-breakdown-250.json` (breakdown, `scripts/node-memory-breakdown.py`).
+
 ## Findings
 
 1. **Cost per managed cluster** at the largest passing stage (*computed*: Sveltos memory /
@@ -224,7 +277,8 @@ investigated (the appliers request only 5m CPU each).
    | S4 | 1:1 | 37.2 MiB |
 
    The management kube-apiserver and etcd come on top (part of "node"; 11.5 GiB at 12,500 clusters
-   in the grouping study).
+   in the grouping study), and with one pod per cluster about 9 MiB per pod outside the Sveltos
+   containers ([where the node's memory goes](#where-the-nodes-memory-goes)).
 2. **What sets the limit is where the per-cluster processes run.** Every setup that keeps one
    process per cluster in the management cluster ends at 500 (1:1 agents) or 750 (pull-mode
    appliers) clusters on this machine. Grouping removes the per-pod overhead; leaving
@@ -261,6 +315,8 @@ ST="100 250 500 750 1000 2000 3000 5000 7500 10000 12500 15000"
 # S4: 1:1
 (export GM_VARIANT=S4 SVM_GROUP_SIZE=0 SVM_AGENT=1 SVM_AGENT_MEMORY=512Mi SVM_DRIFT_MEMORY=512Mi \
    SVM_REQUESTS="cpu: 5m, memory: 16Mi" SVM_MAX_PODS=2500; s setup && s stage $ST); scripts/gitops-max.sh down
+# Node memory breakdown (2027-01-01): S4 setup, then before and after "s stage 250":
+scripts/node-memory-breakdown.py kind-kwoi-max kwoi-max-control-plane "S4 250" > breakdown.json
 # S5: local mode, drift not checked
 (export GM_VARIANT=S5 SVM_AGENT_MODE=local SVM_GROUP_SIZE=0 SVM_AGENT=1 GM_DRIFT=0; s setup && s stage $ST); scripts/gitops-max.sh down
 # S6 / S6b: pull mode, with and without the drift check

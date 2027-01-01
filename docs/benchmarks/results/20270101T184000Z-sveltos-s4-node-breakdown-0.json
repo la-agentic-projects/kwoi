@@ -1,0 +1,180 @@
+{
+ "label": "S4 0 clusters",
+ "node": {
+  "workingSetMiB": 1182.69921875
+ },
+ "systemContainers": {
+  "kubelet": 51.328125,
+  "runtime": 190.95703125,
+  "pods": 915.125
+ },
+ "namespaces": {
+  "kube-system": {
+   "pods": 8,
+   "podLevelMiB": 629.2,
+   "containersMiB": 624.7
+  },
+  "kwoi-system": {
+   "pods": 1,
+   "podLevelMiB": 23.0,
+   "containersMiB": 23.0
+  },
+  "local-path-storage": {
+   "pods": 1,
+   "podLevelMiB": 8.9,
+   "containersMiB": 8.9
+  },
+  "projectsveltos": {
+   "pods": 10,
+   "podLevelMiB": 262.6,
+   "containersMiB": 260.9
+  }
+ },
+ "kubeSystemPods": {
+  "kube-scheduler-kwoi-max-control-plane": 23.6,
+  "coredns-745c85dd49-x4slw": 13.5,
+  "kindnet-wc6mc": 11.1,
+  "coredns-745c85dd49-z7ptd": 12.9,
+  "kube-proxy-j8s9v": 16.3,
+  "kube-controller-manager-kwoi-max-control-plane": 85.1,
+  "kube-apiserver-kwoi-max-control-plane": 395.1,
+  "etcd-kwoi-max-control-plane": 71.7
+ },
+ "cgroupRoot": {
+  "anon": 1110.0546875,
+  "file": 1021.125,
+  "active_file": 102.5234375,
+  "inactive_file": 906.9296875,
+  "shmem": 11.765625,
+  "kernel": 0.0,
+  "kernel_stack": 0.0,
+  "pagetables": 0.0,
+  "sec_pagetables": 0.0,
+  "percpu": 0.0,
+  "sock": 0.0,
+  "slab": 0.0,
+  "slab_reclaimable": 0.0,
+  "slab_unreclaimable": 0.0,
+  "current": 2143.51953125,
+  "workingSet": 1236.58984375
+ },
+ "cgroups": [
+  {
+   "path": "/sys/fs/cgroup",
+   "workingSetMiB": 1236.6
+  },
+  {
+   "path": "kubelet.slice",
+   "workingSetMiB": 1024.4
+  },
+  {
+   "path": "kubelet.slice/kubelet-kubepods.slice",
+   "workingSetMiB": 954.9
+  },
+  {
+   "path": "system.slice",
+   "workingSetMiB": 199.2
+  },
+  {
+   "path": "system.slice/containerd.service",
+   "workingSetMiB": 190.0
+  }
+ ],
+ "processes": {
+  "kube-apiserver": {
+   "count": 1,
+   "rssMiB": 454.3,
+   "pssAnonMiB": 393.4,
+   "pssFileMiB": 60.9
+  },
+  "manager": {
+   "count": 10,
+   "rssMiB": 349.2,
+   "pssAnonMiB": 258.8,
+   "pssFileMiB": 90.3
+  },
+  "containerd-shim": {
+   "count": 20,
+   "rssMiB": 248.1,
+   "pssAnonMiB": 107.3,
+   "pssFileMiB": 7.1
+  },
+  "kube-controller": {
+   "count": 1,
+   "rssMiB": 111.8,
+   "pssAnonMiB": 73.9,
+   "pssFileMiB": 37.9
+  },
+  "etcd": {
+   "count": 1,
+   "rssMiB": 82.2,
+   "pssAnonMiB": 64.0,
+   "pssFileMiB": 18.2
+  },
+  "containerd": {
+   "count": 1,
+   "rssMiB": 82.5,
+   "pssAnonMiB": 47.5,
+   "pssFileMiB": 33.9
+  },
+  "kubelet": {
+   "count": 1,
+   "rssMiB": 78.4,
+   "pssAnonMiB": 50.0,
+   "pssFileMiB": 27.3
+  },
+  "coredns": {
+   "count": 2,
+   "rssMiB": 103.0,
+   "pssAnonMiB": 25.1,
+   "pssFileMiB": 39.6
+  },
+  "kube-scheduler": {
+   "count": 1,
+   "rssMiB": 48.1,
+   "pssAnonMiB": 22.9,
+   "pssFileMiB": 25.2
+  },
+  "kwoi": {
+   "count": 1,
+   "rssMiB": 32.5,
+   "pssAnonMiB": 22.7,
+   "pssFileMiB": 9.7
+  },
+  "kube-proxy": {
+   "count": 1,
+   "rssMiB": 32.4,
+   "pssAnonMiB": 16.0,
+   "pssFileMiB": 16.4
+  },
+  "kindnetd": {
+   "count": 1,
+   "rssMiB": 24.7,
+   "pssAnonMiB": 10.5,
+   "pssFileMiB": 14.2
+  },
+  "local-path-prov": {
+   "count": 1,
+   "rssMiB": 18.8,
+   "pssAnonMiB": 8.9,
+   "pssFileMiB": 9.9
+  },
+  "systemd": {
+   "count": 1,
+   "rssMiB": 12.8,
+   "pssAnonMiB": 7.0,
+   "pssFileMiB": 3.8
+  },
+  "systemd-journal": {
+   "count": 1,
+   "rssMiB": 9.4,
+   "pssAnonMiB": 1.1,
+   "pssFileMiB": 6.3
+  }
+ },
+ "processTotals": {
+  "rssMiB": 1696.5,
+  "pssAnonMiB": 1110.0,
+  "pssFileMiB": 401.4
+ }
+}

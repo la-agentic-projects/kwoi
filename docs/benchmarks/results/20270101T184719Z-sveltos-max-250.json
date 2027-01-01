@@ -1,0 +1,171 @@
+{
+  "tool": "sveltos",
+  "version": "v1.19.1",
+  "clusters": 250,
+  "newClusters": 250,
+  "shards": 1,
+  "config": {
+    "agentMode": "central",
+    "groupSize": "0",
+    "pullMode": "false",
+    "shardController": "true",
+    "sveltosAgent": "true",
+    "syncMode": "ContinuousWithDriftDetection"
+  },
+  "variant": "S4",
+  "driftChecked": true,
+  "podinfoChart": "7.1.0",
+  "started": "2027-01-01T18:47:19.312811Z",
+  "registerSeconds": 0.56586275,
+  "allDeployedSeconds": 76.676494,
+  "deployed": 250,
+  "failed": 0,
+  "podinfoAvailableInSimulatedClusters": 250,
+  "verifySeconds": 0.046161084,
+  "drift": [
+    {
+      "cluster": "sgm-00000",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 4.036245875
+    },
+    {
+      "cluster": "sgm-00021",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 4.0374345
+    },
+    {
+      "cluster": "sgm-00043",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 4.03716275
+    },
+    {
+      "cluster": "sgm-00062",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 14.066269208
+    },
+    {
+      "cluster": "sgm-00084",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 14.065644709
+    },
+    {
+      "cluster": "sgm-00106",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 4.037765958
+    },
+    {
+      "cluster": "sgm-00125",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 4.037403166
+    },
+    {
+      "cluster": "sgm-00146",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 14.065964542
+    },
+    {
+      "cluster": "sgm-00168",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 4.037088458
+    },
+    {
+      "cluster": "sgm-00187",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 14.065921209
+    },
+    {
+      "cluster": "sgm-00209",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 14.065981208
+    },
+    {
+      "cluster": "sgm-00231",
+      "shard": "0",
+      "reverted": true,
+      "seconds": 4.03729925
+    }
+  ],
+  "driftReverted": 12,
+  "driftRevertP50Seconds": 4.037765958,
+  "driftRevertMaxSeconds": 14.066269208,
+  "toolPods": {
+    "total": 510,
+    "notReady": 0,
+    "restarts": 0,
+    "controllerPods": 250
+  },
+  "toolTotalWorkingSetMiB": 8914.515625,
+  "toolCPUCores": 0.19249340599999998,
+  "topContainers": [
+    "projectsveltos/addon-controller-5b57c74688-mxwd6/controller 90 MiB 0.00 cores",
+    "projectsveltos/classifier-manager-67f68d4fff-qd5dq/manager 43 MiB 0.01 cores",
+    "projectsveltos/hc-manager-67d5df5d87-mtjvx/manager 33 MiB 0.00 cores",
+    "projectsveltos/event-manager-c5cdb659b-w7tcg/manager 32 MiB 0.00 cores",
+    "projectsveltos/access-manager-58f5655d8-tc7cv/manager 31 MiB 0.00 cores",
+    "projectsveltos/sveltos-agent-qnnf713m71n0yorg0ehg-7d657c757d-kpwzb/manager 26 MiB 0.00 cores",
+    "projectsveltos/sc-manager-868566dff7-tmgfb/manager 25 MiB 0.00 cores",
+    "projectsveltos/sveltos-agent-uouj34c7ygpjwuq3gwhw-d4597d747-zlqp2/manager 24 MiB 0.00 cores"
+  ],
+  "kwoiWorkingSetMiB": 240.77734375,
+  "kwoiCPUCores": 0.018182278,
+  "nodeMemory": {
+    "workingSetMiB": 14673.06640625,
+    "availableMiB": 33678.5
+  },
+  "simulatorStats": {
+    "pid": 1,
+    "startedAt": "2027-01-01T18:45:39.341937224Z",
+    "clusters": 250,
+    "objects": 6262,
+    "goroutines": 1786,
+    "heapAllocBytes": 114417456,
+    "heapInuseBytes": 166920192,
+    "sysBytes": 349120856,
+    "heapIdleBytes": 149258240,
+    "heapReleasedBytes": 8323072,
+    "stackSysBytes": 19365888,
+    "nextGCBytes": 223880762,
+    "totalAllocBytes": 2242391232,
+    "numGC": 51,
+    "gcPauseTotalNs": 12416327,
+    "queueDepth": 0,
+    "inFlightTransitions": 2,
+    "watchConnections": 750,
+    "tcpConnections": 506
+  },
+  "simulatorRequests": {
+    "kwoi_api_requests_total{code=\"200\",verb=\"get\"}": 16282,
+    "kwoi_api_requests_total{code=\"200\",verb=\"list\"}": 1846,
+    "kwoi_api_requests_total{code=\"200\",verb=\"patch\"}": 36,
+    "kwoi_api_requests_total{code=\"200\",verb=\"update\"}": 274,
+    "kwoi_api_requests_total{code=\"201\",verb=\"create\"}": 262,
+    "kwoi_api_requests_total{code=\"201\",verb=\"patch\"}": 750,
+    "kwoi_api_requests_total{code=\"404\",verb=\"get\"}": 500,
+    "kwoi_watch_connections": 750,
+    "kwoi_watch_events_total": 843
+  },
+  "timeline": [
+    "registered 250 new clusters (total 250, shards 1) in 0.6s",
+    "1s apps=18 deployed=0 failed=0/250 pods=12 notReady=2 restarts=0 oom=0 node=1231MiB",
+    "16s apps=80 deployed=26 failed=0/250 pods=89 notReady=68 restarts=0 oom=0 node=1926MiB",
+    "31s apps=160 deployed=120 failed=0/250 pods=154 notReady=46 restarts=0 oom=0 node=4563MiB",
+    "46s apps=235 deployed=183 failed=0/250 pods=218 notReady=48 restarts=0 oom=0 node=5553MiB",
+    "1m1s apps=250 deployed=247 failed=0/250 pods=287 notReady=50 restarts=0 oom=0 node=8068MiB",
+    "1m17s apps=250 deployed=250 failed=0/250 pods=346 notReady=45 restarts=0 oom=0 node=10328MiB",
+    "podinfo available with 2 replicas in 250/250 simulated clusters (checked in 0.0s) []",
+    "drift reverted in 12/12 clusters, p50 4.0s, max 14.1s",
+    "result: success=true deployed=250/250 in 77s, podinfo 250/250, drift 12/12, sveltos 510 pods 8915 MiB 0.19 cores, kwoi 241 MiB 0.02 cores, node 14673 MiB (available 33678)"
+  ],
+  "success": true
+}
