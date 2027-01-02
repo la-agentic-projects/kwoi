@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -59,6 +60,9 @@ type Spec struct {
 	Storage    StorageSpec    `json:"storage"`
 	Simulation SimulationSpec `json:"simulation"`
 	Metrics    MetricsSpec    `json:"metrics"`
+	// SeedProfiles maps a profile name to manifest files or directories (relative paths are
+	// relative to the configuration file); clusters use one with clusters.seedProfile.
+	SeedProfiles map[string][]string `json:"seedProfiles,omitempty"`
 }
 
 type ClustersSpec struct {
@@ -71,6 +75,8 @@ type ClustersSpec struct {
 	Workload *cluster.WorkloadFaults `json:"workload,omitempty"`
 	// LifecycleRules of every cluster (task 20): [{name, resourceRef, selector, delay, next}].
 	LifecycleRules []lifecycle.Rule `json:"lifecycleRules,omitempty"`
+	// SeedProfile of every cluster (a key of spec.seedProfiles or of kwoi serve --seed-profile).
+	SeedProfile string `json:"seedProfile,omitempty"`
 }
 
 type TopologySpec struct {
@@ -107,7 +113,20 @@ func Load(path string) (*Simulation, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(b)
+	s, err := Parse(b)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Dir(path)
+	for name, paths := range s.Spec.SeedProfiles {
+		for i, p := range paths {
+			if !filepath.IsAbs(p) {
+				paths[i] = filepath.Join(dir, p)
+			}
+		}
+		s.Spec.SeedProfiles[name] = paths
+	}
+	return s, nil
 }
 
 // Parse decodes and validates a configuration document (unknown fields are rejected).
@@ -167,6 +186,14 @@ func (s *Simulation) Validate() error {
 	}
 	if _, err := lifecycle.Compile(c.LifecycleRules); err != nil {
 		errs = append(errs, "spec.clusters.lifecycleRules: "+err.Error())
+	}
+	for name, paths := range s.Spec.SeedProfiles {
+		for _, m := range validation.IsDNS1123Label(name) {
+			errs = append(errs, "spec.seedProfiles."+name+": "+m)
+		}
+		if len(paths) == 0 {
+			errs = append(errs, "spec.seedProfiles."+name+": at least one path")
+		}
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("invalid simulation config: %v", errs)

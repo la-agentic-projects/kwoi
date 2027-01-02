@@ -40,6 +40,9 @@ type Config struct {
 	// LifecycleRules are declarative lifecycle rules (task 20); evaluated in order, the first
 	// matching rule of a kind applies. Treated as immutable: replace the slice, never modify it.
 	LifecycleRules []lifecycle.Rule `json:"lifecycleRules,omitempty"`
+	// SeedProfile names the manifests the cluster contains from the start (applied when it is
+	// created, reset or restored; empty: none).
+	SeedProfile string `json:"seedProfile,omitempty"`
 }
 
 // normalize validates the configuration and drops an empty fault profile.
@@ -207,6 +210,9 @@ type Hooks struct {
 	StoreHook memory.Hook
 	// Persister, if set, returns the external store mirror of a new cluster (etcd profile).
 	Persister func(c *Cluster) memory.Persister
+	// ValidateConfig, if set, rejects configurations the registry cannot check itself (unknown
+	// seed profile).
+	ValidateConfig func(cfg Config) error
 	// IdentityChanged is called after a cluster was created, reconfigured, deleted or got a
 	// new token (persisted cluster identities).
 	IdentityChanged func()
@@ -299,6 +305,11 @@ func (r *Registry) create(name string, cfg Config, uid, token string, created ti
 	if err := cfg.normalize(); err != nil {
 		return nil, err
 	}
+	if r.hooks.ValidateConfig != nil {
+		if err := r.hooks.ValidateConfig(cfg); err != nil {
+			return nil, err
+		}
+	}
 	cfg.Labels = copyMap(cfg.Labels)
 	cfg.Annotations = copyMap(cfg.Annotations)
 	cfg.Faults = copyFaults(cfg.Faults)
@@ -381,6 +392,12 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 	if err := cfg.normalize(); err != nil {
 		c.mu.Unlock()
 		return nil, err
+	}
+	if r.hooks.ValidateConfig != nil {
+		if err := r.hooks.ValidateConfig(cfg); err != nil {
+			c.mu.Unlock()
+			return nil, err
+		}
 	}
 	if !reflect.DeepEqual(old.Faults, cfg.Faults) {
 		c.setFaultsLocked(cfg.Faults)

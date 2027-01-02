@@ -62,6 +62,8 @@ type ClusterSpec struct {
 	Workload *cluster.WorkloadFaults `json:"workload,omitempty"`
 	// LifecycleRules replaces the lifecycle rules (task 20); an empty list ([]) removes them.
 	LifecycleRules *[]lifecycle.Rule `json:"lifecycleRules,omitempty"`
+	// SeedProfile names a seed profile loaded by the server (applied on create, reset, restore).
+	SeedProfile *string `json:"seedProfile,omitempty"`
 }
 
 // BulkCreate creates Count clusters named fmt.Sprintf("%s-%05d", Prefix, Start+i).
@@ -142,6 +144,9 @@ func (spec *ClusterSpec) apply(cfg *cluster.Config) {
 	}
 	if spec.LifecycleRules != nil {
 		cfg.LifecycleRules = *spec.LifecycleRules
+	}
+	if spec.SeedProfile != nil {
+		cfg.SeedProfile = *spec.SeedProfile
 	}
 }
 

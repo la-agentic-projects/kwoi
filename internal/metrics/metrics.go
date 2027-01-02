@@ -36,6 +36,10 @@ var (
 	InjectedFaults = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "kwoi_injected_faults_total", Help: "Faults injected by cluster fault profiles, by type (latency, error_<code>, timeout)."},
 		[]string{"type"})
+	SeededObjects = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "kwoi_seeded_objects_total", Help: "Objects created from seed profiles."})
+	SeedErrors = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "kwoi_seed_errors_total", Help: "Clusters whose seed profile could not be applied completely."})
 	TCPConnections = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "kwoi_tcp_connections", Help: "Open client TCP connections to the API server."})
 	WatchDeliveryLatency = prometheus.NewHistogram(prometheus.HistogramOpts{
@@ -78,7 +82,7 @@ func init() {
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		Clusters, Resources, StorageOps, APIRequests, APIRequestDuration,
-		WatchConnections, WatchEvents, WatchTerminated, InjectedFaults, TCPConnections, WatchDeliveryLatency,
+		WatchConnections, WatchEvents, WatchTerminated, InjectedFaults, SeededObjects, SeedErrors, TCPConnections, WatchDeliveryLatency,
 		SimQueueDepth, SimEvents, SimDuration, watchQueued,
 	)
 }

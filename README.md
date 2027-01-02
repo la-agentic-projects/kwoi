@@ -191,7 +191,7 @@ almost nothing: resource use follows objects, watches and activity, not the numb
 | [Installation](docs/install.md) | Homebrew, install script, source, container image, update notice |
 | [CLI reference](docs/cli.md) | All commands, [web UI](docs/cli.md#web-ui), failure scenarios, lifecycle rules |
 | [GitOps integrations](docs/gitops.md) | Argo CD, Flux and Sveltos against simulated clusters |
-| [Testing with KWOI](docs/testing-with-kwoi.md) | Interpreting results, recommended test workflow |
+| [Testing with KWOI](docs/testing-with-kwoi.md) | Interpreting results, realistic clusters with seed profiles, recommended test workflow |
 | [Compatibility](docs/compatibility.md) | Supported Kubernetes API surface and deviations |
 | [Limitations](docs/limitations.md) | What KWOI does not do: no RBAC, no admission webhooks, no container execution, simulated Jobs and volumes |
 | [Benchmarks](docs/benchmarks/) | Measured results, up to 350,000 empty clusters or 125,000 clusters with 625,000 workloads on one MacBook ([max-scale](docs/benchmarks/max-scale.md)); Sveltos managing up to 10,000 of them ([sveltos-max](docs/benchmarks/sveltos-max.md)), Argo CD 4,000 ([argocd-max](docs/benchmarks/argocd-max.md)) and Flux 15,000 ([flux-max](docs/benchmarks/flux-max.md)), compared in [gitops-max](docs/benchmarks/gitops-max.md) |

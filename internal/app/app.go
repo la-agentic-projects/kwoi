@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -34,6 +35,9 @@ type Config struct {
 	ClusterDefaults cluster.Config
 	// CompactInterval is the period of the shared watch-history sweeper.
 	CompactInterval time.Duration
+	// SeedProfiles maps profile names to manifest files or directories (see
+	// simulation.LoadSeedProfile); clusters reference them by cluster.Config.SeedProfile.
+	SeedProfiles map[string][]string
 	// PersistClusters keeps cluster identities (name, UID, token, configuration) in
 	// <API.DataDir>/clusters.json and restores them at startup. Needs API.DataDir.
 	PersistClusters bool
@@ -69,6 +73,15 @@ func (c *Config) ApplySimulation(s *config.Simulation) {
 	}
 	if s.Spec.Clusters.LifecycleRules != nil {
 		c.ClusterDefaults.LifecycleRules = s.Spec.Clusters.LifecycleRules
+	}
+	if len(s.Spec.SeedProfiles) > 0 && c.SeedProfiles == nil {
+		c.SeedProfiles = map[string][]string{}
+	}
+	for name, paths := range s.Spec.SeedProfiles {
+		c.SeedProfiles[name] = paths
+	}
+	if s.Spec.Clusters.SeedProfile != "" {
+		c.ClusterDefaults.SeedProfile = s.Spec.Clusters.SeedProfile
 	}
 	sim := s.Spec.Simulation
 	if sim.Workers > 0 {
@@ -132,6 +145,11 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	reg.NotReadyTolerationSeconds = cfg.Simulation.DefaultTolerationSeconds
 	reg.UnreachableTolerationSeconds = cfg.Simulation.DefaultTolerationSeconds
 	eng := simulation.New(cfg.Simulation, reg, log)
+	profiles, err := loadSeedProfiles(cfg.SeedProfiles)
+	if err != nil {
+		return nil, err
+	}
+	eng.SetSeedProfiles(profiles)
 	hooks := eng.ClusterHooks()
 	var etcd *etcdstore.Backend
 	if cfg.Etcd.Enabled() {
@@ -169,6 +187,15 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	srv.Scenarios = scenarios
 	ctx, cancel := context.WithCancel(context.Background())
 	eng.Start(ctx)
+	for _, p := range profiles {
+		if err := checkSeedProfile(cat, cfg.Store, eng, p); err != nil {
+			cancel()
+			eng.Wait()
+			closeEtcd()
+			return nil, err
+		}
+		log.Info("seed profile loaded", "profile", p.Name, "objects", p.Len())
+	}
 	restored := 0
 	if ids != nil {
 		ids.clusters, ids.scenarios = clusters, scenarios
@@ -275,4 +302,31 @@ func RemoveAdminFile(dir string) {
 	if json.Unmarshal(b, &f) == nil && f.PID == os.Getpid() {
 		_ = os.Remove(p)
 	}
+}
+
+func loadSeedProfiles(specs map[string][]string) (map[string]*simulation.SeedProfile, error) {
+	out := make(map[string]*simulation.SeedProfile, len(specs))
+	for name, paths := range specs {
+		p, err := simulation.LoadSeedProfile(name, paths)
+		if err != nil {
+			return nil, err
+		}
+		out[name] = p
+	}
+	return out, nil
+}
+
+// checkSeedProfile applies a profile to a throwaway cluster so a broken profile (unserved
+// kinds, invalid objects) stops the server at startup instead of failing in every cluster.
+func checkSeedProfile(cat *resources.Catalog, store memory.Options, eng *simulation.Engine, p *simulation.SeedProfile) error {
+	tmp := cluster.NewRegistry(cat, store, cluster.Config{Available: true}, eng.ClusterHooks())
+	c, err := tmp.Create("kwoi-seed-check", cluster.Config{Available: true})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tmp.Delete(c.Name) }()
+	if _, err := eng.ApplySeed(c, p); err != nil {
+		return fmt.Errorf("seed profile %s: %w", p.Name, err)
+	}
+	return nil
 }

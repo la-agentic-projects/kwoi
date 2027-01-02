@@ -47,6 +47,7 @@ func (e *Engine) bootstrap(c *cluster.Cluster) {
 	if _, err := e.reg.Create(cs, e.services, svc, registry.WriteOptions{FieldManager: "kube-controller-manager"}); err != nil && !apierrors.IsAlreadyExists(err) {
 		e.log.Warn("bootstrap service", "cluster", c.Name, "err", err)
 	}
+	e.seed(c)
 	e.add(key{c: c, kind: ctrlNodePool})
 }
 

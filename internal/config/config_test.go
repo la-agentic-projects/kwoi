@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -79,5 +81,26 @@ spec:
 	}
 	if _, err := Parse([]byte(strings.Replace(doc, `next: {statusTemplate: "phase: Ready"}`, `next: {}`, 1))); err == nil || !strings.Contains(err.Error(), "lifecycleRules") {
 		t.Fatalf("invalid rule accepted: %v", err)
+	}
+}
+
+func TestSeedProfilesRelativeToFile(t *testing.T) {
+	dir := t.TempDir()
+	doc := strings.Replace(valid, "  metrics: {enabled: true}\n", "  metrics: {enabled: true}\n  seedProfiles: {realistic: [profiles/realistic, /abs/extra.yaml]}\n", 1)
+	doc = strings.Replace(doc, "kubernetesVersion: v1.34.0}", "kubernetesVersion: v1.34.0, seedProfile: realistic}", 1)
+	p := filepath.Join(dir, "sim.yaml")
+	if err := os.WriteFile(p, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := s.Spec.SeedProfiles["realistic"]
+	if len(got) != 2 || got[0] != filepath.Join(dir, "profiles/realistic") || got[1] != "/abs/extra.yaml" || s.Spec.Clusters.SeedProfile != "realistic" {
+		t.Fatalf("%v %q", got, s.Spec.Clusters.SeedProfile)
+	}
+	if _, err := Parse([]byte(strings.Replace(doc, "realistic: [", "Bad_Name: [", 1))); err == nil {
+		t.Error("invalid profile name accepted")
 	}
 }

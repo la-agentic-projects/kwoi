@@ -42,7 +42,9 @@ memory per cluster ≈ 12 MiB                          minimal cluster with podi
 CPU                ≈ 0.25 cores per 1,000 updates/s to watched types, summed over all clusters
 ```
 
-The inputs can be read from a real cluster:
+To measure your own clusters instead of computing, load their CRDs and objects as a
+[seed profile](../testing-with-kwoi.md#realistic-clusters-seed-profiles) and run the max test
+against those clusters. The inputs for the model can be read from a real cluster:
 
 ```bash
 kubectl get --raw /metrics | grep '^apiserver_storage_objects'   # objects per resource type

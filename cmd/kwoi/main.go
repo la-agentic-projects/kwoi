@@ -116,6 +116,7 @@ func rootCmd() *cobra.Command {
 func serveCmd() *cobra.Command {
 	cfg := app.DefaultConfig()
 	var cfgFile, logLevel, memLimit string
+	var seedProfiles []string
 	var hosts []string
 	var initial int
 	var uiOn bool
@@ -153,6 +154,16 @@ func serveCmd() *cobra.Command {
 				log.Info("soft memory limit set", "bytes", q.Value())
 			} else if l := debug.SetMemoryLimit(-1); l != math.MaxInt64 { // -1 reads the limit
 				log.Info("soft memory limit set", "bytes", l, "source", "GOMEMLIMIT")
+			}
+			for _, sp := range seedProfiles {
+				name, paths, ok := strings.Cut(sp, "=")
+				if !ok || name == "" || paths == "" {
+					return fmt.Errorf("--seed-profile %q: want NAME=PATH[,PATH...]", sp)
+				}
+				if cfg.SeedProfiles == nil {
+					cfg.SeedProfiles = map[string][]string{}
+				}
+				cfg.SeedProfiles[name] = strings.Split(paths, ",")
 			}
 			cfg.API.Hosts = hosts
 			cfg.API.DataDir = dataDir
@@ -214,6 +225,7 @@ func serveCmd() *cobra.Command {
 	f.BoolVar(&uiOn, "ui", false, "serve the read-only web UI (open it with: kwoi ui)")
 	f.StringVar(&uiListen, "ui-listen", "127.0.0.1:6480", "web UI listen address (implies --ui; the UI has no authentication, keep it on loopback)")
 	f.IntVar(&initial, "clusters", 0, "number of clusters (cluster-00000...) to create at startup")
+	f.StringArrayVar(&seedProfiles, "seed-profile", nil, "seed profile NAME=PATH[,PATH...]: YAML/JSON manifests (files or directories) that clusters created with --seed-profile NAME contain from the start (repeatable)")
 	f.BoolVar(&cfg.PersistClusters, "persist-clusters", cfg.PersistClusters, "keep cluster identities (names, tokens, configuration; not objects) in <data-dir>/clusters.json and restore them at startup")
 	f.IntVar(&cfg.ClusterDefaults.Nodes, "default-nodes", cfg.ClusterDefaults.Nodes, "default nodes per cluster")
 	f.StringVar(&cfg.ClusterDefaults.KubernetesVersion, "default-kubernetes-version", "", "default reported Kubernetes version")
@@ -343,15 +355,28 @@ func specFlags(c *cobra.Command, spec *apiserver.ClusterSpec, labels *[]string, 
 	}
 }
 
+// seedProfileFlag adds --seed-profile to a create command.
+func seedProfileFlag(c *cobra.Command, spec *apiserver.ClusterSpec) func() {
+	var name string
+	c.Flags().StringVar(&name, "seed-profile", "", "seed profile loaded by the server (kwoi serve --seed-profile NAME=PATH): manifests every new cluster contains from the start")
+	return func() {
+		if c.Flags().Changed("seed-profile") {
+			spec.SeedProfile = &name
+		}
+	}
+}
+
 func createClusterCmd() *cobra.Command {
 	spec := apiserver.ClusterSpec{}
 	var labels []string
 	c := &cobra.Command{Use: "cluster NAME", Short: "Create a simulated cluster", Args: cobra.ExactArgs(1)}
 	finish := specFlags(c, &spec, &labels, "nodes")
+	seed := seedProfileFlag(c, &spec)
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if err := finish(); err != nil {
 			return err
 		}
+		seed()
 		l, err := parseLabels(labels)
 		if err != nil {
 			return err
@@ -379,10 +404,12 @@ func createClustersCmd() *cobra.Command {
 	c.Flags().IntVar(&b.Count, "replicas", 1, "number of clusters")
 	c.Flags().IntVar(&b.Start, "start", 0, "first index")
 	c.Flags().StringVar(&b.Prefix, "prefix", "cluster", "name prefix")
+	seed := seedProfileFlag(c, &b.Spec)
 	c.RunE = func(cmd *cobra.Command, _ []string) error {
 		if err := finish(); err != nil {
 			return err
 		}
+		seed()
 		l, err := parseLabels(labels)
 		if err != nil {
 			return err
@@ -712,6 +739,9 @@ func applyCmd() *cobra.Command {
 		}
 		if v := s.Spec.Clusters.KubernetesVersion; v != "" {
 			spec.KubernetesVersion = &v
+		}
+		if v := s.Spec.Clusters.SeedProfile; v != "" {
+			spec.SeedProfile = &v // must be loaded by the running server
 		}
 		t := true
 		spec.Available = &t

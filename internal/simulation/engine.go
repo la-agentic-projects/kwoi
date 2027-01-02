@@ -7,6 +7,7 @@ package simulation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -108,6 +109,8 @@ type Engine struct {
 	steps stepTracker
 	wg    sync.WaitGroup
 
+	seedProfiles map[string]*SeedProfile // set before clusters are created, then read-only
+
 	procOK, procRetry, procErr [numCtrls]interface{ Inc() }
 	durations                  [numCtrls]interface{ Observe(float64) }
 }
@@ -152,6 +155,12 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 func (e *Engine) ClusterHooks() cluster.Hooks {
 	return cluster.Hooks{
 		Created: e.bootstrap,
+		ValidateConfig: func(cfg cluster.Config) error {
+			if cfg.SeedProfile != "" && e.seedProfiles[cfg.SeedProfile] == nil {
+				return fmt.Errorf("unknown seed profile %q (load it with kwoi serve --seed-profile %s=PATH)", cfg.SeedProfile, cfg.SeedProfile)
+			}
+			return nil
+		},
 		Updated: func(c *cluster.Cluster, old cluster.Config) {
 			e.add(key{c: c, kind: ctrlNodePool})
 			e.add(key{c: c, kind: ctrlRule}) // rules may have changed: re-evaluate objects
