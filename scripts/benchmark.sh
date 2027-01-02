@@ -17,7 +17,7 @@ trap 'kill "${PID:-0}" 2>/dev/null || true' EXIT
 for sc in "$@"; do
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   log="$OUT/$stamp-$sc-server.log"
-  KWOI_DATA_DIR="$DATA" "$BIN" serve --listen "127.0.0.1:$PORT" --log-level warn ${KWOI_SERVE_ARGS:-} >"$log" 2>&1 &
+  KWOI_DATA_DIR="$DATA" "$BIN" serve --listen "127.0.0.1:$PORT" --log-level warn --persist-clusters=false ${KWOI_SERVE_ARGS:-} >"$log" 2>&1 &
   PID=$!
   for _ in $(seq 1 50); do [ -f "$DATA/admin.json" ] && break; sleep 0.1; done
   sleep 0.5

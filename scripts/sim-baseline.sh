@@ -42,7 +42,7 @@ kwoi_up() {
   bin/kwoi init-ca --data-dir "$DIR/ca" >/dev/null
   local tok; tok=$(openssl rand -hex 24)
   docker run -d --name simbase-kwoi -p "127.0.0.1:$PORT:6443" -v "$DIR/ca:/var/lib/kwoi" "$IMAGE" \
-    serve --listen :6443 --data-dir /var/lib/kwoi --admin-token "$tok" --workers 16 \
+    serve --listen :6443 --data-dir /var/lib/kwoi --admin-token "$tok" --workers 16 --persist-clusters=false \
     --external-url "https://127.0.0.1:$PORT" --host 127.0.0.1 --log-level warn >/dev/null
   python3 - "$DIR" "$PORT" "$tok" <<'PY'
 import base64, json, sys

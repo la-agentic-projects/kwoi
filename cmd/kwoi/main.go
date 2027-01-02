@@ -179,14 +179,15 @@ func serveCmd() *cobra.Command {
 			if sim != nil && sim.Spec.Clusters.Replicas > 0 {
 				start := time.Now()
 				for i := 0; i < sim.Spec.Clusters.Replicas; i++ {
-					if _, err := a.Clusters.Create(apiserver.BulkName(sim.Spec.Clusters.NamePrefix, i), a.Clusters.Defaults()); err != nil {
+					// Clusters restored from persisted identities keep their identity and configuration.
+					if _, err := a.Clusters.Create(apiserver.BulkName(sim.Spec.Clusters.NamePrefix, i), a.Clusters.Defaults()); err != nil && !errors.Is(err, cluster.ErrExists) {
 						return err
 					}
 				}
 				log.Info("clusters created from config", "count", sim.Spec.Clusters.Replicas, "seconds", time.Since(start).Seconds())
 			}
 			for i := 0; i < initial; i++ {
-				if _, err := a.Clusters.Create(apiserver.BulkName("cluster", i), a.Clusters.Defaults()); err != nil {
+				if _, err := a.Clusters.Create(apiserver.BulkName("cluster", i), a.Clusters.Defaults()); err != nil && !errors.Is(err, cluster.ErrExists) {
 					return err
 				}
 			}
@@ -213,6 +214,7 @@ func serveCmd() *cobra.Command {
 	f.BoolVar(&uiOn, "ui", false, "serve the read-only web UI (open it with: kwoi ui)")
 	f.StringVar(&uiListen, "ui-listen", "127.0.0.1:6480", "web UI listen address (implies --ui; the UI has no authentication, keep it on loopback)")
 	f.IntVar(&initial, "clusters", 0, "number of clusters (cluster-00000...) to create at startup")
+	f.BoolVar(&cfg.PersistClusters, "persist-clusters", cfg.PersistClusters, "keep cluster identities (names, tokens, configuration; not objects) in <data-dir>/clusters.json and restore them at startup")
 	f.IntVar(&cfg.ClusterDefaults.Nodes, "default-nodes", cfg.ClusterDefaults.Nodes, "default nodes per cluster")
 	f.StringVar(&cfg.ClusterDefaults.KubernetesVersion, "default-kubernetes-version", "", "default reported Kubernetes version")
 	f.IntVar(&cfg.Simulation.Workers, "workers", cfg.Simulation.Workers, "simulation worker goroutines (shared by all clusters)")

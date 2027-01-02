@@ -207,6 +207,15 @@ type Hooks struct {
 	StoreHook memory.Hook
 	// Persister, if set, returns the external store mirror of a new cluster (etcd profile).
 	Persister func(c *Cluster) memory.Persister
+	// IdentityChanged is called after a cluster was created, reconfigured, deleted or got a
+	// new token (persisted cluster identities).
+	IdentityChanged func()
+}
+
+func (r *Registry) identityChanged() {
+	if r.hooks.IdentityChanged != nil {
+		r.hooks.IdentityChanged()
+	}
 }
 
 // Registry holds all clusters.
@@ -261,7 +270,7 @@ func newToken() string {
 
 // Create registers a new cluster with a fully specified configuration (start from Defaults()).
 func (r *Registry) Create(name string, cfg Config) (*Cluster, error) {
-	return r.create(name, cfg, "", "")
+	return r.create(name, cfg, "", "", time.Time{})
 }
 
 // Recreate registers a cluster again with a previous identity (UID and token), e.g. when a
@@ -271,10 +280,19 @@ func (r *Registry) Recreate(name string, cfg Config, uid, token string) (*Cluste
 	if uid == "" || token == "" {
 		return nil, errors.New("recreate needs the previous UID and token")
 	}
-	return r.create(name, cfg, uid, token)
+	return r.create(name, cfg, uid, token, time.Time{})
 }
 
-func (r *Registry) create(name string, cfg Config, uid, token string) (*Cluster, error) {
+// Restore registers a cluster from a persisted identity (UID, token, creation time) after a
+// restart. Like Recreate, it starts without objects, bootstrapped like a new cluster.
+func (r *Registry) Restore(name string, cfg Config, uid, token string, created time.Time) (*Cluster, error) {
+	if uid == "" || token == "" {
+		return nil, errors.New("restore needs the persisted UID and token")
+	}
+	return r.create(name, cfg, uid, token, created)
+}
+
+func (r *Registry) create(name string, cfg Config, uid, token string, created time.Time) (*Cluster, error) {
 	if err := ValidateName(name); err != nil {
 		return nil, err
 	}
@@ -288,7 +306,10 @@ func (r *Registry) create(name string, cfg Config, uid, token string) (*Cluster,
 	if uid == "" {
 		uid, token = string(uuid.NewUUID()), newToken()
 	}
-	c := &Cluster{Name: name, UID: uid, CreatedAt: time.Now(), token: token, config: cfg}
+	if created.IsZero() {
+		created = time.Now()
+	}
+	c := &Cluster{Name: name, UID: uid, CreatedAt: created, token: token, config: cfg}
 	c.setFaultsLocked(cfg.Faults)
 	c.workload.Store(copyWorkload(cfg.Workload))
 	rs, _ := compileRules(cfg.LifecycleRules) // validated by normalize
@@ -309,6 +330,7 @@ func (r *Registry) create(name string, cfg Config, uid, token string) (*Cluster,
 	if r.hooks.Created != nil {
 		r.hooks.Created(c)
 	}
+	r.identityChanged()
 	return c, nil
 }
 
@@ -377,6 +399,7 @@ func (r *Registry) Update(name string, fn func(*Config) error) (*Cluster, error)
 	if r.hooks.Updated != nil {
 		r.hooks.Updated(c, old)
 	}
+	r.identityChanged()
 	return c, nil
 }
 
@@ -389,6 +412,7 @@ func (r *Registry) RotateToken(name string) (*Cluster, error) {
 	c.mu.Lock()
 	c.token = newToken()
 	c.mu.Unlock()
+	r.identityChanged()
 	return c, nil
 }
 
@@ -411,6 +435,7 @@ func (r *Registry) Delete(name string) error {
 	if r.hooks.Deleted != nil {
 		r.hooks.Deleted(c)
 	}
+	r.identityChanged()
 	return nil
 }
 

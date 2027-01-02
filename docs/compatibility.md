@@ -322,7 +322,8 @@ time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012).
   A removed cluster that someone recreated meanwhile is left as it is.
 - At most 100 scenarios are active at once. One timer per scenario; no per-cluster work while
   a scenario runs. 1,000 clusters: apply 4–19 ms, revert 2–6 ms (unit test, macOS arm64).
-- Scenarios are in memory: a KWOI restart ends them (and loses all clusters anyway).
+- Scenarios are in memory: a KWOI restart ends them. The clusters come back with their
+  pre-scenario configuration and without objects ([ADR 0027](adr/0027-persisted-cluster-identities.md)).
 
 ## Security
 

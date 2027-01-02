@@ -478,3 +478,30 @@ func (m *Manager) Close() {
 		}
 	}
 }
+
+// SavedIdentity is a cluster's identity and configuration before an active scenario changed
+// it. Removed marks a cluster the scenario deleted and will recreate (cluster-removal with
+// recover); clusters removed for good are not listed.
+type SavedIdentity struct {
+	Config     cluster.Config
+	UID, Token string
+	Removed    bool
+}
+
+// Saved returns the pre-scenario state of every cluster an active scenario changed, so that
+// persisted identities never capture a temporary scenario state.
+func (m *Manager) Saved() map[string]SavedIdentity {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]SavedIdentity{}
+	for _, a := range m.active {
+		for name, sv := range a.saved {
+			removed := a.Spec.Type == ClusterRemoval
+			if removed && !a.Spec.Recover {
+				continue
+			}
+			out[name] = SavedIdentity{Config: sv.cfg, UID: sv.uid, Token: sv.token, Removed: removed}
+		}
+	}
+	return out
+}

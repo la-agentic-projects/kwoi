@@ -27,7 +27,8 @@ scripts/radar-e2e.sh      # Skyhook Radar against a local kwoi serve (no kind ne
 - The harness uses the admin API via port-forward `https://127.0.0.1:16444`
   (`KWOI_DATA_DIR=.e2e/data`). If it died: rerun `setup` (idempotent).
 - After code changes: `setup` rebuilds `kwoi:dev`, loads it into kind and restarts KWOI.
-  **KWOI state is in memory: a restart deletes all simulated clusters**; stale Argo CD
+  **A new KWOI pod starts without clusters** (the data dir is an `emptyDir`; identities in
+  `clusters.json` survive only container restarts of the same pod, ADR 0027); stale Argo CD
   Applications/Secrets then point at missing clusters (clean them, see below).
 - Git server: `kubectl -n kwoi-e2e exec deploy/git-server -c git-daemon -- sh -c 'cd /git/repo && ...'`;
   content comes from `examples/argocd/repo`. Tests reset the repo (`gitReset`).
@@ -87,9 +88,10 @@ tables with `scripts/gitops-compare.py`, chart with `scripts/kwok-chart.py`
   the applier runs in the management cluster with `--kubeconfig` to the simulated cluster.
 - Flux: no `git://` support (use the git server's HTTP port 8080, `/cgi-bin/git/repo`); it does
   not create target namespaces (repo overlays `flux/app-N` add them).
-- A Docker/OrbStack VM restart restarts both kind nodes: KWOI loses all simulated clusters and
-  the harness port-forward dies. Symptom: every client reports 404 "could not find the requested
-  resource". Rerun `setup` and the install steps.
+- A Docker/OrbStack VM restart restarts both kind nodes and the harness port-forward dies. KWOI
+  restores its cluster identities from `clusters.json` if its pod (and `emptyDir`) survived (objects are redeployed
+  by the GitOps tools); if clients report 404 "could not find the requested resource", the pod was
+  recreated: rerun `setup` and the install steps.
 - Argo CD at scale is bounded by its controller (≈7.6 GiB at 1,000 clusters); Sveltos
   centralized mode runs one agent pod per cluster (≈29 MiB each). Docker VM: 15.7 GiB.
 - Distinguish simulator problems from management-plane limits: check `kwoi_api_requests_total`

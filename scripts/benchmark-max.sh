@@ -56,7 +56,7 @@ for n in $stages; do
   w=$(( n * per ))
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   name="$stamp-max-$series-$n"
-  KWOI_DATA_DIR="$DATA" KWOI_NO_UPDATE_NOTIFIER=1 "$BIN" serve --listen "127.0.0.1:$PORT" --log-level warn ${KWOI_SERVE_ARGS:-} >"$OUT/$name-server.log" 2>&1 &
+  KWOI_DATA_DIR="$DATA" KWOI_NO_UPDATE_NOTIFIER=1 "$BIN" serve --listen "127.0.0.1:$PORT" --log-level warn --persist-clusters=false ${KWOI_SERVE_ARGS:-} >"$OUT/$name-server.log" 2>&1 &
   PID=$!
   for _ in $(seq 1 50); do [ -f "$DATA/admin.json" ] && break; sleep 0.1; done
   sleep 0.5

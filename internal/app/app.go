@@ -34,6 +34,9 @@ type Config struct {
 	ClusterDefaults cluster.Config
 	// CompactInterval is the period of the shared watch-history sweeper.
 	CompactInterval time.Duration
+	// PersistClusters keeps cluster identities (name, UID, token, configuration) in
+	// <API.DataDir>/clusters.json and restores them at startup. Needs API.DataDir.
+	PersistClusters bool
 }
 
 // DefaultConfig returns defaults.
@@ -44,6 +47,7 @@ func DefaultConfig() Config {
 		Store:           memory.DefaultOptions(),
 		ClusterDefaults: cluster.Config{Nodes: 3, Available: true},
 		CompactInterval: 30 * time.Second,
+		PersistClusters: true,
 		Etcd:            etcdstore.Config{Prefix: "/kwoi", CompactionInterval: 5 * time.Minute, Watch: true},
 	}
 }
@@ -106,6 +110,9 @@ type App struct {
 	log       *slog.Logger
 	etcd      *etcdstore.Backend
 	etcdCfg   etcdstore.Config
+	ids       *identityStore
+	// Restored is the number of clusters restored from persisted identities at startup.
+	Restored int
 }
 
 // EtcdConfig returns the etcd storage profile configuration (zero if disabled).
@@ -136,6 +143,14 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 		hooks.Persister = etcd.ForCluster
 		log.Info("etcd storage profile", "endpoints", cfg.Etcd.Endpoints, "prefix", cfg.Etcd.Prefix)
 	}
+	var ids *identityStore
+	if cfg.PersistClusters && cfg.API.DataDir != "" {
+		if err := os.MkdirAll(cfg.API.DataDir, 0o700); err != nil {
+			return nil, err
+		}
+		ids = newIdentityStore(cfg.API.DataDir, log)
+		hooks.IdentityChanged = ids.changed
+	}
 	clusters := cluster.NewRegistry(cat, cfg.Store, cfg.ClusterDefaults, hooks)
 	cfg.API.Logger = log
 	closeEtcd := func() {
@@ -154,12 +169,26 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	srv.Scenarios = scenarios
 	ctx, cancel := context.WithCancel(context.Background())
 	eng.Start(ctx)
+	restored := 0
+	if ids != nil {
+		ids.clusters, ids.scenarios = clusters, scenarios
+		if restored, err = ids.restore(); err != nil {
+			cancel()
+			eng.Wait()
+			closeEtcd()
+			return nil, err
+		}
+		if restored > 0 {
+			log.Info("cluster identities restored", "count", restored, "path", ids.path)
+		}
+		go ids.run(ctx, time.Second)
+	}
 	if err := srv.Start(); err != nil {
 		cancel()
 		closeEtcd()
 		return nil, err
 	}
-	a := &App{Server: srv, Engine: eng, Clusters: clusters, Scenarios: scenarios, Catalog: cat, cancel: cancel, log: log, etcd: etcd}
+	a := &App{Server: srv, Engine: eng, Clusters: clusters, Scenarios: scenarios, Catalog: cat, cancel: cancel, log: log, etcd: etcd, ids: ids, Restored: restored}
 	if etcd != nil {
 		a.etcdCfg = cfg.Etcd
 	}
@@ -195,6 +224,10 @@ func (a *App) Stop(ctx context.Context) error {
 	err := a.Server.Shutdown(ctx)
 	a.cancel()
 	a.Engine.Wait()
+	if a.ids != nil {
+		<-a.ids.done
+		err = errors.Join(err, a.ids.flush())
+	}
 	if a.etcd != nil {
 		err = errors.Join(err, a.etcd.Close())
 	}
