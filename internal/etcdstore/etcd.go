@@ -91,6 +91,16 @@ func Open(cfg Config) (*Backend, error) {
 			cli.Close()
 			return nil, err
 		}
+		// The simulator starts from an empty prefix: verify instead of trusting the deletes.
+		left, err := cli.Get(ctx, cfg.Prefix+"/", clientv3.WithPrefix(), clientv3.WithCountOnly())
+		if err != nil {
+			cli.Close()
+			return nil, fmt.Errorf("etcd %v: %w", cfg.Endpoints, err)
+		}
+		if left.Count > 0 {
+			cli.Close()
+			return nil, fmt.Errorf("etcd prefix %s: reset left %d of %d keys", cfg.Prefix, left.Count, cr.Count)
+		}
 		cfg.Log.Info("etcd prefix reset", "prefix", cfg.Prefix, "deletedKeys", cr.Count)
 	}
 	bg, stop := context.WithCancel(context.Background())

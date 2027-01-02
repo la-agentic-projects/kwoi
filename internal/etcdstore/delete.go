@@ -5,6 +5,7 @@ package etcdstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -66,14 +67,7 @@ func (b *Backend) deleteKeys(prefix string) error {
 			return err
 		}
 		for _, kv := range resp.Kvs {
-			key := string(kv.Key)
-			ctx, cancel := context.WithTimeout(context.Background(), b.cfg.RequestTimeout)
-			start := time.Now()
-			_, err := b.cli.Txn(ctx).If(clientv3.Compare(clientv3.ModRevision(key), "=", kv.ModRevision)).
-				Then(clientv3.OpDelete(key)).Else(clientv3.OpGet(key, clientv3.WithKeysOnly())).Commit()
-			cancel()
-			b.observe("delete", start, err)
-			if err != nil {
+			if err := b.deleteKey(string(kv.Key), kv.ModRevision); err != nil {
 				return err
 			}
 		}
@@ -82,6 +76,50 @@ func (b *Backend) deleteKeys(prefix string) error {
 		}
 		from = string(resp.Kvs[len(resp.Kvs)-1].Key) + "\x00"
 	}
+}
+
+// deleteKey deletes one key if it still has modRev. An endpoint may report the conditional
+// delete as failed without an error although the key is unchanged: kine does so when writing
+// the delete fails, e.g. SQLite busy under concurrent writers. Such a delete is retried; a key
+// that was deleted or rewritten meanwhile is left alone.
+func (b *Backend) deleteKey(key string, modRev int64) error {
+	backoff := 20 * time.Millisecond
+	for attempt := 1; ; attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), b.cfg.RequestTimeout)
+		start := time.Now()
+		resp, err := b.cli.Txn(ctx).If(clientv3.Compare(clientv3.ModRevision(key), "=", modRev)).
+			Then(clientv3.OpDelete(key)).Else(clientv3.OpGet(key, clientv3.WithKeysOnly())).Commit()
+		cancel()
+		b.observe("delete", start, err)
+		if err != nil {
+			return err
+		}
+		if !deleteNeedsRetry(resp, modRev) {
+			return nil
+		}
+		if attempt == deleteAttempts {
+			return fmt.Errorf("etcd endpoint did not delete %s after %d attempts (conditional delete reported as failed, key unchanged)", key, attempt)
+		}
+		time.Sleep(backoff)
+		backoff = min(2*backoff, time.Second)
+	}
+}
+
+// deleteAttempts bounds retries of a conditional delete the endpoint reported as failed.
+const deleteAttempts = 8
+
+// deleteNeedsRetry reports whether a conditional delete failed although the key still has the
+// expected mod revision (the Else branch read it back unchanged).
+func deleteNeedsRetry(resp *clientv3.TxnResponse, modRev int64) bool {
+	if resp.Succeeded {
+		return false
+	}
+	for _, r := range resp.Responses {
+		if rr := r.GetResponseRange(); rr != nil {
+			return len(rr.Kvs) > 0 && rr.Kvs[0].ModRevision == modRev
+		}
+	}
+	return false
 }
 
 // rangeDeleteUnsupported reports whether an endpoint rejected a range delete or a transaction
