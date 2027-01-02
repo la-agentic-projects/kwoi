@@ -86,7 +86,9 @@ keeps running. The table reports the peak working set and mean CPU of these samp
 | `GM_LOAD_SOAK_MIN` | minutes of steady-state sampling (3); set alone, it measures the baseline the same way |
 
 The load generator runs in the test process, outside KWOI, and reaches the clusters through the
-harness's port-forward. It reached the requested rate in every run (0 errors, 0 dropped updates).
+harness's port-forward. Outside the harness, `kwoi simulate churn` produces the same kind of
+changes inside KWOI, and seed profiles produce the objects and CRDs
+([testing-with-kwoi.md](../testing-with-kwoi.md#realistic-clusters-seed-profiles)). It reached the requested rate in every run (0 errors, 0 dropped updates).
 
 ```bash
 scripts/gitops-max.sh argocd setup

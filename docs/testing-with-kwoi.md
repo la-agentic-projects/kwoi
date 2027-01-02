@@ -40,6 +40,9 @@ kwoi create clusters --replicas 500 --seed-profile ops
 - The profile is applied again after `kwoi reset cluster` and when a cluster is restored after a
   restart. In a Simulation file: `spec.seedProfiles: {ops: [profiles/ops]}` and
   `spec.clusters.seedProfile: ops`.
+- Real clusters also change all the time. `kwoi simulate churn --updates-per-second 1` adds
+  that: ConfigMap updates, node Lease renewals or node status heartbeats, for as long as the test
+  needs them.
 - Cost: every cluster stores its own copy. 16 operator CRDs plus 200 ConfigMaps added about
   2 MiB per cluster and 86 ms to its creation ([ADR 0028](adr/0028-seed-profiles.md)).
 

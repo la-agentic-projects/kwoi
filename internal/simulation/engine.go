@@ -104,7 +104,7 @@ type Engine struct {
 	log   *slog.Logger
 
 	pods, nodes, namespaces, replicasets, deployments, services, serviceaccounts, configmaps, crds, jobs, daemonsets, revisions *resources.Resource
-	statefulsets, pvcs, pvs, storageclasses                                                                                     *resources.Resource
+	statefulsets, pvcs, pvs, storageclasses, leases                                                                             *resources.Resource
 
 	steps stepTracker
 	wg    sync.WaitGroup
@@ -139,6 +139,7 @@ func New(cfg Config, reg *registry.Registry, log *slog.Logger) *Engine {
 		pvcs:           c.MustGVR("", "v1", "persistentvolumeclaims"),
 		pvs:            c.MustGVR("", "v1", "persistentvolumes"),
 		storageclasses: c.MustGVR("storage.k8s.io", "v1", "storageclasses"),
+		leases:         c.MustGVR("coordination.k8s.io", "v1", "leases"),
 		steps:          stepTracker{m: map[*cluster.Cluster]map[key]stepEntry{}},
 	}
 	for i := ctrl(0); i < numCtrls; i++ {

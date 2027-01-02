@@ -298,7 +298,8 @@ replace the whole profile, and `--clear-faults` removes it.
 ### Scenarios (task 16)
 
 `kwoi simulate failure|latency` applies one of the faults above to many clusters for a limited
-time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012).
+time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012). `kwoi simulate churn`
+changes objects continuously instead (ADR 0029).
 
 | `--type` | Effect on each selected cluster |
 |---|---|
@@ -311,17 +312,21 @@ time and reverts it afterwards (admin API `/kwoi/v1/scenarios`, ADR 0012).
 | `node-not-ready` | `--nodes N` (default 1) unreachable nodes per cluster ([workload failures](#workload-failures-task-17)) |
 | `image-pull-failure` | Pulls of `--images` patterns fail, or `--rate` (default 1) of all pulls |
 | `pod-failure` | `--rate` (default 1) of container starts fail: CrashLoopBackOff, or Failed for `restartPolicy: Never` (Job pods count against `backoffLimit`) |
+| `churn` (`simulate churn`) | `--updates-per-second` (per cluster, ≤ 100, ≤ 50,000 per scenario) updates of `--object`: `configmap` (ConfigMap `kube-system/kwoi-churn`), `lease` (node Leases in `kube-node-lease`, holder = node, like kubelet heartbeats) or `node-status` (the nodes' Ready `lastHeartbeatTime`, second resolution). Round-robin over clusters and nodes; updates the server cannot keep up with are counted as `updatesBehind` and dropped. Changes no configuration |
 
 - Selection: `--prefix`, `--selector` (labels) and cluster names (`--clusters a,b`) filter;
   `--clusters N` then takes N of the matching clusters, chosen by `--seed`. The same seed and
   cluster set give the same clusters, and each cluster's fault sequence is seeded from the
   scenario seed and its name. Without `--seed` a random seed is chosen and printed.
 - A cluster belongs to at most one scenario at a time: a scenario that selects a cluster of
-  another active scenario is rejected (409 Conflict) without changing anything.
+  another active scenario is rejected (409 Conflict) without changing anything. Churn is the
+  exception: it changes no configuration and runs alongside other scenarios.
 - Reverting restores what the cluster had before (its manual fault profile or availability).
   A removed cluster that someone recreated meanwhile is left as it is.
 - At most 100 scenarios are active at once. One timer per scenario; no per-cluster work while
-  a scenario runs. 1,000 clusters: apply 4–19 ms, revert 2–6 ms (unit test, macOS arm64).
+  a scenario runs (churn: one goroutine per scenario; 1,000 clusters × 10 updates/s reached
+  ~10,000 updates/s with 0.31 cores for `configmap`, 0.39 for `lease`, 0.70 for `node-status`,
+  0.1–0.3 % behind; MacBook M5 Pro, 2027-01-02). 1,000 clusters: apply 4–19 ms, revert 2–6 ms (unit test, macOS arm64).
 - Scenarios are in memory: a KWOI restart ends them. The clusters come back with their
   pre-scenario configuration and without objects ([ADR 0027](adr/0027-persisted-cluster-identities.md)).
 

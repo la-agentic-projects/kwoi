@@ -12,6 +12,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"math/rand"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,11 +39,14 @@ const (
 	NodeNotReady     = "node-not-ready"     // Nodes nodes per cluster lose their kubelet
 	ImagePullFailure = "image-pull-failure" // pulls of Images (or a Rate of all pulls) fail
 	PodFailure       = "pod-failure"        // Rate (default 1) of container starts fail
+	// Churn changes objects continuously (UpdatesPerSecond per cluster); it changes no
+	// configuration and may overlap with other scenarios.
+	Churn = "churn"
 )
 
 // Types lists all scenario types.
 var Types = []string{APIUnreachable, HTTP429, HTTP500, HTTP503, Timeout, WatchDisconnect, ClusterRemoval, Latency,
-	NodeNotReady, ImagePullFailure, PodFailure}
+	NodeNotReady, ImagePullFailure, PodFailure, Churn}
 
 // DefaultMaxActive bounds the number of concurrently active scenarios.
 const DefaultMaxActive = 100
@@ -73,6 +77,10 @@ type Spec struct {
 	// Images are image patterns (path.Match) whose pulls fail for image-pull-failure; without
 	// Images, Rate (default 1) of all pulls fail.
 	Images []string `json:"images,omitempty"`
+	// UpdatesPerSecond per cluster for churn (fractions allowed).
+	UpdatesPerSecond float64 `json:"updatesPerSecond,omitempty"`
+	// Object that churn changes: configmap (default), lease or node-status (see ChurnObjects).
+	Object string `json:"object,omitempty"`
 }
 
 // Scenario is an active scenario.
@@ -83,6 +91,10 @@ type Scenario struct {
 	Targets   []string  `json:"targets,omitempty"` // only in Get/Start answers
 	StartedAt time.Time `json:"startedAt"`
 	EndsAt    time.Time `json:"endsAt,omitzero"`
+	// Churn counters: updates done, failed, and skipped because the server fell behind.
+	Updates       int64 `json:"updates,omitempty"`
+	UpdateErrors  int64 `json:"updateErrors,omitempty"`
+	UpdatesBehind int64 `json:"updatesBehind,omitempty"`
 }
 
 // saved is a cluster's state before the scenario touched it.
@@ -95,6 +107,7 @@ type active struct {
 	Scenario
 	saved map[string]saved
 	timer *time.Timer
+	churn *churnRun // churn scenarios only
 }
 
 // Manager holds active scenarios.
@@ -102,6 +115,8 @@ type Manager struct {
 	clusters  *cluster.Registry
 	log       *slog.Logger
 	maxActive int
+
+	churner Churner
 
 	mu        sync.Mutex
 	active    map[string]*active
@@ -137,7 +152,7 @@ func (s *Spec) validate() error {
 		if s.Rate < 0 || s.Rate > 1 {
 			return invalid("rate must be between 0 and 1")
 		}
-	case APIUnreachable, ClusterRemoval, Latency, NodeNotReady:
+	case APIUnreachable, ClusterRemoval, Latency, NodeNotReady, Churn:
 		if s.Rate != 0 {
 			return invalid("rate does not apply to %s", s.Type)
 		}
@@ -165,6 +180,19 @@ func (s *Spec) validate() error {
 	}
 	if err := (&cluster.WorkloadFaults{FailingImages: s.Images}).Validate(); err != nil {
 		return invalid("%v", err)
+	}
+	if s.Type == Churn {
+		if s.UpdatesPerSecond <= 0 || s.UpdatesPerSecond > MaxChurnPerCluster {
+			return invalid("churn needs updatesPerSecond in (0, %d] per cluster", MaxChurnPerCluster)
+		}
+		if s.Object == "" {
+			s.Object = ChurnConfigMap
+		}
+		if !slices.Contains(ChurnObjects, s.Object) {
+			return invalid("object %q: one of %s", s.Object, strings.Join(ChurnObjects, ", "))
+		}
+	} else if s.UpdatesPerSecond != 0 || s.Object != "" {
+		return invalid("updatesPerSecond and object apply only to churn")
 	}
 	if s.Recover && s.Type != ClusterRemoval {
 		return invalid("recover applies only to cluster-removal")
@@ -335,6 +363,9 @@ func (m *Manager) Start(spec Spec) (*Scenario, error) {
 	if len(m.active) >= m.maxActive {
 		return nil, fmt.Errorf("%w: %d scenarios active (limit %d); stop one first", ErrConflict, len(m.active), m.maxActive)
 	}
+	if spec.Type == Churn {
+		return m.startChurnLocked(spec, targets)
+	}
 	overlap, first := 0, ""
 	for _, n := range targets {
 		if id, ok := m.byCluster[n]; ok {
@@ -412,6 +443,9 @@ func (m *Manager) Stop(id string) error {
 	if a.timer != nil {
 		a.timer.Stop()
 	}
+	if a.churn != nil {
+		a.churn.stop()
+	}
 	m.revertLocked(a)
 	delete(m.active, id)
 	m.log.Info("scenario ended", "id", id, "type", a.Spec.Type, "clusters", a.Count)
@@ -450,6 +484,7 @@ func (m *Manager) Get(id string) (*Scenario, error) {
 	}
 	out := a.Scenario
 	out.Targets = append([]string(nil), a.Targets...)
+	a.churn.counters(&out)
 	return &out, nil
 }
 
@@ -461,6 +496,7 @@ func (m *Manager) List() []Scenario {
 	for _, a := range m.active {
 		s := a.Scenario
 		s.Targets = nil
+		a.churn.counters(&s)
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -475,6 +511,9 @@ func (m *Manager) Close() {
 	for _, a := range m.active {
 		if a.timer != nil {
 			a.timer.Stop()
+		}
+		if a.churn != nil {
+			a.churn.stop()
 		}
 	}
 }

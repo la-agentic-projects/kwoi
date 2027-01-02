@@ -827,7 +827,7 @@ func simulateCmd() *cobra.Command {
 	sim.AddCommand(
 		action("watch-reset", "Close all open watches immediately (clients rewatch)", "watch-reset", "watches closed"),
 		action("expire-history", "Drop watch history: resuming from an older resourceVersion gets 410 Gone (clients relist)", "expire-history", "history expired"),
-		scenarioStartCmd("failure"), scenarioStartCmd("latency"), scenarioListCmd(), scenarioDescribeCmd(), scenarioStopCmd(),
+		scenarioStartCmd("failure"), scenarioStartCmd("latency"), scenarioStartCmd("churn"), scenarioListCmd(), scenarioDescribeCmd(), scenarioStopCmd(),
 	)
 	return sim
 }
@@ -869,6 +869,24 @@ Overlapping scenarios on the same cluster are rejected.`
 		c.Flags().IntVar(&spec.Nodes, "nodes", 0, "node-not-ready: unreachable nodes per cluster (default 1)")
 		c.Flags().StringSliceVar(&spec.Images, "images", nil, "image-pull-failure: image patterns whose pulls fail (default: all pulls, or --rate of them)")
 		_ = c.MarkFlagRequired("type")
+	} else if kind == "churn" {
+		c.Use = "churn --updates-per-second N [--object configmap|lease|node-status] [--clusters N|all|NAMES] [--duration D]"
+		c.Short = "Change objects continuously, like heartbeats and status updates of real clusters"
+		c.Long = `Start a churn scenario: every selected cluster gets --updates-per-second updates of --object.
+  configmap    ConfigMap kube-system/kwoi-churn (a type Argo CD and most hubs watch)
+  lease        node Leases in kube-node-lease, renewed like kubelet heartbeats
+               (Argo CD excludes Leases by default)
+  node-status  the nodes' Ready heartbeat, like kubelet status reports (at most one effective
+               change per node and second)
+
+Churn changes no cluster configuration, so it can run together with failure scenarios. One
+goroutine drives the whole scenario; if the server falls behind, the missed updates are
+counted (updatesBehind in "kwoi simulate describe") and dropped.`
+		c.Example = `  kwoi simulate churn --updates-per-second 1 --clusters all --duration 30m
+  kwoi simulate churn --updates-per-second 0.1 --object node-status --selector env=prod`
+		c.Flags().Float64Var(&spec.UpdatesPerSecond, "updates-per-second", 0, "updates per second per cluster (fractions allowed, at most 100)")
+		c.Flags().StringVar(&spec.Object, "object", scenario.ChurnConfigMap, "object to change: configmap, lease or node-status")
+		_ = c.MarkFlagRequired("updates-per-second")
 	} else {
 		c.Use = "latency --latency D [--jitter D] [--clusters N|all|NAMES] [--duration D]"
 		c.Short = "Start a time-limited latency scenario (every request delayed by latency ± jitter)"
@@ -882,8 +900,11 @@ Overlapping scenarios on the same cluster are rejected.`
 	c.Flags().DurationVar(&duration, "duration", 0, "revert after this time (0: until stopped)")
 	c.Flags().Int64Var(&spec.Seed, "seed", 0, "seed for cluster choice and fault decisions (0: random, printed)")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		if kind == "latency" {
+		switch kind {
+		case "latency":
 			spec.Type = scenario.Latency
+		case "churn":
+			spec.Type = scenario.Churn
 		}
 		if _, err := strconv.Atoi(clusters); err == nil || clusters == "all" {
 			spec.Clusters = clusters
@@ -942,6 +963,8 @@ func scenarioListCmd() *cobra.Command {
 // scenarioLabel is the type plus its parameters, e.g. "http-503 (rate 0.5)".
 func scenarioLabel(s scenario.Spec) string {
 	switch {
+	case s.Type == scenario.Churn:
+		return fmt.Sprintf("churn (%s %g/s)", s.Object, s.UpdatesPerSecond)
 	case s.Type == scenario.Latency:
 		return fmt.Sprintf("latency (%v±%v)", s.Latency.Duration, s.Jitter.Duration)
 	case s.Rate > 0 && s.Rate < 1:

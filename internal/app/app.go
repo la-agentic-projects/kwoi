@@ -184,6 +184,7 @@ func Start(cfg Config, log *slog.Logger) (*App, error) {
 	simulation.RootCA = string(srv.CA.CertPEM)
 	srv.Engine = eng
 	scenarios := scenario.NewManager(clusters, log)
+	scenarios.SetChurner(eng)
 	srv.Scenarios = scenarios
 	ctx, cancel := context.WithCancel(context.Background())
 	eng.Start(ctx)
