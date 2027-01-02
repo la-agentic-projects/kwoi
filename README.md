@@ -22,7 +22,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#gitops-integrations">GitOps</a> ·
-  <a href="#limitations">Limitations</a> ·
+  <a href="docs/limitations.md">Limitations</a> ·
   <a href="#learn-more">Docs</a> ·
   <a href="docs/benchmarks/">Benchmarks</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -184,29 +184,6 @@ All clusters share one API server and one simulation engine. Pods, Deployments, 
 DaemonSets and StatefulSets move through realistic status transitions, and idle clusters cost
 almost nothing: resource use follows objects, watches and activity, not the number of clusters.
 
-## <img src="docs/brand/classic/emoji-128/kwoi-classic-limitations.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-limitations.png#gh-dark-mode-only" width="32" align="top" alt=""> Limitations
-
-KWOI is a test simulator, not a Kubernetes distribution:
-
-- no RBAC (any valid token of a cluster, including ServiceAccount tokens, is admin)
-- no admission webhooks; ValidatingAdmissionPolicies and MutatingAdmissionPolicies are stored
-  but not evaluated
-- custom resources are validated against their CRD schema, but `x-kubernetes-validations`
-  (CEL) rules are not evaluated; no conversion webhooks, no `scale` subresource
-- CronJobs never create Jobs; HorizontalPodAutoscaler, PodDisruptionBudget and Ingress are
-  stored without status
-- no container execution, logs and exec are not real
-- Jobs complete (or fail, with `--pod-failure-rate` or the `pod-failure` scenario) after
-  `--job-pod-duration`, so Argo CD hooks and Helm hook Jobs finish, but their commands do not run.
-  Charts that rely on what a Job produces, e.g. certificates or Secrets, must be adapted.
-  Example kube-prometheus-stack: turn off the admission-webhook certgen Job
-  (`prometheusOperator.admissionWebhooks.enabled=false`, `patch.enabled=false`, `tls.enabled=false`);
-  see [examples/argocd/stack/applicationsets.yaml](examples/argocd/stack/applicationsets.yaml)
-- Volumes are simulated: PersistentVolumeClaims are bound to PersistentVolumes created as if a
-  provisioner had made them, and nothing is stored in them
-
-See [docs/compatibility.md](docs/compatibility.md) for details.
-
 ## <img src="docs/brand/classic/emoji-128/kwoi-classic-graduation.png#gh-light-mode-only" width="32" align="top" alt=""><img src="docs/brand/astral/emoji-128/kwoi-astral-graduation.png#gh-dark-mode-only" width="32" align="top" alt=""> Learn more
 
 | Topic | |
@@ -216,6 +193,7 @@ See [docs/compatibility.md](docs/compatibility.md) for details.
 | [GitOps integrations](docs/gitops.md) | Argo CD, Flux and Sveltos against simulated clusters |
 | [Testing with KWOI](docs/testing-with-kwoi.md) | Interpreting results, recommended test workflow |
 | [Compatibility](docs/compatibility.md) | Supported Kubernetes API surface and deviations |
+| [Limitations](docs/limitations.md) | What KWOI does not do: no RBAC, no admission webhooks, no container execution, simulated Jobs and volumes |
 | [Benchmarks](docs/benchmarks/) | Measured results, up to 350,000 empty clusters or 125,000 clusters with 625,000 workloads on one MacBook ([max-scale](docs/benchmarks/max-scale.md)); Sveltos managing up to 10,000 of them ([sveltos-max](docs/benchmarks/sveltos-max.md)), Argo CD 4,000 ([argocd-max](docs/benchmarks/argocd-max.md)) and Flux 15,000 ([flux-max](docs/benchmarks/flux-max.md)), compared in [gitops-max](docs/benchmarks/gitops-max.md) |
 | [Architecture](ARCHITECTURE.md) | Design overview, decisions in [docs/adr/](docs/adr/) |
 | [Development](docs/development.md) | Build, test, CI and releases |

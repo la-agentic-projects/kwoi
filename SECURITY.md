@@ -50,8 +50,8 @@ the management API ([ADR 0006](docs/adr/0006-authentication.md)). In scope, for 
 - prompt injection in repository content that could make the project's coding agents leak
   secrets or alter releases.
 
-**Not vulnerabilities** (documented behavior, see the README's
-[Limitations](README.md#limitations) and [docs/compatibility.md](docs/compatibility.md)):
+**Not vulnerabilities** (documented behavior, see
+[docs/limitations.md](docs/limitations.md) and [docs/compatibility.md](docs/compatibility.md)):
 
 - no RBAC: every valid token of a cluster is cluster-admin inside that cluster;
 - admission webhooks, admission policies and CEL rules are not enforced;
